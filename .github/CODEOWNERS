@@ -1,20 +1,19 @@
 # Tự gán người duyệt theo thư mục (mục 7.4 của đặc tả).
-# TODO: thay @MINH_GITHUB và @LOI_GITHUB bằng tên GitHub thật của Minh và Lợi.
 # Dòng sau cùng khớp thì thắng, nên đặt luật chung trước, luật riêng sau.
 
-*                             @phamtuPT @MINH_GITHUB @LOI_GITHUB
+*                             @phamtuPT @nhminhhh @LoiDoancode
 
-/packages/contracts/          @MINH_GITHUB @phamtuPT @LOI_GITHUB
-/packages/core/               @MINH_GITHUB
-/packages/storage/            @MINH_GITHUB
+/packages/contracts/          @nhminhhh @phamtuPT @LoiDoancode
+/packages/core/               @nhminhhh
+/packages/storage/            @nhminhhh
 /packages/storage/src/r2.ts   @phamtuPT
-/packages/sdk/                @LOI_GITHUB
+/packages/sdk/                @LoiDoancode
 
-/services/api/                @MINH_GITHUB
+/services/api/                @nhminhhh
 /services/platform/           @phamtuPT
 /services/workers/            @phamtuPT
 
-/apps/web/                    @LOI_GITHUB
+/apps/web/                    @LoiDoancode
 
 /infra/                       @phamtuPT
 /.github/                     @phamtuPT
@@ -25,7 +24,7 @@
 /tsconfig.base.json           @phamtuPT
 /eslint.config.js             @phamtuPT
 
-/tests/api/                   @MINH_GITHUB
-/tests/load/                  @LOI_GITHUB
-/tests/e2e/                   @phamtuPT @MINH_GITHUB @LOI_GITHUB
-/docs/                        @phamtuPT @MINH_GITHUB @LOI_GITHUB
+/tests/api/                   @nhminhhh
+/tests/load/                  @LoiDoancode
+/tests/e2e/                   @phamtuPT @nhminhhh @LoiDoancode
+/docs/                        @phamtuPT @nhminhhh @LoiDoancode
