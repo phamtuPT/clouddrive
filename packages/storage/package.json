@@ -18,5 +18,8 @@
     "@aws-sdk/s3-request-presigner": "^3.1152.0",
     "@clouddrive/contracts": "workspace:*",
     "@clouddrive/core": "workspace:*"
+  },
+  "devDependencies": {
+    "aws-sdk-client-mock": "^4.1.0"
   }
 }

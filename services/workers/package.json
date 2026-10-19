@@ -14,6 +14,7 @@
     "@clouddrive/storage": "workspace:*"
   },
   "devDependencies": {
-    "@types/aws-lambda": "^8.10.164"
+    "@types/aws-lambda": "^8.10.164",
+    "aws-sdk-client-mock": "^4.1.0"
   }
 }
