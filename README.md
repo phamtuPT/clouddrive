@@ -49,4 +49,4 @@ docs/       đặc tả, báo cáo
 
 - Nhánh `main` chỉ nhận code qua Pull Request, CI phải xanh.
 - Commit theo Conventional Commits: `feat:`, `fix:`, `chore:`, `docs:`, `test:`.
-- Chỉ sửa thư mục mình sở hữu (xem `.github/CODEOWNERS`); `packages/contracts` cần cả nhóm duyệt.
+- Chỉ sửa thư mục mình sở hữu (bảng ở mục 7.4 của đặc tả); `packages/contracts` cần cả nhóm đồng ý.

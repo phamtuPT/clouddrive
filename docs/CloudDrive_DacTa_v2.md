@@ -605,7 +605,7 @@ await cd.getUrl(id);         // → link công khai, hoặc link tải 5 phút n
 | Đóng gói | esbuild, pnpm workspace | Build Lambda; monorepo |
 | Hạ tầng | Terraform ≥ 1.11 (aws ~> 6, cloudflare ~> 5) | Dựng/xoá toàn hệ thống |
 | CI/CD | GitHub Actions (OIDC) | Lint → test → build → plan/apply → deploy |
-| Chất lượng | ESLint (flat config), Prettier, CODEOWNERS | Quy ước mã, gán người duyệt |
+| Chất lượng | ESLint (flat config), Prettier | Quy ước mã, luật import một chiều |
 | Kiểm thử | Vitest | Unit test, contract test của adapter, **test tích hợp API trên dev** (`tests/api/`) |
 | Kiểm thử | aws-sdk-client-mock | Giả lập DynamoDB, S3, SQS trong unit test |
 | Kiểm thử | Playwright | E2E giao diện web |
@@ -637,7 +637,7 @@ clouddrive/
 ├─ .prettierrc, .nvmrc (22), .gitignore
 ├─ scripts/
 │  └─ build-lambda.mjs           # esbuild: mỗi functions/<tên>/handler.ts → dist/<tên>/index.mjs          (Tú)
-├─ .github/                      # CI/CD, CODEOWNERS, mẫu PR                                              (Tú)
+├─ .github/                      # CI/CD, mẫu PR                                                         (Tú)
 │
 ├─ packages/
 │  ├─ contracts/                 # @clouddrive/contracts — HỢP ĐỒNG GIAO TIẾP           (Minh, 3 người duyệt)
@@ -863,7 +863,6 @@ infra/
 │  ├─ ci.yml             # mọi PR: lint → typecheck → test → build → terraform plan (dev)
 │  ├─ deploy-dev.yml     # merge vào main: apply dev → deploy Lambda → build web → sync S3 → làm mới CloudFront
 │  └─ deploy-prod.yml    # chạy tay (workflow_dispatch), cần duyệt qua GitHub Environment "prod"
-├─ CODEOWNERS            # tự gán người duyệt theo thư mục (mục 7.4)
 └─ pull_request_template.md
 ```
 
@@ -901,32 +900,24 @@ contracts  ←  sdk  ←  apps/web            (sdk và web không dùng contract
 - `apps/web` **không** import `services/*`, `core` hay `storage`. Web chỉ nói chuyện với backend qua HTTP.
 - `apps/web` được import `clouddrive-sdk/upload` (bộ máy upload dùng chung).
 
-### 7.4. Quyền sở hữu (`CODEOWNERS`)
+### 7.4. Quyền sở hữu
 
-```
-# Thay @minh, @tu, @loi bằng tên GitHub thật
-/packages/contracts/          @minh @tu @loi
-/packages/core/               @minh
-/packages/storage/            @minh
-/packages/storage/src/r2.ts   @tu
-/packages/sdk/                @loi
-/services/api/                @minh
-/services/platform/           @tu
-/services/workers/            @tu
-/apps/web/                    @loi
-/infra/                       @tu
-/.github/                     @tu
-/scripts/                     @tu
-/package.json                 @tu
-/pnpm-workspace.yaml          @tu
-/tests/api/                   @minh
-/tests/load/                  @loi
-/tests/e2e/                   @minh @tu @loi
-/docs/                        @minh @tu @loi
-```
+Nhóm không dùng file `CODEOWNERS`; quyền sở hữu là quy ước, ghi ở bảng dưới.
 
-- Người không phải chủ **vẫn được mở PR** vào thư mục của người khác (ví dụ Tú thêm hàm vào `core`), nhưng chủ sở hữu phải duyệt.
-- GitHub chỉ đòi **một** người trong danh sách duyệt. Luật "PR chạm `packages/contracts/` cần cả hai người còn lại duyệt" là quy ước nhóm. Người merge phải kiểm tra trước khi bấm merge.
+| Thư mục / tệp | Chủ | GitHub |
+|---|---|---|
+| `packages/contracts/` | Minh (sửa cần cả 3 người đồng ý) | @nhminhhh |
+| `packages/core/`, `packages/storage/` (trừ `r2.ts`) | Minh | @nhminhhh |
+| `packages/storage/src/r2.ts` | Tú | @phamtuPT |
+| `packages/sdk/` | Lợi | @LoiDoancode |
+| `services/api/`, `tests/api/` | Minh | @nhminhhh |
+| `services/platform/`, `services/workers/` | Tú | @phamtuPT |
+| `apps/web/`, `tests/load/` | Lợi | @LoiDoancode |
+| `infra/`, `.github/`, `scripts/`, tệp cấu hình gốc | Tú | @phamtuPT |
+| `tests/e2e/`, `docs/` | Cả nhóm | |
+
+- Cần sửa thư mục của người khác (ví dụ Tú thêm hàm vào `core`) thì báo chủ sở hữu trước và nhờ họ xem lại.
+- Thay đổi `packages/contracts/` phải được cả hai người còn lại đồng ý trước khi đưa lên `main`.
 
 ### 7.5. "Tôi muốn … thì sửa ở đâu?"
 
@@ -983,7 +974,7 @@ pnpm --filter "./services/**" build       # build mọi hàm Lambda ra services/
 
 | Mã | Hạng mục | Ngày công | Tuần | Tiêu chí hoàn thành |
 |---|---|---|---|---|
-| T01 | Dựng khung monorepo theo mục 7 (mọi package rỗng build được), ESLint flat config + luật import một chiều (7.3), Prettier, `tsconfig.base.json`, `scripts/build-lambda.mjs`, CODEOWNERS (7.4), bảo vệ `main`; **các việc làm tay ở mục 4.5** | 0,5 | 1 (19–20/10) | `pnpm build` chạy được trên repo khung; import sai chiều bị CI chặn; không push thẳng vào `main`; đã gửi yêu cầu tăng quota Lambda |
+| T01 | Dựng khung monorepo theo mục 7 (mọi package rỗng build được), ESLint flat config + luật import một chiều (7.3), Prettier, `tsconfig.base.json`, `scripts/build-lambda.mjs`; **các việc làm tay ở mục 4.5** | 0,5 | 1 (19–20/10) | `pnpm build` chạy được trên repo khung; import sai chiều bị CI chặn; đã gửi yêu cầu tăng quota Lambda |
 | T02a | Terraform nền: backend S3 (`use_lockfile`), S3 private (chặn public, SSE, CORS, lifecycle), S3 + CloudFront OAC (SPA fallback), DynamoDB + 2 GSI + TTL, SSM, Budgets, log retention, IAM cho từng hàm | 2 | 1 | `terraform apply` từ đầu < 15 phút, `destroy` sạch |
 | T02b | Cognito User Pool + Hosted UI + Google IdP + **trigger Pre sign-up gộp tài khoản** | 1 | 1 | Đăng nhập email và Google cùng email ra cùng `sub` |
 | T02c | API Gateway sinh từ OpenAPI (`build-apigw.ts`), Cognito authorizer, Gateway Responses (vỏ chung + CORS), stage `dev`, Usage Plan, throttle `/v1/public`, EventBridge Scheduler | 1,5 | 1 | Gọi được `/v1` bằng JWT; lỗi 401/429 có header CORS và đúng vỏ |
@@ -1096,7 +1087,7 @@ pnpm --filter "./services/**" build       # build mọi hàm Lambda ra services/
 ## 9. Quy tắc làm việc chung
 
 - **Nhánh `main` được bảo vệ:** chỉ merge qua PR, CI phải xanh. Nhánh đặt tên `<tên>/<mã>-<mô-tả>`, ví dụ `tu/T02a-terraform-core`.
-- PR nhỏ, một người khác duyệt; **PR chạm `packages/contracts/` cần cả hai người còn lại duyệt** (người merge tự kiểm tra, vì GitHub chỉ đòi một người trong CODEOWNERS).
+- PR nhỏ, một người khác duyệt; **thay đổi `packages/contracts/` cần cả hai người còn lại đồng ý**.
 - Import đúng chiều theo mục 7.3; muốn dùng chung code giữa các service thì đưa vào `packages/core`.
 - PR đổi `openapi.yaml` phải đổi mock cùng lúc và chạy lại `pnpm gen`; CI kiểm tra mock khớp schema và kiểu đã sinh không lệch.
 - Rebase lên `main` mỗi sáng; squash merge; commit theo Conventional Commits (`feat`, `fix`, `chore`, `docs`, `test`).
