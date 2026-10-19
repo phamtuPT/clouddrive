@@ -1,0 +1,59 @@
+# ---------- Dependencies ----------
+node_modules/
+.pnpm-store/
+
+# ---------- Build output ----------
+dist/
+build/
+coverage/
+.vite/
+*.tsbuildinfo
+.eslintcache
+# Sinh tự động từ packages/contracts/openapi.yaml lúc build (CI sinh lại trước terraform plan)
+infra/**/apigw.openapi.json
+
+# ---------- Biến môi trường & bí mật ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ---------- Terraform ----------
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+*.secret.tfvars
+.terraformrc
+terraform.rc
+# Giữ lại .terraform.lock.hcl (ghim phiên bản provider) và terraform.tfvars (biến không bí mật)
+
+# ---------- Kiểm thử ----------
+playwright-report/
+test-results/
+blob-report/
+playwright/.cache/
+tests/load/results/
+
+# ---------- Log ----------
+*.log
+logs/
+
+# ---------- Hệ điều hành ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Editor & công cụ cá nhân ----------
+.vscode/
+.idea/
+*.swp
+*.swo
+.claude/
