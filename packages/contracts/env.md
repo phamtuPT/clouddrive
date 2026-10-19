@@ -19,7 +19,6 @@ Terraform (`infra/modules/compute`) đặt các biến này cho từng hàm Lamb
 | `MOVE_QUEUE_URL`          | nodes, shares, trash                        | URL hàng đợi `move-storage`                                             |
 | `PURGE_FUNCTION_NAME`     | trash                                       | Tên hàm `purge-job` để gọi bất đồng bộ khi xoá vĩnh viễn                |
 | `SHARE_BASE_URL`          | shares                                      | Ví dụ `https://dxxxx.cloudfront.net/s`                                  |
-| `USAGE_PLAN_ID`           | developer                                   | Usage Plan gắn khoá API                                                 |
-| `USER_POOL_ID`            | cognito-presignup                           | Cognito User Pool                                                       |
+| `USAGE_PLAN_NAME`         | developer                                   | Tên Usage Plan gắn khoá API (hàm tự tra ra id lúc khởi động)            |
 | `POWERTOOLS_SERVICE_NAME` | tất cả                                      | Tên service trong log (`clouddrive-<hàm>`)                              |
 | `POWERTOOLS_LOG_LEVEL`    | tất cả                                      | `INFO` (dev có thể đặt `DEBUG`)                                         |

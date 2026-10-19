@@ -15,8 +15,7 @@ export type EnvName =
   | "MOVE_QUEUE_URL"
   | "PURGE_FUNCTION_NAME"
   | "SHARE_BASE_URL"
-  | "USAGE_PLAN_ID"
-  | "USER_POOL_ID";
+  | "USAGE_PLAN_NAME";
 
 /** Đọc một biến bắt buộc; thiếu thì ném lỗi ngay để dễ phát hiện cấu hình sai. */
 export function env(name: EnvName): string {
