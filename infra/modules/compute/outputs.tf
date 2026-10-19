@@ -1,1 +1,11 @@
-# Khai báo output khi có tài nguyên (ARN, tên, URL) để module khác dùng
+output "function_names" {
+  value = { for k, f in aws_lambda_function.fn : k => f.function_name }
+}
+
+output "function_arns" {
+  value = { for k, f in aws_lambda_function.fn : k => f.arn }
+}
+
+output "invoke_arns" {
+  value = { for k, f in aws_lambda_function.fn : k => f.invoke_arn }
+}
