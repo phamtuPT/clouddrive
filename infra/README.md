@@ -1,38 +1,44 @@
 # infra/ — Terraform (Tú)
 
 ```
-bootstrap/   chạy MỘT LẦN: bucket chứa state + IAM role cho GitHub Actions (OIDC)
-modules/     các khối: database, storage, r2, auth, queues, compute, api, web, monitoring
-envs/dev     ghép module cho môi trường dev
-envs/prod    như dev, khác biến (dựng ở Tuần 3)
-scripts/     build-apigw.ts: openapi.yaml → modules/api/apigw.openapi.json
+bootstrap/        chạy MỘT LẦN: bucket chứa state + IAM role cho GitHub Actions (OIDC)
+modules/stack     ghép toàn bộ hệ thống cho một môi trường
+modules/*         database, storage, web, queues, compute, auth, api, monitoring, r2 (T12)
+envs/dev          gọi modules/stack với biến của dev
+envs/prod         như dev, khác biến (protect_data = true), dựng ở Tuần 3
+scripts/          build-apigw.ts: openapi.yaml → modules/api/apigw.openapi.json
 ```
 
-## Lần đầu
+Hướng dẫn từng bước lần đầu (cài công cụ, bootstrap, apply, bật Google): **[docs/bootstrap.md](../docs/bootstrap.md)**.
+
+## Hằng ngày
 
 ```bash
-# 1. Bootstrap (cần quyền admin AWS trên máy, chạy một lần)
-cd infra/bootstrap
-terraform init
-terraform apply
-# → điền output state_bucket vào envs/dev/backend.hcl và envs/prod/backend.hcl
-# → đặt output deploy_role_arn làm GitHub Actions variable AWS_DEPLOY_ROLE_ARN
-
-# 2. Môi trường dev
-pnpm build              # build các hàm Lambda ra services/*/dist
-pnpm build:apigw        # sinh modules/api/apigw.openapi.json
+pnpm build && pnpm build:apigw          # Terraform đọc services/*/dist và apigw.openapi.json
 cd infra/envs/dev
-export TF_VAR_cloudflare_api_token=...   # PowerShell: $env:TF_VAR_cloudflare_api_token="..."
 terraform init -backend-config=backend.hcl
 terraform plan
 terraform apply
 ```
 
-Sau lần đầu, CI (`.github/workflows/deploy-dev.yml`) tự `apply` khi merge vào `main`.
+Sau khi bật tự deploy, chỉ cần đẩy code lên `main`: `.github/workflows/deploy-dev.yml` làm mọi việc trên.
+
+## Tài nguyên tạo ra (mỗi môi trường)
+
+| Module     | Tài nguyên                                                                                                                   |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| database   | DynamoDB `clouddrive-{env}` (PK/SK + GSI1 + GSI2, TTL, on-demand)                                                            |
+| storage    | S3 `clouddrive-{env}-private-{account}`: chặn public, chỉ HTTPS, CORS, huỷ multipart dở sau 1 ngày                           |
+| web        | S3 web + CloudFront (OAC, SPA fallback 403/404 → index.html)                                                                 |
+| queues     | SQS `thumbnail`, `move-storage` + DLQ (3 lần)                                                                                |
+| compute    | 9 hàm Lambda `clouddrive-{env}-<tên>` (Node.js 22, arm64), IAM riêng từng hàm, log 14 ngày, SQS → worker, lịch dọn rác 02:00 |
+| auth       | Cognito User Pool + Hosted UI + Google (khi có client id) + trigger gộp tài khoản                                            |
+| api        | API Gateway REST từ OpenAPI, stage, throttle, Usage Plan 10 rps / 10.000 yêu cầu/tháng                                       |
+| monitoring | Budget 10 USD (khi có email), cảnh báo DLQ                                                                                   |
 
 ## Quy tắc
 
-- Không sửa tài nguyên bằng tay trên console (trừ các việc bootstrap ở mục 4.5 của đặc tả).
-- Không commit `*.tfstate`, `.terraform/`, token hay mật khẩu (đã có trong `.gitignore`).
-- Commit `.terraform.lock.hcl` để cả nhóm dùng cùng phiên bản provider.
-- Ghim phiên bản provider: `aws ~> 6.0`, `cloudflare ~> 5.0` (ví dụ cho v4 trên mạng không chạy với v5).
+- Không sửa tài nguyên bằng tay trên console (trừ các bước trong `docs/bootstrap.md`).
+- Không commit `*.tfstate`, `.terraform/`, `.build/`, token hay mật khẩu (đã có trong `.gitignore`).
+- Commit `.terraform.lock.hcl` để cả nhóm và CI dùng cùng phiên bản provider.
+- Bí mật truyền qua biến môi trường `TF_VAR_*` (trên CI: GitHub Secrets).

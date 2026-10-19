@@ -1,0 +1,118 @@
+# Bootstrap môi trường AWS (Tú)
+
+Các việc **làm tay một lần**, theo đúng thứ tự. Mọi thứ còn lại do Terraform và CI lo.
+Lệnh viết cho PowerShell trên Windows; trên macOS/Linux đổi `$env:X="..."` thành `export X=...`.
+
+## 0. Công cụ
+
+```powershell
+winget install Amazon.AWSCLI
+winget install Hashicorp.Terraform
+```
+
+Mở terminal mới rồi kiểm tra: `aws --version`, `terraform version` (≥ 1.11).
+
+## 1. Đăng nhập AWS trên máy
+
+Không dùng tài khoản root để chạy lệnh. Chọn một trong hai:
+
+- **IAM Identity Center (khuyên dùng):** `aws configure sso`, đặt profile `clouddrive`.
+- **IAM user:** tạo user có quyền `AdministratorAccess`, tạo access key, rồi `aws configure --profile clouddrive`.
+
+```powershell
+$env:AWS_PROFILE="clouddrive"
+aws sts get-caller-identity   # phải in ra account id
+```
+
+## 2. Kiểm tra hạn mức Lambda chạy đồng thời
+
+Tài khoản mới có thể chỉ được 10 hàm chạy cùng lúc, không đủ cho load test (T19).
+
+```powershell
+aws service-quotas get-service-quota --service-code lambda --quota-code L-B99A9384 --region ap-southeast-1
+# Nếu Value < 1000:
+aws service-quotas request-service-quota-increase --service-code lambda --quota-code L-B99A9384 --desired-value 1000 --region ap-southeast-1
+```
+
+AWS duyệt trong vài giờ đến vài ngày, nên gửi ngay.
+
+## 3. Bootstrap: bucket chứa state + quyền cho GitHub Actions
+
+```powershell
+cd infra/bootstrap
+terraform init
+terraform apply
+```
+
+Ghi lại hai output:
+
+| Output | Điền vào |
+|---|---|
+| `state_bucket` | dòng `bucket = ...` trong `infra/envs/dev/backend.hcl` và `infra/envs/prod/backend.hcl` |
+| `deploy_role_arn` | GitHub → Settings → Secrets and variables → Actions → **Variables** → `AWS_DEPLOY_ROLE_ARN` |
+
+Thêm luôn GitHub variable `BUDGET_EMAIL` = email nhận cảnh báo chi phí (ngưỡng 10 USD).
+
+`infra/bootstrap/terraform.tfstate` nằm trên máy bạn và **không commit** (đã có trong `.gitignore`).
+Đừng xoá file này: nếu mất, phải import lại bằng tay.
+
+## 4. Lần apply đầu tiên cho dev (chưa có Google)
+
+```powershell
+# ở thư mục gốc repo
+pnpm install
+pnpm build          # build 9 hàm Lambda + SDK + web
+pnpm build:apigw    # sinh infra/modules/api/apigw.openapi.json
+
+cd infra/envs/dev
+$env:TF_VAR_budget_email="email-cua-ban@example.com"
+terraform init -backend-config=backend.hcl
+terraform plan
+terraform apply     # lâu nhất là CloudFront, khoảng 5–10 phút
+terraform output
+```
+
+Kiểm tra nhanh:
+
+```powershell
+$api = terraform output -raw api_base_url
+curl "$api/v1/nodes"     # phải trả 401 {"success":false,"error":{"code":"UNAUTHORIZED",...}}
+```
+
+Báo cho Minh và Lợi: `api_base_url`, `cognito_user_pool_id`, `cognito_client_id`, `cognito_domain`, `web_url`
+(Lợi điền vào `apps/web/.env.local` khi chuyển từ mock sang API thật).
+
+## 5. Bật đăng nhập Google
+
+Cần `google_redirect_uri` từ bước 4.
+
+1. Vào https://console.cloud.google.com → tạo project `clouddrive`.
+2. **APIs & Services → OAuth consent screen:** User type *External*, chế độ **Testing**;
+   ở *Test users* thêm email của 3 thành viên và giảng viên.
+3. **APIs & Services → Credentials → Create credentials → OAuth client ID:**
+   - Application type: *Web application*
+   - Authorized JavaScript origins: `https://<cognito_domain>`
+   - Authorized redirect URIs: giá trị `google_redirect_uri`
+4. Lấy **Client ID** điền vào `google_client_id` trong `infra/envs/dev/terraform.tfvars` (không bí mật, được commit).
+5. **Client secret** là bí mật:
+   - GitHub → Settings → Secrets and variables → Actions → **Secrets** → `GOOGLE_CLIENT_SECRET`
+   - trên máy: `$env:TF_VAR_google_client_secret="..."`
+6. `terraform apply` lại. Hosted UI sẽ có thêm nút Google.
+
+## 6. Để CI tự deploy
+
+1. Chạy tay một lần: GitHub → Actions → **Deploy dev** → *Run workflow*. Phải xanh.
+2. Trong `.github/workflows/deploy-dev.yml`, bỏ comment khối `push:` để mỗi lần đẩy code lên `main` là dev tự cập nhật.
+
+## 7. Sau này
+
+- **R2 (T12, tuần 2):** bật R2 trên Cloudflare (cần khai báo phương thức thanh toán), tạo API token,
+  thêm provider `cloudflare` và gọi module `r2` trong `infra/modules/stack`, rồi đổi `r2.enabled = true`.
+- **Message kẹt trong DLQ:** xem log CloudWatch của hàm worker, sửa lỗi, rồi chuyển lại hàng đợi chính:
+
+  ```powershell
+  aws sqs start-message-move-task --source-arn <ARN của DLQ>
+  ```
+
+- **Prod (tuần 3):** làm lại bước 4 trong `infra/envs/prod`; thêm redirect URI của prod vào OAuth client Google.
+- **Sau khi nộp bài:** `terraform destroy` trong `infra/envs/dev` và `infra/envs/prod` để không phát sinh chi phí.
