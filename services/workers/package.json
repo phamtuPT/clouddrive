@@ -1,0 +1,19 @@
+{
+  "name": "@clouddrive/workers",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node ../../scripts/build-lambda.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@clouddrive/contracts": "workspace:*",
+    "@clouddrive/core": "workspace:*",
+    "@clouddrive/storage": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164"
+  }
+}

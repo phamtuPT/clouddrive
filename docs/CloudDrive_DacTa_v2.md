@@ -188,7 +188,7 @@ flowchart LR
 | M3 Truyền tệp | `fn-transfer` | upload-url, parts, abort, complete, download-url | Minh |
 | M4 Chia sẻ | `fn-shares` | Link chia sẻ, endpoint công khai, đổi chế độ | Minh |
 | M5 Thùng rác, quota | `fn-trash`, `fn-purge-job` | Thùng rác, `me/usage`, job dọn rác | Minh |
-| M6 Xử lý nền | `fn-thumbnail-worker`, `fn-move-worker` | Thumbnail, chuyển kho | Tú |
+| M6 Xử lý nền | `fn-thumbnail`, `fn-move-storage` | Thumbnail, chuyển kho | Tú |
 | M7 Developer | `fn-developer` | Khoá API, thống kê | Tú |
 | M8 Giám sát | — (CloudWatch, Budgets) | Dashboard, cảnh báo | Tú |
 
@@ -371,8 +371,8 @@ Bộ **contract test** (`packages/storage/contract-tests/`) chạy chung cho c�
 
 | Hàng đợi | Consumer | Timeout Lambda | Visibility timeout | DLQ |
 |---|---|---|---|---|
-| `thumbnail` | `fn-thumbnail-worker` (1024 MB) | 60 giây | 6 phút | Sau 3 lần nhận |
-| `move-storage` | `fn-move-worker` (1024 MB) | 15 phút | 90 phút | Sau 3 lần nhận |
+| `thumbnail` | `fn-thumbnail` (1024 MB) | 60 giây | 6 phút | Sau 3 lần nhận |
+| `move-storage` | `fn-move-storage` (1024 MB) | 15 phút | 90 phút | Sau 3 lần nhận |
 
 - Worker an toàn khi chạy lại nhờ các bước kiểm tra ở mục 3.2 và **Powertools Idempotency** (khoá theo `type + nodeId + requestedAt`).
 - Batch size = 1 cho `move-storage`, = 5 cho `thumbnail`, bật `ReportBatchItemFailures`.
@@ -384,8 +384,8 @@ Bộ **contract test** (`packages/storage/contract-tests/`) chạy chung cho c�
 
 - **Terraform ≥ 1.11**, backend S3 với `use_lockfile = true` (không cần bảng khoá DynamoDB). Thư mục `infra/modules/*` dùng chung cho `infra/envs/dev` và `infra/envs/prod`.
 - **Provider:** `hashicorp/aws ~> 6.0`, `cloudflare/cloudflare ~> 5.0` (ghim phiên bản; ví dụ cho v4 trên mạng không dùng được với v5).
-- **API Gateway:** script `infra/scripts/build-apigw.ts` đọc `packages/contracts/openapi.yaml`, dựa vào các trường `x-cd-module`, `x-cd-auth`, `x-cd-ext` để sinh `apigw.openapi.json` (có integration Lambda, authorizer, security API key, bản sao `/ext/v1`, OPTIONS cho CORS). Terraform nạp file này vào `aws_api_gateway_rest_api.body`; deployment được kích hoạt lại khi hash của body thay đổi.
-- **Lambda:** `nodejs22.x`, `arm64`. `scripts/build-lambda.mjs` dùng esbuild build mỗi `services/*/src/functions/<tên>/handler.ts` thành `dist/<tên>.zip`; Lambda tên `clouddrive-{env}-<tên>`. `sharp` để external và nằm trong layer `services/workers/layers/sharp` (cài bằng `npm install --os=linux --cpu=arm64 sharp`). Nếu sharp lỗi, chuyển riêng worker thumbnail sang `x86_64`.
+- **API Gateway:** script `infra/scripts/build-apigw.ts` đọc `packages/contracts/openapi.yaml`, dựa vào các trường `x-cd-module` (hàm xử lý) và `x-cd-channels` (`web`, `ext`, `public`) để sinh `apigw.openapi.json` (có integration Lambda, authorizer, security API key, bản sao `/ext/v1`, OPTIONS cho CORS). Terraform nạp file này vào `aws_api_gateway_rest_api.body`; deployment được kích hoạt lại khi hash của body thay đổi.
+- **Lambda:** `nodejs22.x`, `arm64`. `scripts/build-lambda.mjs` dùng esbuild build mỗi `services/*/src/functions/<tên>/handler.ts` thành `dist/<tên>/index.mjs`; Terraform (`archive_file`) nén thư mục đó khi deploy; Lambda tên `clouddrive-{env}-<tên>`. Mọi hàm dùng chung `scripts/build-lambda.mjs` nên tên thư mục hàm phải duy nhất trong cả repo. `sharp` để external và nằm trong layer `services/workers/layers/sharp` (cài bằng `npm install --prefix nodejs --os=linux --cpu=arm64 --libc=glibc sharp`). Nếu sharp lỗi, chuyển riêng worker thumbnail sang `x86_64`.
 - **Lambda không đặt trong VPC.** Mọi dịch vụ đều gọi qua endpoint công khai có IAM. Đặt trong VPC sẽ phải trả tiền NAT Gateway, vài chục USD/tháng, vượt ngân sách.
 - **CloudFront:** `index.html` có `Cache-Control: no-cache`; tệp JS/CSS có hash trong tên thì `max-age=31536000, immutable`. Deploy xong chỉ cần làm mới `/index.html`.
 - **Log:** CloudWatch Logs giữ 14 ngày; log JSON qua Powertools Logger, có `requestId` và `userId`.
@@ -499,9 +499,9 @@ export type MoveStorage = {
 
 | Message | Ai gửi | Khi nào | Ai xử lý |
 |---|---|---|---|
-| `GENERATE_THUMBNAIL` | Minh (`fn-transfer`) | Complete thành công với ảnh JPEG/PNG/WebP | Tú (`fn-thumbnail-worker`) |
-| `MOVE_STORAGE` (VISIBILITY) | Minh (`fn-shares`) | Đổi chế độ tệp ≤ 200 MB | Tú (`fn-move-worker`) |
-| `MOVE_STORAGE` (TRASH / RESTORE) | Minh (`fn-nodes`, `fn-trash`) | Tệp công khai (hoặc nằm trong thư mục) vào thùng rác / được khôi phục | Tú (`fn-move-worker`) |
+| `GENERATE_THUMBNAIL` | Minh (`fn-transfer`) | Complete thành công với ảnh JPEG/PNG/WebP | Tú (`fn-thumbnail`) |
+| `MOVE_STORAGE` (VISIBILITY) | Minh (`fn-shares`) | Đổi chế độ tệp ≤ 200 MB | Tú (`fn-move-storage`) |
+| `MOVE_STORAGE` (TRASH / RESTORE) | Minh (`fn-nodes`, `fn-trash`) | Tệp công khai (hoặc nằm trong thư mục) vào thùng rác / được khôi phục | Tú (`fn-move-storage`) |
 
 ### 5.4. Danh mục mã lỗi (`packages/contracts/src/errors.ts`)
 
@@ -527,6 +527,7 @@ export type MoveStorage = {
 | `API_QUOTA_EXCEEDED` | 429 | Vượt 10.000 yêu cầu/tháng (Gateway Response `QUOTA_EXCEEDED`) |
 | `SHARE_LOCKED` | 429 | Sai mật khẩu link 10 lần, thử lại sau 15 phút |
 | `INTERNAL_ERROR` | 500 | Lỗi không lường trước (có `requestId` để tra log) |
+| `NOT_IMPLEMENTED` | 501 | Route có trong hợp đồng nhưng chưa cài đặt (dùng trong giai đoạn xây dựng) |
 
 ### 5.5. Đặc tả SDK
 
@@ -619,7 +620,7 @@ Repo là một **monorepo pnpm**, chia thành 4 nhóm thư mục lớn:
 | Nhóm | Là gì | Có được deploy không |
 |---|---|---|
 | `packages/` | **Thư viện dùng chung**: hợp đồng, tiện ích backend, adapter lưu trữ, SDK | Không deploy riêng; được import vào chỗ khác (SDK thì phát hành npm) |
-| `services/` | **Code chạy trên Lambda**: mỗi thư mục con của `functions/` là **một hàm Lambda** | Có — CI build ra `.zip`, Terraform deploy |
+| `services/` | **Code chạy trên Lambda**: mỗi thư mục con của `functions/` là **một hàm Lambda** | Có — CI build ra `dist/<tên>/index.mjs`, Terraform nén và deploy |
 | `apps/` | **Ứng dụng người dùng nhìn thấy**: web React | Có — build ra tệp tĩnh, đẩy lên S3 + CloudFront |
 | `infra/` | **Hạ tầng dưới dạng mã** (Terraform) | Là thứ thực hiện việc deploy |
 
@@ -635,7 +636,7 @@ clouddrive/
 ├─ eslint.config.js              # luật code chung + luật import một chiều (mục 7.3)
 ├─ .prettierrc, .nvmrc (22), .gitignore
 ├─ scripts/
-│  └─ build-lambda.mjs           # esbuild: mỗi functions/<tên>/handler.ts → dist/<tên>.zip                (Tú)
+│  └─ build-lambda.mjs           # esbuild: mỗi functions/<tên>/handler.ts → dist/<tên>/index.mjs          (Tú)
 ├─ .github/                      # CI/CD, CODEOWNERS, mẫu PR                                              (Tú)
 │
 ├─ packages/
@@ -670,7 +671,7 @@ clouddrive/
 
 ```
 packages/contracts/
-├─ openapi.yaml              # ĐẶC TẢ GỐC: mọi endpoint, schema, mã lỗi + trường x-cd-module, x-cd-auth, x-cd-ext
+├─ openapi.yaml              # ĐẶC TẢ GỐC: mọi endpoint, schema, mã lỗi + trường x-cd-module, x-cd-channels
 ├─ src/
 │  ├─ generated/api.ts       # SINH TỰ ĐỘNG từ openapi.yaml (pnpm gen) — KHÔNG sửa tay
 │  ├─ types.ts               # đặt tên dễ dùng cho kiểu đã sinh: Node, Share, ApiKey, UploadUrlResponse…
@@ -747,7 +748,7 @@ packages/sdk/
 ```
 
 - **Bộ máy upload viết một lần và dùng cho cả hai nơi.** `upload/` không tự biết cách xác thực mà nhận các hàm gọi API từ bên ngoài. SDK truyền vào hàm gọi bằng API key; web truyền vào hàm gọi bằng JWT. Lợi viết phần này trong T07 và dùng lại ở T15.
-- SDK chỉ `import type` từ `contracts`, nên khi phát hành npm không kéo theo package nội bộ nào.
+- SDK được dùng hằng số và kiểu từ `contracts`; tsup gói thẳng phần đó vào bản build (`noExternal`), nên khi phát hành npm không kéo theo package nội bộ nào. Kiểu công khai của SDK tự định nghĩa và có test kiểm tra khớp với hợp đồng.
 - Kiểm tra tên `clouddrive-sdk` trên npm trước. Nếu đã có người dùng thì đổi sang `@<tên-npm>/clouddrive-sdk`.
 
 #### `services/` — Code chạy trên Lambda
@@ -799,7 +800,7 @@ services/workers/
 ├─ src/functions/
 │  ├─ thumbnail/handler.ts       # nhận GENERATE_THUMBNAIL → sharp → WebP 200 px → ghi thumbnailKey
 │  └─ move-storage/handler.ts    # nhận MOVE_STORAGE → copy/stream sang kho đích → cập nhật metadata → xoá bản cũ
-└─ layers/sharp/                 # package.json riêng, cài sharp cho linux-arm64, build ra layer .zip
+└─ layers/sharp/                 # cài sharp cho linux-arm64 vào nodejs/, Terraform nén thành layer
 ```
 
 #### `apps/web/` — Ứng dụng web (Lợi)
@@ -889,11 +890,11 @@ docs/
 
 ### 7.3. Luật import một chiều
 
-Mũi tên `A ← B` nghĩa là **B được import A**. Chiều ngược lại bị cấm và ESLint (`import/no-restricted-paths`) chặn ngay trong CI.
+Mũi tên `A ← B` nghĩa là **B được import A**. Chiều ngược lại bị cấm và ESLint (`@typescript-eslint/no-restricted-imports`, cấu hình ở `eslint.config.js`) chặn ngay trong CI.
 
 ```
 contracts  ←  core  ←  storage  ←  services/api, services/platform, services/workers
-contracts  ←  sdk  ←  apps/web            (sdk và web chỉ "import type" từ contracts)
+contracts  ←  sdk  ←  apps/web            (sdk và web không dùng contracts/operations — phần đó chỉ chạy trên Node)
 ```
 
 - `services/*` **không** import lẫn nhau. Cần dùng chung thì chuyển code đó vào `packages/core`.
@@ -931,7 +932,7 @@ contracts  ←  sdk  ←  apps/web            (sdk và web chỉ "import type" t
 
 | Muốn làm | Các bước, theo thứ tự |
 |---|---|
-| **Thêm một endpoint** | 1. `packages/contracts/openapi.yaml`: thêm path, schema, `x-cd-module`, `x-cd-auth` → 2. thêm mock → 3. `pnpm gen` → 4. PR hợp đồng, cả nhóm duyệt → 5. viết xử lý trong `services/<…>` → 6. `build-apigw.ts` tự thêm route vào API Gateway, không cần sửa Terraform → 7. web/SDK gọi bằng kiểu vừa sinh |
+| **Thêm một endpoint** | 1. `packages/contracts/openapi.yaml`: thêm path, schema, `operationId`, `x-cd-module`, `x-cd-channels` → 2. thêm mock → 3. `pnpm gen` → 4. PR hợp đồng, cả nhóm duyệt → 5. viết xử lý trong `services/<…>` → 6. `build-apigw.ts` tự thêm route vào API Gateway, không cần sửa Terraform → 7. web/SDK gọi bằng kiểu vừa sinh |
 | Thêm trường vào `Node` | `openapi.yaml` → `pnpm gen` → `packages/core/src/repos/nodes.ts` → cập nhật mock |
 | Thêm mã lỗi | `packages/contracts/src/errors.ts` + `openapi.yaml` → `apps/web/src/api/messages.vi.ts` (câu tiếng Việt) |
 | Đổi một giới hạn (kích thước phần, quota…) | Chỉ sửa `packages/contracts/src/constants.ts` |
@@ -949,7 +950,7 @@ pnpm gen                                  # sinh lại kiểu TypeScript từ op
 pnpm lint && pnpm typecheck && pnpm test  # giống những gì CI chạy
 pnpm --filter @clouddrive/web dev         # chạy web (VITE_USE_MOCK=true để dùng mock)
 pnpm --filter @clouddrive/api test        # chỉ test một package
-pnpm --filter "./services/**" build       # build mọi hàm Lambda ra dist/*.zip
+pnpm --filter "./services/**" build       # build mọi hàm Lambda ra services/*/dist/<tên>/index.mjs
 ```
 
 ---

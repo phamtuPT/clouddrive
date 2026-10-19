@@ -1,0 +1,11 @@
+packages:
+  - packages/*
+  - services/*
+  - apps/*
+  - tests/api
+  - tests/e2e
+  - infra/scripts
+
+# Chỉ những gói này được chạy script cài đặt (postinstall)
+allowBuilds:
+  esbuild: true

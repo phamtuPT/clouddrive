@@ -11,6 +11,8 @@ coverage/
 .eslintcache
 # Sinh tự động từ packages/contracts/openapi.yaml lúc build (CI sinh lại trước terraform plan)
 infra/**/apigw.openapi.json
+# Lambda layer sharp cài trên máy (services/workers/layers/sharp/README.md)
+services/workers/layers/sharp/nodejs/
 
 # ---------- Biến môi trường & bí mật ----------
 .env

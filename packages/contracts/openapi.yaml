@@ -1,0 +1,908 @@
+openapi: 3.1.0
+info:
+  title: CloudDrive API
+  version: 0.1.0
+  description: |
+    Hợp đồng giao tiếp của CloudDrive — nguồn sự thật duy nhất cho backend, web và SDK.
+
+    Mỗi operation có 2 trường mở rộng:
+    - `x-cd-module`: tên hàm Lambda xử lý (thư mục `services/*/src/functions/<x-cd-module>`).
+    - `x-cd-channels`: kênh được mở
+      - `web`    → `/v1{path}`, xác thực bằng JWT Cognito
+      - `ext`    → `/ext/v1{path}`, xác thực bằng header `x-api-key`
+      - `public` → `/v1{path}`, không xác thực
+
+    Mọi phản hồi dùng vỏ `{ success, data }` hoặc `{ success: false, error }`.
+    Đổi file này xong phải chạy `pnpm gen` và cập nhật `mocks/` trong cùng PR.
+servers:
+  - url: https://{apiId}.execute-api.ap-southeast-1.amazonaws.com/{stage}/ext/v1
+    description: Developer API (x-api-key)
+    variables:
+      apiId: { default: xxxxxxxxxx }
+      stage: { default: dev, enum: [dev, prod] }
+  - url: https://{apiId}.execute-api.ap-southeast-1.amazonaws.com/{stage}/v1
+    description: Web (JWT Cognito)
+    variables:
+      apiId: { default: xxxxxxxxxx }
+      stage: { default: dev, enum: [dev, prod] }
+
+tags:
+  - { name: nodes, description: "Tệp và thư mục (M2)" }
+  - { name: transfer, description: "Tải lên, tải xuống (M3)" }
+  - { name: shares, description: "Chia sẻ và đổi chế độ (M4)" }
+  - { name: public, description: "Trang người nhận link (M4)" }
+  - { name: trash, description: "Thùng rác và dung lượng (M5)" }
+  - { name: developer, description: "Khoá API và thống kê (M7)" }
+
+paths:
+  # ---------------------------------------------------------------- M2 nodes
+  /nodes:
+    get:
+      operationId: listNodes
+      tags: [nodes]
+      summary: Liệt kê con của một thư mục (thư mục trước, theo tên)
+      x-cd-module: nodes
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      parameters:
+        - {
+            name: parentId,
+            in: query,
+            schema: { type: string },
+            description: "Bỏ trống = thư mục gốc",
+          }
+        - {
+            name: limit,
+            in: query,
+            schema: { type: integer, minimum: 1, maximum: 100, default: 50 },
+          }
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodePageEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /nodes/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      operationId: getNode
+      tags: [nodes]
+      summary: Chi tiết node kèm breadcrumb
+      x-cd-module: nodes
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeDetailEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateNode
+      tags: [nodes]
+      summary: Đổi tên hoặc di chuyển
+      x-cd-module: nodes
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateNodeRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteNode
+      tags: [nodes]
+      summary: Đưa vào thùng rác
+      x-cd-module: nodes
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /folders:
+    post:
+      operationId: createFolder
+      tags: [nodes]
+      summary: Tạo thư mục
+      x-cd-module: nodes
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateFolderRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /folders/resolve:
+    post:
+      operationId: resolveFolder
+      tags: [nodes]
+      summary: Đổi đường dẫn /a/b thành folderId (tự tạo nếu create=true)
+      x-cd-module: nodes
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResolveFolderRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ResolveFolderEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  # ------------------------------------------------------------- M3 transfer
+  /files/upload-url:
+    post:
+      operationId: createUploadUrl
+      tags: [transfer]
+      summary: Giữ chỗ quota, tạo node pending, trả URL single hoặc multipart
+      x-cd-module: transfer
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UploadUrlRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UploadUrlEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /files/{id}/parts:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      operationId: signUploadParts
+      tags: [transfer]
+      summary: Liệt kê phần đã lên và ký lại URL cho phần còn thiếu
+      x-cd-module: transfer
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SignPartsRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignPartsEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /files/{id}/upload:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      operationId: abortUpload
+      tags: [transfer]
+      summary: Huỷ upload dở, trả lại quota đã giữ
+      x-cd-module: transfer
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmptyEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /files/{id}/complete:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      operationId: completeUpload
+      tags: [transfer]
+      summary: Hoàn tất upload (idempotent)
+      x-cd-module: transfer
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /files/{id}/download-url:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      operationId: getDownloadUrl
+      tags: [transfer]
+      summary: Presigned URL tải xuống (5 phút)
+      x-cd-module: transfer
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignedUrlEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  # --------------------------------------------------------------- M4 shares
+  /files/{id}/visibility:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      operationId: setVisibility
+      tags: [shares]
+      summary: Đổi công khai ↔ riêng tư (tệp ≤ 200 MB)
+      x-cd-module: shares
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/SetVisibilityRequest" }
+      responses:
+        "200":
+          description: OK (node trả về có moving = true)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /files/{id}/shares:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      operationId: createShare
+      tags: [shares]
+      summary: Tạo link chia sẻ
+      x-cd-module: shares
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateShareRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ShareEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shares:
+    get:
+      operationId: listShares
+      tags: [shares]
+      summary: Danh sách link của tôi
+      x-cd-module: shares
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SharePageEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /shares/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      operationId: revokeShare
+      tags: [shares]
+      summary: Thu hồi link
+      x-cd-module: shares
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmptyEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /public/shares/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    get:
+      operationId: getPublicShare
+      tags: [public]
+      summary: Thông tin link cho người nhận
+      x-cd-module: shares
+      x-cd-channels: [public]
+      security: []
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PublicShareEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /public/shares/{id}/download:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      operationId: downloadPublicShare
+      tags: [public]
+      summary: Kiểm tra mật khẩu, tăng bộ đếm, trả URL tải
+      x-cd-module: shares
+      x-cd-channels: [public]
+      security: []
+      requestBody:
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/PublicDownloadRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SignedUrlEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  # ---------------------------------------------------------------- M5 trash
+  /trash:
+    get:
+      operationId: listTrash
+      tags: [trash]
+      summary: Danh sách thùng rác
+      x-cd-module: trash
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      parameters:
+        - { name: cursor, in: query, schema: { type: string } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TrashPageEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /trash/{id}/restore:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    post:
+      operationId: restoreTrash
+      tags: [trash]
+      summary: Khôi phục (về gốc nếu thư mục cha không còn)
+      x-cd-module: trash
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NodeEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /trash/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      operationId: purgeTrash
+      tags: [trash]
+      summary: Xoá vĩnh viễn (bất đồng bộ)
+      x-cd-module: trash
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "202":
+          description: Accepted
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmptyEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/usage:
+    get:
+      operationId: getUsage
+      tags: [trash]
+      summary: Dung lượng đã dùng
+      x-cd-module: trash
+      x-cd-channels: [web, ext]
+      security: [{ cognito: [] }, { apiKey: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UsageEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  # ------------------------------------------------------------ M7 developer
+  /developer/keys:
+    post:
+      operationId: createApiKey
+      tags: [developer]
+      summary: Tạo khoá API (giá trị khoá chỉ trả một lần, tối đa 5 khoá)
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreateApiKeyRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CreatedApiKeyEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+    get:
+      operationId: listApiKeys
+      tags: [developer]
+      summary: Danh sách khoá (không có giá trị khoá)
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKeyListEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /developer/keys/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    delete:
+      operationId: revokeApiKey
+      tags: [developer]
+      summary: Thu hồi khoá (vô hiệu hoá, giữ thống kê)
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ApiKeyEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /developer/usage:
+    get:
+      operationId: getDeveloperUsage
+      tags: [developer]
+      summary: Lượt gọi theo ngày
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      parameters:
+        - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 30 } }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/DeveloperUsageEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    cognito: { type: http, scheme: bearer, bearerFormat: JWT, description: "ID token Cognito" }
+    apiKey: { type: apiKey, in: header, name: x-api-key }
+
+  parameters:
+    Id: { name: id, in: path, required: true, schema: { type: string } }
+
+  responses:
+    Error:
+      description: Lỗi (mã lỗi xem ErrorCode)
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/ErrorEnvelope" }
+
+  schemas:
+    # ------------------------------------------------------------ chung
+    ErrorCode:
+      type: string
+      enum:
+        - VALIDATION_ERROR
+        - UNAUTHORIZED
+        - SHARE_PASSWORD_REQUIRED
+        - FORBIDDEN
+        - SHARE_PASSWORD_INVALID
+        - NOT_FOUND
+        - INVALID_MOVE
+        - NODE_BUSY
+        - UPLOAD_INCOMPLETE
+        - API_KEY_LIMIT
+        - SHARE_EXPIRED
+        - SHARE_EXHAUSTED
+        - SHARE_REVOKED
+        - STORAGE_QUOTA_EXCEEDED
+        - FILE_TOO_LARGE
+        - SIZE_MISMATCH
+        - VISIBILITY_SIZE_LIMIT
+        - TREE_TOO_LARGE
+        - RATE_LIMITED
+        - API_QUOTA_EXCEEDED
+        - SHARE_LOCKED
+        - INTERNAL_ERROR
+        - NOT_IMPLEMENTED
+    ErrorEnvelope:
+      type: object
+      required: [success, error]
+      properties:
+        success: { const: false }
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { $ref: "#/components/schemas/ErrorCode" }
+            message: { type: string }
+            details: {}
+            requestId: { type: string }
+    EmptyEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { type: "null" } }
+    Cursor:
+      type: [string, "null"]
+      description: Truyền lại vào ?cursor= để lấy trang sau; null = hết
+    Timestamp: { type: string, format: date-time }
+    Visibility: { type: string, enum: [public, private] }
+    NodeType: { type: string, enum: [folder, file] }
+    NodeStatus: { type: string, enum: [pending, ready, trashed] }
+    SignedUrl:
+      type: object
+      required: [url, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+    SignedUrlEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/SignedUrl" } }
+
+    # ------------------------------------------------------------ nodes
+    Node:
+      type: object
+      required:
+        [id, type, name, parentId, status, moving, publicUrl, thumbnailUrl, createdAt, updatedAt]
+      properties:
+        id: { type: string }
+        type: { $ref: "#/components/schemas/NodeType" }
+        name: { type: string }
+        parentId: { type: [string, "null"] }
+        status: { $ref: "#/components/schemas/NodeStatus" }
+        moving: { type: boolean, description: 'true khi đang chuyển kho → hiện "Đang chuyển"' }
+        sizeBytes: { type: integer, minimum: 0 }
+        mimeType: { type: string }
+        visibility: { $ref: "#/components/schemas/Visibility" }
+        publicUrl: { type: [string, "null"], description: "Chỉ có khi public và ready" }
+        thumbnailUrl: { type: [string, "null"] }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        updatedAt: { $ref: "#/components/schemas/Timestamp" }
+    NodeEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/Node" } }
+    NodePage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items: { type: array, items: { $ref: "#/components/schemas/Node" } }
+        nextCursor: { $ref: "#/components/schemas/Cursor" }
+    NodePageEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/NodePage" } }
+    BreadcrumbItem:
+      type: object
+      required: [id, name]
+      properties: { id: { type: string }, name: { type: string } }
+    NodeDetail:
+      allOf:
+        - { $ref: "#/components/schemas/Node" }
+        - type: object
+          required: [breadcrumb]
+          properties:
+            breadcrumb:
+              type: array
+              description: Từ gốc tới cha trực tiếp
+              items: { $ref: "#/components/schemas/BreadcrumbItem" }
+    NodeDetailEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/NodeDetail" } }
+    CreateFolderRequest:
+      type: object
+      required: [name, parentId]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        parentId: { type: [string, "null"] }
+    UpdateNodeRequest:
+      type: object
+      minProperties: 1
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        parentId: { type: [string, "null"] }
+    ResolveFolderRequest:
+      type: object
+      required: [path]
+      properties:
+        path: { type: string, examples: [/products/2026] }
+        create: { type: boolean, default: false }
+    ResolveFolderEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [folderId]
+          properties:
+            folderId: { type: [string, "null"], description: "null = thư mục gốc" }
+
+    # ------------------------------------------------------------ transfer
+    UploadUrlRequest:
+      type: object
+      required: [name, sizeBytes, mimeType, parentId, visibility]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 255 }
+        sizeBytes: { type: integer, minimum: 0, maximum: 1073741824 }
+        mimeType: { type: string }
+        parentId: { type: [string, "null"] }
+        visibility: { $ref: "#/components/schemas/Visibility" }
+    PartUrl:
+      type: object
+      required: [partNumber, url]
+      properties:
+        partNumber: { type: integer, minimum: 1 }
+        url: { type: string, format: uri }
+    UploadedPart:
+      type: object
+      required: [partNumber, etag, size]
+      properties:
+        partNumber: { type: integer, minimum: 1 }
+        etag: { type: string }
+        size: { type: integer }
+    SingleUpload:
+      type: object
+      required: [fileId, mode, url, headers, expiresAt]
+      properties:
+        fileId: { type: string }
+        mode: { const: single }
+        url: { type: string, format: uri }
+        headers:
+          type: object
+          description: Client phải gửi nguyên các header này (Content-Type, có thể kèm Content-Disposition)
+          additionalProperties: { type: string }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+    MultipartUpload:
+      type: object
+      required: [fileId, mode, partSize, partCount, parts, headers, expiresAt]
+      properties:
+        fileId: { type: string }
+        mode: { const: multipart }
+        partSize: { type: integer, description: "Cố định 10 MB (PART_SIZE)" }
+        partCount: { type: integer }
+        parts: { type: array, items: { $ref: "#/components/schemas/PartUrl" } }
+        headers: { type: object, additionalProperties: { type: string } }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+    UploadUrlEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          oneOf:
+            - { $ref: "#/components/schemas/SingleUpload" }
+            - { $ref: "#/components/schemas/MultipartUpload" }
+          discriminator:
+            propertyName: mode
+            mapping:
+              single: "#/components/schemas/SingleUpload"
+              multipart: "#/components/schemas/MultipartUpload"
+    SignPartsRequest:
+      type: object
+      properties:
+        partNumbers:
+          type: array
+          items: { type: integer, minimum: 1 }
+          description: Bỏ trống = ký lại mọi phần còn thiếu
+    SignPartsEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [uploaded, parts, expiresAt]
+          properties:
+            uploaded: { type: array, items: { $ref: "#/components/schemas/UploadedPart" } }
+            parts: { type: array, items: { $ref: "#/components/schemas/PartUrl" } }
+            expiresAt: { $ref: "#/components/schemas/Timestamp" }
+
+    # ------------------------------------------------------------ shares
+    SetVisibilityRequest:
+      type: object
+      required: [visibility]
+      properties: { visibility: { $ref: "#/components/schemas/Visibility" } }
+    ShareExpiresIn:
+      type: [string, "null"]
+      enum: [1h, 1d, 7d, null]
+      description: null = không hạn
+    CreateShareRequest:
+      type: object
+      required: [expiresIn]
+      properties:
+        expiresIn: { $ref: "#/components/schemas/ShareExpiresIn" }
+        password: { type: string, minLength: 4, maxLength: 128 }
+        maxDownloads: { type: integer, minimum: 1 }
+    Share:
+      type: object
+      required:
+        [
+          id,
+          nodeId,
+          fileName,
+          link,
+          expiresAt,
+          maxDownloads,
+          downloadCount,
+          hasPassword,
+          revoked,
+          createdAt,
+        ]
+      properties:
+        id: { type: string }
+        nodeId: { type: string }
+        fileName: { type: string }
+        link: { type: string, format: uri, description: "URL trang người nhận /s/{id}" }
+        expiresAt: { type: [string, "null"], format: date-time }
+        maxDownloads: { type: [integer, "null"] }
+        downloadCount: { type: integer }
+        hasPassword: { type: boolean }
+        revoked: { type: boolean }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    ShareEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/Share" } }
+    SharePageEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [items, nextCursor]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/Share" } }
+            nextCursor: { $ref: "#/components/schemas/Cursor" }
+    PublicShare:
+      type: object
+      required: [fileName, sizeBytes, mimeType, expiresAt, remainingDownloads, requiresPassword]
+      properties:
+        fileName: { type: string }
+        sizeBytes: { type: integer }
+        mimeType: { type: string }
+        expiresAt: { type: [string, "null"], format: date-time }
+        remainingDownloads: { type: [integer, "null"] }
+        requiresPassword: { type: boolean }
+    PublicShareEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/PublicShare" } }
+    PublicDownloadRequest:
+      type: object
+      properties: { password: { type: string } }
+
+    # ------------------------------------------------------------ trash
+    TrashItem:
+      allOf:
+        - { $ref: "#/components/schemas/Node" }
+        - type: object
+          required: [trashedAt, purgeAfter]
+          properties:
+            trashedAt: { $ref: "#/components/schemas/Timestamp" }
+            purgeAfter: { $ref: "#/components/schemas/Timestamp" }
+    TrashPageEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [items, nextCursor]
+          properties:
+            items: { type: array, items: { $ref: "#/components/schemas/TrashItem" } }
+            nextCursor: { $ref: "#/components/schemas/Cursor" }
+    Usage:
+      type: object
+      required: [quotaBytes, usedBytes, percent]
+      properties:
+        quotaBytes: { type: integer }
+        usedBytes: { type: integer }
+        percent: { type: number, minimum: 0, maximum: 100 }
+    UsageEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/Usage" } }
+
+    # ------------------------------------------------------------ developer
+    CreateApiKeyRequest:
+      type: object
+      required: [name]
+      properties: { name: { type: string, minLength: 1, maxLength: 64 } }
+    ApiKey:
+      type: object
+      required: [id, name, prefix, createdAt, revokedAt]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        prefix: { type: string, description: "Vài ký tự đầu để nhận diện, ví dụ cd_live_ab12" }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        revokedAt: { type: [string, "null"], format: date-time }
+    CreatedApiKey:
+      allOf:
+        - { $ref: "#/components/schemas/ApiKey" }
+        - type: object
+          required: [key]
+          properties: { key: { type: string, description: "Chỉ trả về một lần" } }
+    ApiKeyEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/ApiKey" } }
+    CreatedApiKeyEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/CreatedApiKey" } }
+    ApiKeyListEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: "#/components/schemas/ApiKey" } } }
+    UsagePoint:
+      type: object
+      required: [date, count]
+      properties:
+        date: { type: string, format: date }
+        count: { type: integer }
+    DeveloperUsageEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: "#/components/schemas/UsagePoint" } } }

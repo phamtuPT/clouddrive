@@ -1,0 +1,13 @@
+{
+  "name": "@clouddrive/tests-api",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test:api": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@clouddrive/contracts": "workspace:*"
+  }
+}

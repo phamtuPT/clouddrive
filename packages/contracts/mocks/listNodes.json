@@ -1,0 +1,50 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "fld_products00000000001",
+        "type": "folder",
+        "name": "products",
+        "parentId": null,
+        "status": "ready",
+        "moving": false,
+        "publicUrl": null,
+        "thumbnailUrl": null,
+        "createdAt": "2026-10-20T02:00:00.000Z",
+        "updatedAt": "2026-10-20T02:00:00.000Z"
+      },
+      {
+        "id": "fil_logo0000000000000001",
+        "type": "file",
+        "name": "logo.png",
+        "parentId": null,
+        "status": "ready",
+        "moving": false,
+        "sizeBytes": 48213,
+        "mimeType": "image/png",
+        "visibility": "public",
+        "publicUrl": "https://pub-example.r2.dev/f/fil_logo0000000000000001/logo.png",
+        "thumbnailUrl": "https://pub-example.r2.dev/t/fil_logo0000000000000001.webp",
+        "createdAt": "2026-10-20T02:05:00.000Z",
+        "updatedAt": "2026-10-20T02:05:10.000Z"
+      },
+      {
+        "id": "fil_report00000000000001",
+        "type": "file",
+        "name": "Báo cáo giữa kỳ.pdf",
+        "parentId": null,
+        "status": "ready",
+        "moving": false,
+        "sizeBytes": 2483021,
+        "mimeType": "application/pdf",
+        "visibility": "private",
+        "publicUrl": null,
+        "thumbnailUrl": null,
+        "createdAt": "2026-10-20T03:00:00.000Z",
+        "updatedAt": "2026-10-20T03:00:00.000Z"
+      }
+    ],
+    "nextCursor": null
+  }
+}

@@ -1,0 +1,31 @@
+# Tự gán người duyệt theo thư mục (mục 7.4 của đặc tả).
+# TODO: thay @MINH_GITHUB và @LOI_GITHUB bằng tên GitHub thật của Minh và Lợi.
+# Dòng sau cùng khớp thì thắng, nên đặt luật chung trước, luật riêng sau.
+
+*                             @phamtuPT @MINH_GITHUB @LOI_GITHUB
+
+/packages/contracts/          @MINH_GITHUB @phamtuPT @LOI_GITHUB
+/packages/core/               @MINH_GITHUB
+/packages/storage/            @MINH_GITHUB
+/packages/storage/src/r2.ts   @phamtuPT
+/packages/sdk/                @LOI_GITHUB
+
+/services/api/                @MINH_GITHUB
+/services/platform/           @phamtuPT
+/services/workers/            @phamtuPT
+
+/apps/web/                    @LOI_GITHUB
+
+/infra/                       @phamtuPT
+/.github/                     @phamtuPT
+/scripts/                     @phamtuPT
+/package.json                 @phamtuPT
+/pnpm-workspace.yaml          @phamtuPT
+/pnpm-lock.yaml               @phamtuPT
+/tsconfig.base.json           @phamtuPT
+/eslint.config.js             @phamtuPT
+
+/tests/api/                   @MINH_GITHUB
+/tests/load/                  @LOI_GITHUB
+/tests/e2e/                   @phamtuPT @MINH_GITHUB @LOI_GITHUB
+/docs/                        @phamtuPT @MINH_GITHUB @LOI_GITHUB

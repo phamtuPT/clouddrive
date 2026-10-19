@@ -1,0 +1,53 @@
+# Deploy môi trường dev (T08).
+# Hiện chỉ chạy tay (Actions → Deploy dev → Run workflow). Khi T02 xong và chạy ổn,
+# bỏ comment khối "push" để tự deploy mỗi lần merge vào main.
+name: Deploy dev
+
+on:
+  workflow_dispatch:
+  # push:
+  #   branches: [main]
+
+concurrency:
+  group: deploy-dev
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: dev
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm build
+      - run: pnpm build:apigw
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+      - name: terraform apply
+        working-directory: infra/envs/dev
+        env:
+          TF_VAR_cloudflare_api_token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          terraform init -backend-config=backend.hcl -input=false
+          terraform apply -auto-approve -input=false
+
+      # TODO(T08): khi module web có output web_bucket, cloudfront_id, api_url, cognito_*:
+      # - build web với VITE_* lấy từ `terraform output`
+      # - aws s3 sync apps/web/dist s3://$WEB_BUCKET --delete
+      # - aws cloudfront create-invalidation --distribution-id $CF_ID --paths /index.html

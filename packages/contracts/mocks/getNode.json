@@ -1,0 +1,16 @@
+{
+  "success": true,
+  "data": {
+    "id": "fld_products00000000001",
+    "type": "folder",
+    "name": "products",
+    "parentId": null,
+    "status": "ready",
+    "moving": false,
+    "publicUrl": null,
+    "thumbnailUrl": null,
+    "createdAt": "2026-10-20T02:00:00.000Z",
+    "updatedAt": "2026-10-20T02:00:00.000Z",
+    "breadcrumb": []
+  }
+}

@@ -1,0 +1,7 @@
+pnpm-lock.yaml
+**/dist/
+**/coverage/
+**/generated/
+apps/web/public/mockServiceWorker.js
+docs/
+tests/load/results/
