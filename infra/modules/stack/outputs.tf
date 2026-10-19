@@ -1,0 +1,40 @@
+output "web_url" {
+  value = module.web.url
+}
+
+output "web_bucket" {
+  value = module.web.bucket_name
+}
+
+output "cloudfront_distribution_id" {
+  value = module.web.distribution_id
+}
+
+output "api_base_url" {
+  description = "Web dùng {api_base_url}/v1, SDK dùng {api_base_url}/ext/v1"
+  value       = module.api.base_url
+}
+
+output "cognito_user_pool_id" {
+  value = module.auth.user_pool_id
+}
+
+output "cognito_client_id" {
+  value = module.auth.client_id
+}
+
+output "cognito_domain" {
+  value = module.auth.domain
+}
+
+output "google_redirect_uri" {
+  value = module.auth.google_redirect_uri
+}
+
+output "table_name" {
+  value = module.database.table_name
+}
+
+output "private_bucket" {
+  value = module.storage.bucket_name
+}

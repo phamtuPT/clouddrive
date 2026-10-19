@@ -33,6 +33,8 @@ override.tf.json
 *_override.tf
 *_override.tf.json
 *.secret.tfvars
+# Gói zip Lambda do archive_file tạo khi plan/apply
+infra/**/.build/
 .terraformrc
 terraform.rc
 # Giữ lại .terraform.lock.hcl (ghim phiên bản provider) và terraform.tfvars (biến không bí mật)

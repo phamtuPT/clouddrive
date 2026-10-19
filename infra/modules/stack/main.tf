@@ -1,0 +1,90 @@
+# Ghép toàn bộ hệ thống cho một môi trường. envs/dev và envs/prod chỉ gọi module này với biến khác nhau.
+
+data "aws_caller_identity" "current" {}
+data "aws_region" "current" {}
+
+locals {
+  name       = "clouddrive-${var.env}"
+  account_id = data.aws_caller_identity.current.account_id
+  region     = data.aws_region.current.region
+}
+
+module "database" {
+  source              = "../database"
+  name                = local.name
+  deletion_protection = var.protect_data
+}
+
+module "storage" {
+  source        = "../storage"
+  name          = local.name
+  account_id    = local.account_id
+  force_destroy = !var.protect_data
+}
+
+module "web" {
+  source        = "../web"
+  name          = local.name
+  account_id    = local.account_id
+  force_destroy = true
+}
+
+module "queues" {
+  source = "../queues"
+  name   = local.name
+}
+
+module "compute" {
+  source              = "../compute"
+  name                = local.name
+  env                 = var.env
+  region              = local.region
+  account_id          = local.account_id
+  services_root       = var.services_root
+  table_name          = module.database.table_name
+  table_arn           = module.database.table_arn
+  private_bucket_name = module.storage.bucket_name
+  private_bucket_arn  = module.storage.bucket_arn
+  queue_urls          = module.queues.queue_urls
+  queue_arns          = module.queues.queue_arns
+  web_origin          = module.web.url
+  log_level           = var.log_level
+
+  # T12: điền khi bật R2 (module ../r2). Trước đó tệp công khai tạm lưu trên S3.
+  r2 = {
+    enabled           = false
+    account_id        = ""
+    public_bucket     = ""
+    trash_bucket      = ""
+    public_base_url   = ""
+    credentials_param = "/${local.name}/r2-credentials"
+  }
+}
+
+module "auth" {
+  source                  = "../auth"
+  name                    = local.name
+  domain_prefix           = "${local.name}-${local.account_id}"
+  callback_urls           = concat(["${module.web.url}/"], var.extra_callback_urls)
+  presignup_function_arn  = module.compute.function_arns["cognito-presignup"]
+  presignup_function_name = module.compute.function_names["cognito-presignup"]
+  google_client_id        = var.google_client_id
+  google_client_secret    = var.google_client_secret
+  deletion_protection     = var.protect_data
+}
+
+module "api" {
+  source         = "../api"
+  name           = local.name
+  stage_name     = var.env
+  invoke_arns    = module.compute.invoke_arns
+  function_names = module.compute.function_names
+  user_pool_arn  = module.auth.user_pool_arn
+}
+
+module "monitoring" {
+  source       = "../monitoring"
+  name         = local.name
+  budget_email = var.budget_email
+  dlq_names    = module.queues.dlq_names
+}

@@ -1,4 +1,8 @@
 # Biến KHÔNG bí mật. Bí mật đặt qua biến môi trường TF_VAR_*.
-env                   = "dev"
-aws_region            = "ap-southeast-1"
-cloudflare_account_id = "CLOUDFLARE_ACCOUNT_ID"
+env                 = "dev"
+aws_region          = "ap-southeast-1"
+protect_data        = false
+extra_callback_urls = ["http://localhost:5173/"]
+
+# Điền sau khi tạo OAuth client trên Google Cloud (docs/bootstrap.md, bước 4)
+google_client_id = ""
