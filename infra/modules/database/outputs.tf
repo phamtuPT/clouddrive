@@ -1,1 +1,7 @@
-# Khai báo output khi có tài nguyên (ARN, tên, URL) để module khác dùng
+output "table_name" {
+  value = aws_dynamodb_table.main.name
+}
+
+output "table_arn" {
+  value = aws_dynamodb_table.main.arn
+}
