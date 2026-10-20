@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="vi">
+  <head>
+    <!-- Khai báo bảng mã ký tự tiếng Việt UTF-8 -->
+    <meta charset="UTF-8" />
+    <!-- Đảm bảo giao diện hiển thị đúng trên các thiết bị di động -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CloudDrive SDK - Ví dụ trên Trình duyệt</title>
+    <style>
+      /* Định dạng giao diện đơn giản, dễ đọc */
+      body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 20px; line-height: 1.6; }
+      .form-group { margin-bottom: 15px; }
+      label { display: block; font-weight: bold; margin-bottom: 5px; }
+      input, select, button { width: 100%; padding: 10px; box-sizing: border-box; }
+      button { background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-top: 10px; }
+      button:hover { background: #1d4ed8; }
+      .progress-bar { width: 100%; background: #e5e7eb; height: 16px; border-radius: 8px; overflow: hidden; margin-top: 15px; display: none; }
+      .progress-fill { height: 100%; background: #10b981; width: 0%; transition: width 0.2s; }
+      .log { background: #f3f4f6; padding: 10px; border-radius: 4px; margin-top: 15px; white-space: pre-wrap; font-family: monospace; font-size: 13px; }
+    </style>
+  </head>
+  <body>
+    <h2>Ví dụ tải tệp bằng CloudDrive SDK</h2>
+    <p style="color: #b91c1c; font-size: 13px;">
+      ⚠️ Lưu ý bảo mật: Dùng SDK trực tiếp trên web công khai sẽ làm lộ API Key trong mã nguồn. Chỉ dùng cho nội bộ hoặc demo!
+    </p>
+
+    <!-- Ô nhập API Key của người dùng -->
+    <div class="form-group">
+      <label for="apiKey">API Key (bắt đầu bằng cd_live_...):</label>
+      <input type="text" id="apiKey" placeholder="cd_live_xxxxxxxxxxxxxxxx" />
+    </div>
+
+    <!-- Chọn tệp từ máy tính -->
+    <div class="form-group">
+      <label for="fileInput">Chọn tệp cần tải:</label>
+      <input type="file" id="fileInput" />
+    </div>
+
+    <!-- Chọn chế độ Công khai hay Riêng tư -->
+    <div class="form-group">
+      <label for="visibility">Chế độ tệp:</label>
+      <select id="visibility">
+        <option value="public">Công khai (Lưu trên Cloudflare R2 - xem trực tiếp)</option>
+        <option value="private">Riêng tư (Lưu trên Amazon S3 - bảo mật)</option>
+      </select>
+    </div>
+
+    <!-- Nút bắt đầu tải lên -->
+    <button id="uploadBtn">Bắt đầu Tải Lên</button>
+
+    <!-- Thanh tiến trình tải lên -->
+    <div class="progress-bar" id="progressBar">
+      <div class="progress-fill" id="progressFill"></div>
+    </div>
+
+    <!-- Khung hiển thị nhật ký kết quả -->
+    <div class="log" id="logBox">Chưa có hoạt động nào...</div>
+
+    <!-- Nhúng script điều khiển sử dụng CloudDrive -->
+    <script type="module">
+      // Lấy các phần tử DOM giao diện
+      const apiKeyInput = document.getElementById("apiKey");
+      const fileInput = document.getElementById("fileInput");
+      const visibilitySelect = document.getElementById("visibility");
+      const uploadBtn = document.getElementById("uploadBtn");
+      const progressBar = document.getElementById("progressBar");
+      const progressFill = document.getElementById("progressFill");
+      const logBox = document.getElementById("logBox");
+
+      // Hàm ghi nhật ký ra màn hình
+      function log(message) {
+        logBox.textContent = `[${new Date().toLocaleTimeString()}] ${message}\n` + logBox.textContent;
+      }
+
+      // Xử lý sự kiện khi người dùng bấm nút tải lên
+      uploadBtn.addEventListener("click", async () => {
+        const apiKey = apiKeyInput.value.trim();
+        const file = fileInput.files[0];
+        const visibility = visibilitySelect.value;
+
+        // Kiểm tra dữ liệu đầu vào
+        if (!apiKey) {
+          alert("Vui lòng nhập API Key!");
+          return;
+        }
+        if (!file) {
+          alert("Vui lòng chọn tệp tin!");
+          return;
+        }
+
+        // Vô hiệu hóa nút trong lúc tải
+        uploadBtn.disabled = true;
+        progressBar.style.display = "block";
+        progressFill.style.width = "0%";
+        log(`Bắt đầu tải lên: ${file.name} (${(file.size / 1024).toFixed(1)} KB)`);
+
+        try {
+          // Gọi API trực tiếp qua fetch theo chuẩn PaaS của CloudDrive
+          // Bước 1: Xin cấp vé upload-url
+          const ticketRes = await fetch("https://api.clouddrive.internal/dev/ext/v1/files/upload-url", {
+            method: "POST",
+            headers: {
+              "x-api-key": apiKey,
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              name: file.name,
+              sizeBytes: file.size,
+              mimeType: file.type || "application/octet-stream",
+              parentId: null,
+              visibility: visibility,
+            }),
+          });
+
+          const ticketData = await ticketRes.json();
+          if (!ticketData.success) {
+            throw new Error(ticketData.error?.message || "Không thể lấy vé tải lên");
+          }
+
+          const ticket = ticketData.data;
+          log(`Đã nhận vé tải lên (Chế độ: ${ticket.mode}). Bắt đầu truyền dữ liệu...`);
+
+          // Bước 2: Tải dữ liệu tệp lên qua XMLHttpRequest để theo dõi phần trăm
+          await new Promise((resolve, reject) => {
+            const xhr = new XMLHttpRequest();
+            xhr.open("PUT", ticket.url);
+            for (const [k, v] of Object.entries(ticket.headers || {})) {
+              xhr.setRequestHeader(k, v);
+            }
+            xhr.upload.onprogress = (e) => {
+              if (e.lengthComputable) {
+                const percent = Math.round((e.loaded / e.total) * 100);
+                progressFill.style.width = `${percent}%`;
+              }
+            };
+            xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Lỗi tải lên")));
+            xhr.onerror = () => reject(new Error("Lỗi mạng"));
+            xhr.send(file);
+          });
+
+          // Bước 3: Hoàn tất tệp
+          log("Dữ liệu tệp đã lên kho. Đang hoàn tất đăng ký metadata...");
+          const completeRes = await fetch(`https://api.clouddrive.internal/dev/ext/v1/files/${ticket.fileId}/complete`, {
+            method: "POST",
+            headers: { "x-api-key": apiKey },
+          });
+
+          const completeData = await completeRes.json();
+          if (!completeData.success) {
+            throw new Error(completeData.error?.message || "Lỗi khi hoàn tất tệp");
+          }
+
+          log(`Hoàn tất thành công! Mã tệp: ${completeData.data.id}`);
+          if (completeData.data.publicUrl) {
+            log(`URL công khai: ${completeData.data.publicUrl}`);
+          }
+        } catch (err) {
+          log(`Thất bại: ${err.message}`);
+        } finally {
+          uploadBtn.disabled = false;
+        }
+      });
+    </script>
+  </body>
+</html>
