@@ -10,7 +10,6 @@ import { api, unwrap } from "../../api/client";
 import { formatDate } from "../../lib/format";
 // Import kiểu dữ liệu từ contracts
 import type { CreatedApiKey } from "@clouddrive/contracts";
-
 /**
  * Trang bảng điều khiển dành cho Lập trình viên ("Developer") - Phụ trách: Lợi (T14b)
  * Quản lý khoá API, xem biểu đồ lượt gọi 30 ngày và hướng dẫn tích hợp SDK
@@ -98,9 +97,9 @@ export function DeveloperPage() {
   };
 
   // Tính tổng số lượt gọi trong 30 ngày
-  const totalCalls = usagePoints?.reduce((sum, p) => sum + p.count, 0) ?? 0;
+  const totalCalls = usagePoints?.items.reduce((sum, p) => sum + p.count, 0) ?? 0;
   // Tìm số lượt gọi cao nhất trong 1 ngày để vẽ biểu đồ cột tỷ lệ
-  const maxCallInDay = Math.max(1, ...(usagePoints?.map((p) => p.count) ?? [1]));
+  const maxCallInDay = Math.max(1, ...(usagePoints?.items.map((p) => p.count) ?? [1]));
 
   return (
     <div className="space-y-8">
@@ -139,7 +138,7 @@ export function DeveloperPage() {
               setCreatedKeyData(null);
               setIsCreateModalOpen(true);
             }}
-            disabled={(keys?.length ?? 0) >= 5}
+            disabled={(keys?.items.length ?? 0) >= 5}
             className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40 transition cursor-pointer"
           >
             + Tạo khoá mới
@@ -149,7 +148,7 @@ export function DeveloperPage() {
         {/* Bảng danh sách khoá */}
         {isKeysLoading ? (
           <p className="py-4 text-xs text-gray-500">Đang tải khoá API...</p>
-        ) : keys && keys.length > 0 ? (
+        ) : keys?.items && keys.items.length > 0 ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
               <thead className="border-b bg-gray-50 text-gray-500">
@@ -161,7 +160,7 @@ export function DeveloperPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-gray-100">
-                {keys.map((k) => (
+                {keys.items.map((k) => (
                   <tr key={k.id} className="hover:bg-gray-50">
                     <td className="py-2.5 px-3 font-medium text-gray-800">{k.name}</td>
                     <td className="py-2.5 px-3 font-mono text-gray-600">{k.prefix}••••••••</td>
@@ -204,10 +203,10 @@ export function DeveloperPage() {
         {/* Biểu đồ cột mini trực quan hoá lượt gọi mỗi ngày */}
         {isUsageLoading ? (
           <p className="py-4 text-xs text-gray-500">Đang tải biểu đồ...</p>
-        ) : usagePoints && usagePoints.length > 0 ? (
+        ) : usagePoints?.items && usagePoints.items.length > 0 ? (
           <div className="mt-4">
             <div className="flex h-36 items-end gap-1.5 border-b border-gray-200 pb-2">
-              {usagePoints.map((pt, idx) => {
+              {usagePoints.items.map((pt, idx) => {
                 const heightPercent = Math.max(8, Math.round((pt.count / maxCallInDay) * 100));
                 return (
                   <div key={idx} className="group relative flex-1 flex flex-col items-center">
@@ -225,8 +224,8 @@ export function DeveloperPage() {
               })}
             </div>
             <div className="mt-2 flex justify-between text-[11px] text-gray-400">
-              <span>{usagePoints[0]?.date}</span>
-              <span>{usagePoints[usagePoints.length - 1]?.date}</span>
+              <span>{usagePoints.items[0]?.date}</span>
+              <span>{usagePoints.items[usagePoints.items.length - 1]?.date}</span>
             </div>
           </div>
         ) : (
@@ -243,7 +242,7 @@ export function DeveloperPage() {
         </pre>
         <p className="text-xs text-gray-500 mb-2">Đoạn mã mẫu sử dụng trên Node.js:</p>
         <pre className="rounded-lg bg-gray-900 p-4 text-xs text-emerald-400 font-mono overflow-x-auto">
-{`import fs from "node:fs/promises";
+          {`import fs from "node:fs/promises";
 import { CloudDrive } from "clouddrive-sdk";
 
 // Khởi tạo client với API key của bạn

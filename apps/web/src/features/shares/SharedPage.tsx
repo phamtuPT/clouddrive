@@ -81,7 +81,7 @@ export function SharedPage() {
       {error && <p className="py-8 text-center text-sm text-red-600">Lỗi: {error.message}</p>}
 
       {/* Khi chưa có link nào */}
-      {shares && shares.length === 0 && (
+      {shares?.items && shares.items.length === 0 && (
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
           <div className="text-4xl mb-2">🔗</div>
           <p className="text-sm font-medium text-gray-600">Bạn chưa tạo liên kết chia sẻ nào</p>
@@ -90,7 +90,7 @@ export function SharedPage() {
       )}
 
       {/* Danh sách bảng hiển thị các liên kết */}
-      {shares && shares.length > 0 && (
+      {shares?.items && shares.items.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full text-left text-xs">
             <thead className="border-b bg-gray-50 text-gray-500 font-medium">
@@ -104,7 +104,7 @@ export function SharedPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {shares.map((share) => (
+              {shares.items.map((share) => (
                 <tr key={share.id} className="hover:bg-gray-50 transition">
                   {/* Mã link và nút copy */}
                   <td className="py-3 px-4">

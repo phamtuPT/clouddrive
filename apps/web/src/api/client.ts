@@ -36,11 +36,16 @@ type FetchResult<D> = { data?: D; error?: unknown; response: Response };
  * Bóc vỏ { success, data }: trả data, hoặc ném ApiError với câu tiếng Việt.
  * Ví dụ: const page = await unwrap(api.GET("/nodes", { params: { query: { parentId } } }));
  */
-export async function unwrap<D extends { data: unknown }>(
+export async function unwrap<D>(
   promise: Promise<FetchResult<D>>,
-): Promise<D["data"]> {
+): Promise<D extends { data: infer T } ? T : D> {
   const { data, error, response } = await promise;
-  if (data) return data.data;
+  if (data) {
+    if (typeof data === "object" && data !== null && "data" in data) {
+      return (data as { data: unknown }).data as D extends { data: infer T } ? T : D;
+    }
+    return data as D extends { data: infer T } ? T : D;
+  }
   const code = (error as ErrorEnvelope | undefined)?.error?.code ?? "INTERNAL_ERROR";
   throw new ApiError(code, response.status);
 }

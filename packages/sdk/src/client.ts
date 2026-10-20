@@ -96,14 +96,14 @@ export class CloudDrive {
     // Chuyển đổi Uint8Array thành Blob nếu người dùng truyền mảng byte
     const blob: Blob =
       file instanceof Uint8Array
-        ? new Blob([file], { type: "application/octet-stream" })
+        ? new Blob([file as BlobPart], { type: "application/octet-stream" })
         : file;
 
     // Xác định ID của thư mục cha nếu có truyền đường dẫn thư mục
     let parentId: string | null = null;
     if (opts.folder && opts.folder !== "/" && opts.folder !== "") {
       // Gọi API giải quyết đường dẫn thư mục (tự động tạo nếu chưa có)
-      const folderRes = await this.http<{ folderId: string }>("POST", "/folders/resolve", {
+      const folderRes = await this.http<{ folderId: string | null }>("POST", "/folders/resolve", {
         path: opts.folder,
         create: true,
       });
@@ -168,7 +168,7 @@ export class CloudDrive {
     // Xác định parentId của thư mục cần duyệt
     let parentId: string | null = null;
     if (folder !== "/" && folder !== "") {
-      const folderRes = await this.http<{ folderId: string }>("POST", "/folders/resolve", {
+      const folderRes = await this.http<{ folderId: string | null }>("POST", "/folders/resolve", {
         path: folder,
         create: false,
       });

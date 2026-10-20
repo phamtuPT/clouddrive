@@ -97,7 +97,7 @@ export function TrashPage() {
       {error && <p className="py-8 text-center text-sm text-red-600">Lỗi: {error.message}</p>}
 
       {/* Khi thùng rác rỗng */}
-      {trashItems && trashItems.length === 0 && (
+      {trashItems?.items && trashItems.items.length === 0 && (
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
           <div className="text-4xl mb-2">🗑️</div>
           <p className="text-sm font-medium text-gray-600">Thùng rác hiện đang trống</p>
@@ -106,7 +106,7 @@ export function TrashPage() {
       )}
 
       {/* Danh sách các mục trong thùng rác */}
-      {trashItems && trashItems.length > 0 && (
+      {trashItems?.items && trashItems.items.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
           <table className="w-full text-left text-xs">
             <thead className="border-b bg-gray-50 text-gray-500 font-medium">
@@ -118,7 +118,7 @@ export function TrashPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
-              {trashItems.map((item) => (
+              {trashItems.items.map((item) => (
                 <tr key={item.id} className="hover:bg-gray-50 transition">
                   {/* Tên và biểu tượng */}
                   <td className="py-3 px-4">

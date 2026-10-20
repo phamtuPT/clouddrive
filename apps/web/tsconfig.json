@@ -3,7 +3,11 @@
   "compilerOptions": {
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
     "jsx": "react-jsx",
-    "types": ["vite/client"]
+    "types": ["vite/client"],
+    "paths": {
+      "clouddrive-sdk/upload": ["../../packages/sdk/src/upload/index.ts"],
+      "clouddrive-sdk": ["../../packages/sdk/src/index.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

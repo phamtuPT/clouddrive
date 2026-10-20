@@ -70,6 +70,16 @@ export function LoginPage() {
     setIsLoading(true);
     setErrorMessage(null);
 
+    // Nếu đang ở chế độ mock dữ liệu cục bộ
+    if (config.useMock) {
+      setTimeout(() => {
+        setIsLoading(false);
+        setSuccessMessage("Đã gửi mã xác nhận giả lập tới email của bạn (mã thử nghiệm: 123456)!");
+        setStep("confirm_code");
+      }, 500);
+      return;
+    }
+
     try {
       // Gọi hàm signUp của AWS Amplify Cognito
       await signUp({
@@ -94,6 +104,16 @@ export function LoginPage() {
     e.preventDefault();
     setIsLoading(true);
     setErrorMessage(null);
+
+    // Nếu đang ở chế độ mock dữ liệu cục bộ
+    if (config.useMock) {
+      setTimeout(() => {
+        setIsLoading(false);
+        setSuccessMessage("Xác thực tài khoản thành công! Bây giờ bạn có thể đăng nhập.");
+        setStep("login");
+      }, 500);
+      return;
+    }
 
     try {
       // Gọi hàm confirmSignUp của AWS Amplify
@@ -145,26 +165,26 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
       {/* Khung thẻ chính giữa màn hình */}
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
+      <div className="w-full max-w-lg rounded-2xl bg-white p-12 shadow-xl">
         {/* Logo và tiêu đề thương hiệu */}
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white text-3xl font-bold shadow-md">
             ☁️
           </div>
           <h1 className="text-2xl font-bold text-gray-800">CloudDrive</h1>
-          <p className="text-xs text-gray-400 mt-1">Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên</p>
+          <p className="text-sm text-gray-400 mt-1">Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên</p>
         </div>
 
         {/* Thông báo thành công */}
         {successMessage && (
-          <div className="mb-4 rounded-xl bg-green-50 p-3 text-xs text-green-700">
+          <div className="mb-4 rounded-xl bg-green-50 p-3 text-sm text-green-700">
             {successMessage}
           </div>
         )}
 
         {/* Thông báo lỗi */}
         {errorMessage && (
-          <div className="mb-4 rounded-xl bg-red-50 p-3 text-xs text-red-600">
+          <div className="mb-4 rounded-xl bg-red-50 p-3 text-sm text-red-600">
             {errorMessage}
           </div>
         )}
@@ -177,9 +197,8 @@ export function LoginPage() {
                 setStep("login");
                 setErrorMessage(null);
               }}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-                step === "login" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500 hover:text-gray-800"
-              }`}
+              className={`flex-1 rounded-lg py-2 text-sm font-semibold transition cursor-pointer ${step === "login" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500 hover:text-gray-800"
+                }`}
             >
               Đăng nhập
             </button>
@@ -188,9 +207,8 @@ export function LoginPage() {
                 setStep("signup");
                 setErrorMessage(null);
               }}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition cursor-pointer ${
-                step === "signup" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500 hover:text-gray-800"
-              }`}
+              className={`flex-1 rounded-lg py-2 text-sm font-semibold transition cursor-pointer ${step === "signup" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500 hover:text-gray-800"
+                }`}
             >
               Đăng ký tài khoản
             </button>
@@ -201,33 +219,33 @@ export function LoginPage() {
         {step === "login" && (
           <form onSubmit={handleEmailLogin} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-700">Địa chỉ Email:</label>
+              <label className="mb-1 block text-sm font-semibold text-gray-700">Địa chỉ Email:</label>
               <input
                 type="email"
                 required
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-xs text-gray-800 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-gray-300 p-2.5 text-sm text-gray-800 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-700">Mật khẩu:</label>
+              <label className="mb-1 block text-sm font-semibold text-gray-700">Mật khẩu:</label>
               <input
                 type="password"
                 required
                 placeholder="••••••••"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-xs text-gray-800 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-gray-300 p-2.5 text-sm text-gray-800 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full rounded-xl bg-blue-600 py-3 text-xs font-semibold text-white shadow-md hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
+              className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-md hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
             >
               {isLoading ? "Đang xử lý..." : "Đăng nhập ngay"}
             </button>
@@ -238,19 +256,19 @@ export function LoginPage() {
         {step === "signup" && (
           <form onSubmit={handleEmailSignUp} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-700">Địa chỉ Email:</label>
+              <label className="mb-1 block text-sm font-semibold text-gray-700">Địa chỉ Email:</label>
               <input
                 type="email"
                 required
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-xs text-gray-800 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-gray-300 p-2.5 text-sm text-gray-800 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-700">Mật khẩu:</label>
+              <label className="mb-1 block text-sm font-semibold text-gray-700">Mật khẩu:</label>
               <input
                 type="password"
                 required
@@ -258,14 +276,14 @@ export function LoginPage() {
                 placeholder="Tối thiểu 8 ký tự, có số và ký tự đặc biệt"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-xs text-gray-800 focus:border-blue-500 focus:outline-none"
+                className="w-full rounded-xl border border-gray-300 p-2.5 text-sm text-gray-800 focus:border-blue-500 focus:outline-none"
               />
             </div>
 
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full rounded-xl bg-blue-600 py-3 text-xs font-semibold text-white shadow-md hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
+              className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-md hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
             >
               {isLoading ? "Đang gửi mã..." : "Tạo tài khoản"}
             </button>
@@ -276,7 +294,7 @@ export function LoginPage() {
         {step === "confirm_code" && (
           <form onSubmit={handleConfirmOtp} className="space-y-4">
             <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-700">
+              <label className="mb-1 block text-sm font-semibold text-gray-700">
                 Nhập mã 6 chữ số gửi tới {email}:
               </label>
               <input
@@ -292,7 +310,7 @@ export function LoginPage() {
             <button
               type="submit"
               disabled={isLoading}
-              className="w-full rounded-xl bg-green-600 py-3 text-xs font-semibold text-white shadow-md hover:bg-green-700 disabled:opacity-50 transition cursor-pointer"
+              className="w-full rounded-xl bg-green-600 py-3 text-sm font-semibold text-white shadow-md hover:bg-green-700 disabled:opacity-50 transition cursor-pointer"
             >
               {isLoading ? "Đang xác thực..." : "Xác nhận kích hoạt tài khoản"}
             </button>
@@ -300,7 +318,7 @@ export function LoginPage() {
             <button
               type="button"
               onClick={() => setStep("login")}
-              className="w-full text-center text-xs text-gray-500 hover:underline"
+              className="w-full text-center text-sm text-gray-500 hover:underline"
             >
               ← Quay lại Đăng nhập
             </button>
@@ -314,7 +332,7 @@ export function LoginPage() {
               type="button"
               onClick={handleGoogleLogin}
               disabled={isLoading}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-2.5 text-xs font-semibold text-gray-700 shadow-sm hover:bg-gray-50 transition cursor-pointer"
+              className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-2.5 text-sm font-semibold text-gray-700 shadow-sm hover:bg-gray-50 transition cursor-pointer"
             >
               <svg className="h-4 w-4" viewBox="0 0 24 24">
                 <path
