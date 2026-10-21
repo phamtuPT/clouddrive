@@ -65,10 +65,9 @@ export function Layout() {
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                `flex items-center rounded-xl px-3.5 py-2.5 text-xs font-medium transition ${
-                  isActive
-                    ? "bg-blue-50 font-semibold text-blue-700 shadow-xs"
-                    : "text-gray-600 hover:bg-gray-100"
+                `flex items-center rounded-xl px-3.5 py-2.5 text-lg font-medium transition ${isActive
+                  ? "bg-blue-50 font-semibold text-blue-700 shadow-xs"
+                  : "text-gray-600 hover:bg-gray-100"
                 }`
               }
             >
@@ -85,7 +84,7 @@ export function Layout() {
           {/* Nút đăng xuất */}
           <button
             onClick={handleSignOut}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2 text-xs font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2 text-lg font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
           >
             Đăng xuất ↩
           </button>

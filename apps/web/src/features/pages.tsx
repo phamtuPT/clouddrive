@@ -22,12 +22,12 @@ export function NotFoundPage() {
     <div className="flex min-h-[60vh] flex-col items-center justify-center p-8 text-center">
       <div className="text-6xl mb-4">🔍</div>
       <h2 className="text-xl font-bold text-gray-800">Không tìm thấy trang (404)</h2>
-      <p className="mt-2 text-xs text-gray-500 max-w-sm">
+      <p className="mt-2 text-lg text-gray-500 max-w-sm">
         Đường dẫn bạn yêu cầu không tồn tại hoặc đã được chuyển sang vị trí khác.
       </p>
       <a
         href="/"
-        className="mt-6 rounded-lg bg-blue-600 px-4 py-2 text-xs font-semibold text-white hover:bg-blue-700 transition"
+        className="mt-6 rounded-lg bg-blue-600 px-4 py-2 text-lg font-semibold text-white hover:bg-blue-700 transition"
       >
         Về trang chủ Drive của tôi
       </a>

@@ -24,7 +24,7 @@ export function QuotaBar() {
   const warn = data.percent >= QUOTA_WARNING_PERCENT;
 
   return (
-    <div className="text-xs text-gray-600">
+    <div className="text-lg text-gray-600">
       {/* Khung thanh tiến trình dung lượng */}
       <div className="mb-1 h-2 overflow-hidden rounded-full bg-gray-200">
         <div

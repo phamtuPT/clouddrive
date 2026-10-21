@@ -70,7 +70,7 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
           <div className="flex items-center gap-2 truncate">
             <span className="text-xl">{isImage ? "🖼️" : isPdf ? "📕" : "📄"}</span>
             <span className="font-semibold text-gray-800 truncate">{node.name}</span>
-            <span className="text-xs text-gray-400">({formatBytes(node.sizeBytes ?? 0)})</span>
+            <span className="text-lg text-gray-400">({formatBytes(node.sizeBytes ?? 0)})</span>
           </div>
           <div className="flex items-center gap-3">
             {/* Nút tải xuống tệp */}
@@ -80,7 +80,7 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
                 download={node.name}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition"
+                className="rounded-lg bg-blue-50 px-3 py-1.5 text-lg font-medium text-blue-700 hover:bg-blue-100 transition"
               >
                 Tải về ⬇
               </a>
@@ -120,12 +120,12 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
             <div className="text-center p-8">
               <div className="text-5xl mb-3">📁</div>
               <p className="text-sm font-medium text-gray-700">Định dạng tệp này không hỗ trợ xem trước trên trình duyệt</p>
-              <p className="text-xs text-gray-400 mt-1">Vui lòng tải tệp về máy tính để mở bằng ứng dụng tương ứng</p>
+              <p className="text-lg text-gray-400 mt-1">Vui lòng tải tệp về máy tính để mở bằng ứng dụng tương ứng</p>
               {fileUrl && (
                 <a
                   href={fileUrl}
                   download={node.name}
-                  className="mt-4 inline-block rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 transition"
+                  className="mt-4 inline-block rounded-lg bg-blue-600 px-4 py-2 text-lg font-medium text-white hover:bg-blue-700 transition"
                 >
                   Tải xuống ngay
                 </a>
@@ -135,7 +135,7 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
         </div>
 
         {/* Thanh chân trang hiển thị metadata của tệp */}
-        <div className="border-t bg-gray-50 px-5 py-2.5 text-xs text-gray-500 flex justify-between">
+        <div className="border-t bg-gray-50 px-5 py-2.5 text-lg text-gray-500 flex justify-between">
           <span>Chế độ: {node.visibility === "public" ? "🌐 Công khai" : "🔒 Riêng tư"}</span>
           <span>Cập nhật lần cuối: {formatDate(node.updatedAt)}</span>
         </div>

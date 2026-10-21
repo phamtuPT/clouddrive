@@ -40,6 +40,7 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
     // Lặp qua từng tệp được chọn
     for (let i = 0; i < files.length; i++) {
       const file = files[i];
+      if (!file) continue;
       // Bắt đầu đưa tệp vào luồng tải lên
       startUpload(file, parentId, visibility, undefined, () => {
         // Thông báo tải thành công để màn hình bên ngoài làm mới danh sách
@@ -70,45 +71,43 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
     // Lớp phủ nền mờ cố định toàn màn hình
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       {/* Khung nội dung chính của Modal */}
-      <div className="w-full max-w-xl rounded-xl bg-white p-6 shadow-2xl">
+      <div className="w-full max-w-2xl rounded-2xl bg-white p-8 shadow-2xl">
         {/* Tiêu đề và nút đóng */}
-        <div className="mb-4 flex items-center justify-between border-b pb-3">
-          <h3 className="text-lg font-semibold text-gray-800">Tải tệp lên CloudDrive</h3>
+        <div className="mb-5 flex items-center justify-between border-b pb-4">
+          <h3 className="text-2xl font-bold text-gray-800">Tải tệp lên CloudDrive</h3>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-xl font-bold cursor-pointer"
+            className="text-gray-400 hover:text-gray-600 text-2xl font-bold cursor-pointer"
           >
             ✕
           </button>
         </div>
 
         {/* Lựa chọn chế độ lưu trữ: Công khai (R2) hoặc Riêng tư (S3) */}
-        <div className="mb-4">
-          <label className="mb-1 block text-sm font-medium text-gray-700">Chế độ lưu trữ:</label>
-          <div className="grid grid-cols-2 gap-3">
+        <div className="mb-5">
+          <label className="mb-2 block text-base font-semibold text-gray-700">Chế độ lưu trữ:</label>
+          <div className="grid grid-cols-2 gap-4">
             <button
               type="button"
               onClick={() => setVisibility("private")}
-              className={`rounded-lg border p-3 text-left transition cursor-pointer ${
-                visibility === "private"
-                  ? "border-blue-600 bg-blue-50 text-blue-900"
-                  : "border-gray-200 hover:bg-gray-50"
-              }`}
+              className={`rounded-xl border p-4 text-left transition cursor-pointer ${visibility === "private"
+                ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
+                : "border-gray-200 hover:bg-gray-50"
+                }`}
             >
-              <div className="font-semibold text-sm">🔒 Riêng tư (Amazon S3)</div>
-              <div className="text-xs text-gray-500 mt-0.5">Mã hoá bảo mật, chỉ bạn hoặc người có link chia sẻ mới tải được.</div>
+              <div className="font-semibold text-base">🔒 Riêng tư (Amazon S3)</div>
+              <div className="text-sm text-gray-500 mt-1">Mã hoá bảo mật, chỉ bạn hoặc người có link chia sẻ mới tải được.</div>
             </button>
             <button
               type="button"
               onClick={() => setVisibility("public")}
-              className={`rounded-lg border p-3 text-left transition cursor-pointer ${
-                visibility === "public"
-                  ? "border-blue-600 bg-blue-50 text-blue-900"
-                  : "border-gray-200 hover:bg-gray-50"
-              }`}
+              className={`rounded-xl border p-4 text-left transition cursor-pointer ${visibility === "public"
+                ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
+                : "border-gray-200 hover:bg-gray-50"
+                }`}
             >
-              <div className="font-semibold text-sm">🌐 Công khai (Cloudflare R2)</div>
-              <div className="text-xs text-gray-500 mt-0.5">Không tốn phí băng thông, có URL tĩnh vĩnh viễn để nhúng web, blog.</div>
+              <div className="font-semibold text-base">🌐 Công khai (Cloudflare R2)</div>
+              <div className="text-sm text-gray-500 mt-1">Không tốn phí băng thông, có URL tĩnh vĩnh viễn để nhúng web, blog.</div>
             </button>
           </div>
         </div>
@@ -119,11 +118,10 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`flex flex-col items-center justify-center rounded-xl border-2 border-dashed p-8 text-center cursor-pointer transition ${
-            isDragging
-              ? "border-blue-500 bg-blue-50"
-              : "border-gray-300 hover:border-gray-400 bg-gray-50"
-          }`}
+          className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center cursor-pointer transition ${isDragging
+            ? "border-blue-500 bg-blue-50"
+            : "border-gray-300 hover:border-gray-400 bg-gray-50"
+            }`}
         >
           {/* Thẻ input chọn tệp được ẩn đi */}
           <input
@@ -133,46 +131,45 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
             className="hidden"
             onChange={(e) => handleFiles(e.target.files)}
           />
-          <div className="mb-2 text-4xl">📤</div>
-          <p className="text-sm font-medium text-gray-700">
-            Kéo thả tệp vào đây, hoặc <span className="text-blue-600 underline">chọn từ máy tính</span>
+          <div className="mb-3 text-5xl">📤</div>
+          <p className="text-base font-medium text-gray-700">
+            Kéo thả tệp vào đây, hoặc <span className="text-blue-600 underline font-semibold">chọn từ máy tính</span>
           </p>
-          <p className="mt-1 text-xs text-gray-400">
+          <p className="mt-1.5 text-sm text-gray-400">
             Hỗ trợ tải tệp đơn hoặc tệp lớn tới 1 GB (tự động chia mảnh 10 MB)
           </p>
         </div>
 
         {/* Danh sách các tệp đang hoặc đã tải lên */}
         {items.length > 0 && (
-          <div className="mt-5 max-h-56 overflow-y-auto space-y-2 border-t pt-3">
-            <h4 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
+          <div className="mt-5 max-h-60 overflow-y-auto space-y-2.5 border-t pt-4">
+            <h4 className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-2">
               Danh sách tải lên ({items.length})
             </h4>
             {items.map((item) => (
               <div
                 key={item.id}
-                className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50 p-2.5 text-xs"
+                className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3.5 text-sm"
               >
                 <div className="flex-1 pr-3">
                   <div className="flex justify-between font-medium text-gray-700">
-                    <span className="truncate max-w-[240px]">{item.name}</span>
+                    <span className="truncate max-w-[280px]">{item.name}</span>
                     <span className="text-gray-400">{formatBytes(item.size)}</span>
                   </div>
                   {/* Thanh tiến trình % */}
-                  <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-gray-200">
+                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-200">
                     <div
-                      className={`h-full transition-all duration-200 ${
-                        item.status === "completed"
-                          ? "bg-green-500"
-                          : item.status === "error" || item.status === "cancelled"
-                            ? "bg-red-400"
-                            : "bg-blue-600"
-                      }`}
+                      className={`h-full transition-all duration-200 ${item.status === "completed"
+                        ? "bg-green-500"
+                        : item.status === "error" || item.status === "cancelled"
+                          ? "bg-red-400"
+                          : "bg-blue-600"
+                        }`}
                       style={{ width: `${item.progress}%` }}
                     />
                   </div>
                   {/* Thông báo trạng thái hoặc lỗi */}
-                  <div className="mt-1 flex justify-between text-[11px]">
+                  <div className="mt-1.5 flex justify-between text-xs">
                     <span
                       className={
                         item.status === "completed"
@@ -194,14 +191,14 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
                   {item.status === "uploading" ? (
                     <button
                       onClick={() => cancelUpload(item.id)}
-                      className="text-red-500 hover:text-red-700 px-2 py-1 font-medium cursor-pointer"
+                      className="text-red-500 hover:text-red-700 px-2 py-1 text-sm font-medium cursor-pointer"
                     >
                       Huỷ
                     </button>
                   ) : (
                     <button
                       onClick={() => removeItem(item.id)}
-                      className="text-gray-400 hover:text-gray-600 px-2 py-1 cursor-pointer"
+                      className="text-gray-400 hover:text-gray-600 px-2 py-1 text-sm cursor-pointer"
                     >
                       ✕
                     </button>
@@ -216,7 +213,7 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
         <div className="mt-6 flex justify-end">
           <button
             onClick={onClose}
-            className="rounded-lg bg-gray-100 px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-200 transition cursor-pointer"
+            className="rounded-lg bg-gray-100 px-5 py-2.5 text-base font-semibold text-gray-700 hover:bg-gray-200 transition cursor-pointer"
           >
             Đóng
           </button>

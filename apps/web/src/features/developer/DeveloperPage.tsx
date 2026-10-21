@@ -105,7 +105,7 @@ export function DeveloperPage() {
     <div className="space-y-8">
       {/* Toast thông báo */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-xs text-white shadow-xl">
+        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-lg text-white shadow-xl">
           {toastMessage}
         </div>
       )}
@@ -114,13 +114,13 @@ export function DeveloperPage() {
       <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
         <div>
           <h2 className="text-xl font-bold text-gray-800">Cổng phát triển (Developer Console)</h2>
-          <p className="text-xs text-gray-500 mt-1">
+          <p className="text-lg text-gray-500 mt-1">
             Quản lý khoá API, theo dõi hạn mức sử dụng và tích hợp CloudDrive vào ứng dụng riêng của bạn.
           </p>
         </div>
         <Link
           to="/developer/docs"
-          className="rounded-lg bg-gray-100 px-3.5 py-2 text-xs font-medium text-gray-700 hover:bg-gray-200 transition"
+          className="rounded-lg bg-gray-100 px-3.5 py-2 text-lg font-medium text-gray-700 hover:bg-gray-200 transition"
         >
           📖 Xem tài liệu Swagger API
         </Link>
@@ -131,7 +131,7 @@ export function DeveloperPage() {
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-gray-800">Danh sách Khoá API</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Tối đa 5 khoá đang hoạt động mỗi tài khoản.</p>
+            <p className="text-lg text-gray-400 mt-0.5">Tối đa 5 khoá đang hoạt động mỗi tài khoản.</p>
           </div>
           <button
             onClick={() => {
@@ -139,7 +139,7 @@ export function DeveloperPage() {
               setIsCreateModalOpen(true);
             }}
             disabled={(keys?.items.length ?? 0) >= 5}
-            className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-40 transition cursor-pointer"
+            className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-lg font-medium text-white hover:bg-blue-700 disabled:opacity-40 transition cursor-pointer"
           >
             + Tạo khoá mới
           </button>
@@ -147,10 +147,10 @@ export function DeveloperPage() {
 
         {/* Bảng danh sách khoá */}
         {isKeysLoading ? (
-          <p className="py-4 text-xs text-gray-500">Đang tải khoá API...</p>
+          <p className="py-4 text-lg text-gray-500">Đang tải khoá API...</p>
         ) : keys?.items && keys.items.length > 0 ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
+            <table className="w-full text-left text-lg">
               <thead className="border-b bg-gray-50 text-gray-500">
                 <tr>
                   <th className="py-2.5 px-3">Tên khoá</th>
@@ -172,7 +172,7 @@ export function DeveloperPage() {
                             revokeKeyMutation.mutate(k.id);
                           }
                         }}
-                        className="rounded px-2 py-1 text-xs text-red-600 hover:bg-red-50 cursor-pointer"
+                        className="rounded px-2 py-1 text-lg text-red-600 hover:bg-red-50 cursor-pointer"
                       >
                         Thu hồi
                       </button>
@@ -183,7 +183,7 @@ export function DeveloperPage() {
             </table>
           </div>
         ) : (
-          <p className="py-4 text-xs text-gray-400 text-center">Bạn chưa có khoá API nào. Bấm "Tạo khoá mới" để bắt đầu.</p>
+          <p className="py-4 text-lg text-gray-400 text-center">Bạn chưa có khoá API nào. Bấm "Tạo khoá mới" để bắt đầu.</p>
         )}
       </div>
 
@@ -192,17 +192,17 @@ export function DeveloperPage() {
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-gray-800">Thống kê lưu lượng API (30 ngày)</h3>
-            <p className="text-xs text-gray-400 mt-0.5">Hạn mức: 10 yêu cầu/giây, tối đa 10.000 yêu cầu/tháng.</p>
+            <p className="text-lg text-gray-400 mt-0.5">Hạn mức: 10 yêu cầu/giây, tối đa 10.000 yêu cầu/tháng.</p>
           </div>
           <div className="text-right">
             <span className="text-2xl font-bold text-blue-600">{totalCalls.toLocaleString()}</span>
-            <span className="text-xs text-gray-500"> / 10.000 lượt gọi</span>
+            <span className="text-lg text-gray-500"> / 10.000 lượt gọi</span>
           </div>
         </div>
 
         {/* Biểu đồ cột mini trực quan hoá lượt gọi mỗi ngày */}
         {isUsageLoading ? (
-          <p className="py-4 text-xs text-gray-500">Đang tải biểu đồ...</p>
+          <p className="py-4 text-lg text-gray-500">Đang tải biểu đồ...</p>
         ) : usagePoints?.items && usagePoints.items.length > 0 ? (
           <div className="mt-4">
             <div className="flex h-36 items-end gap-1.5 border-b border-gray-200 pb-2">
@@ -229,19 +229,19 @@ export function DeveloperPage() {
             </div>
           </div>
         ) : (
-          <p className="py-6 text-xs text-gray-400 text-center">Chưa có dữ liệu gọi API trong 30 ngày qua.</p>
+          <p className="py-6 text-lg text-gray-400 text-center">Chưa có dữ liệu gọi API trong 30 ngày qua.</p>
         )}
       </div>
 
       {/* PHẦN 3: HƯỚNG DẪN TÍCH HỢP SDK */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <h3 className="text-sm font-semibold text-gray-800 mb-3">Tích hợp nhanh với JavaScript SDK</h3>
-        <p className="text-xs text-gray-500 mb-3">Cài đặt gói thư viện chính thức từ npm:</p>
-        <pre className="rounded-lg bg-gray-900 p-3 text-xs text-gray-200 font-mono mb-4 overflow-x-auto">
+        <p className="text-lg text-gray-500 mb-3">Cài đặt gói thư viện chính thức từ npm:</p>
+        <pre className="rounded-lg bg-gray-900 p-3 text-lg text-gray-200 font-mono mb-4 overflow-x-auto">
           npm install clouddrive-sdk
         </pre>
-        <p className="text-xs text-gray-500 mb-2">Đoạn mã mẫu sử dụng trên Node.js:</p>
-        <pre className="rounded-lg bg-gray-900 p-4 text-xs text-emerald-400 font-mono overflow-x-auto">
+        <p className="text-lg text-gray-500 mb-2">Đoạn mã mẫu sử dụng trên Node.js:</p>
+        <pre className="rounded-lg bg-gray-900 p-4 text-lg text-emerald-400 font-mono overflow-x-auto">
           {`import fs from "node:fs/promises";
 import { CloudDrive } from "clouddrive-sdk";
 
@@ -270,22 +270,22 @@ console.log("URL ảnh công khai:", result.url);`}
             {createdKeyData ? (
               // Màn hình hiển thị secret key (chỉ xuất hiện 1 lần)
               <div className="space-y-4">
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-xs text-amber-800">
+                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-lg text-amber-800">
                   ⚠️ <strong>Quan trọng:</strong> Hãy sao chép và lưu trữ khoá này ở nơi an toàn ngay bây giờ. Vì lý do bảo mật, bạn sẽ <strong>không bao giờ xem lại được</strong> giá trị này sau khi đóng hộp thoại!
                 </div>
 
                 <div>
-                  <label className="block text-xs font-semibold text-gray-600 mb-1">Giá trị khoá API bí mật:</label>
+                  <label className="block text-lg font-semibold text-gray-600 mb-1">Giá trị khoá API bí mật:</label>
                   <div className="flex gap-2">
                     <input
                       type="text"
                       readOnly
                       value={createdKeyData.key}
-                      className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-xs font-mono text-gray-800 select-all"
+                      className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-lg font-mono text-gray-800 select-all"
                     />
                     <button
                       onClick={handleCopyKey}
-                      className="rounded-lg bg-blue-600 px-3 py-2 text-xs font-medium text-white hover:bg-blue-700 whitespace-nowrap cursor-pointer"
+                      className="rounded-lg bg-blue-600 px-3 py-2 text-lg font-medium text-white hover:bg-blue-700 whitespace-nowrap cursor-pointer"
                     >
                       {copiedKey ? "Đã chép ✓" : "Sao chép"}
                     </button>
@@ -298,7 +298,7 @@ console.log("URL ảnh công khai:", result.url);`}
                       setIsCreateModalOpen(false);
                       setCreatedKeyData(null);
                     }}
-                    className="rounded-lg bg-gray-100 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-200 cursor-pointer"
+                    className="rounded-lg bg-gray-100 px-4 py-2 text-lg font-medium text-gray-700 hover:bg-gray-200 cursor-pointer"
                   >
                     Tôi đã lưu khoá, đóng lại
                   </button>
@@ -308,14 +308,14 @@ console.log("URL ảnh công khai:", result.url);`}
               // Form nhập tên khoá
               <form onSubmit={handleCreateKey} className="space-y-4">
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 mb-1">Tên gợi nhớ cho khoá:</label>
+                  <label className="block text-lg font-medium text-gray-700 mb-1">Tên gợi nhớ cho khoá:</label>
                   <input
                     type="text"
                     required
                     placeholder="Ví dụ: Backend Web App, Server Image Upload"
                     value={newKeyName}
                     onChange={(e) => setNewKeyName(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-800 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-lg border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
                   />
                 </div>
 
@@ -323,14 +323,14 @@ console.log("URL ảnh công khai:", result.url);`}
                   <button
                     type="button"
                     onClick={() => setIsCreateModalOpen(false)}
-                    className="rounded-lg bg-gray-100 px-4 py-2 text-xs font-medium text-gray-700 hover:bg-gray-200 cursor-pointer"
+                    className="rounded-lg bg-gray-100 px-4 py-2 text-lg font-medium text-gray-700 hover:bg-gray-200 cursor-pointer"
                   >
                     Huỷ
                   </button>
                   <button
                     type="submit"
                     disabled={createKeyMutation.isPending}
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-xs font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
+                    className="rounded-lg bg-blue-600 px-4 py-2 text-lg font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
                   >
                     {createKeyMutation.isPending ? "Đang tạo..." : "Tạo khoá"}
                   </button>

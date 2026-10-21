@@ -107,7 +107,7 @@ export function PublicSharePage() {
             ☁️
           </div>
           <h1 className="text-xl font-bold text-gray-800">CloudDrive File Share</h1>
-          <p className="text-xs text-gray-400 mt-0.5">Tệp được chia sẻ công khai</p>
+          <p className="text-lg text-gray-400 mt-0.5">Tệp được chia sẻ công khai</p>
         </div>
 
         {/* Trạng thái đang tải dữ liệu */}
@@ -122,7 +122,7 @@ export function PublicSharePage() {
           <div className="rounded-xl bg-red-50 p-4 text-center">
             <div className="text-3xl mb-2">🚫</div>
             <p className="text-sm font-semibold text-red-700">{queryError.message}</p>
-            <p className="mt-1 text-xs text-red-500">Vui lòng liên hệ người gửi để nhận liên kết mới.</p>
+            <p className="mt-1 text-lg text-red-500">Vui lòng liên hệ người gửi để nhận liên kết mới.</p>
           </div>
         )}
 
@@ -137,12 +137,12 @@ export function PublicSharePage() {
                   <h3 className="font-semibold text-gray-800 truncate text-sm" title={shareMeta.fileName}>
                     {shareMeta.fileName}
                   </h3>
-                  <p className="text-xs text-gray-400 mt-0.5">{formatBytes(shareMeta.sizeBytes)}</p>
+                  <p className="text-lg text-gray-400 mt-0.5">{formatBytes(shareMeta.sizeBytes)}</p>
                 </div>
               </div>
 
               {/* Thông tin thời hạn và lượt tải còn lại */}
-              <div className="mt-4 border-t border-gray-200/60 pt-3 space-y-1 text-xs text-gray-500">
+              <div className="mt-4 border-t border-gray-200/60 pt-3 space-y-1 text-lg text-gray-500">
                 {shareMeta.expiresAt && (
                   <div className="flex justify-between">
                     <span>Hạn sử dụng:</span>
@@ -160,7 +160,7 @@ export function PublicSharePage() {
 
             {/* Thông báo lỗi khi nhập sai mật khẩu hoặc bị khoá */}
             {errorMessage && (
-              <div className="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600 font-medium">
+              <div className="mb-4 rounded-lg bg-red-50 p-3 text-lg text-red-600 font-medium">
                 {errorMessage}
               </div>
             )}
@@ -170,7 +170,7 @@ export function PublicSharePage() {
               {/* Nếu tệp yêu cầu mật khẩu bảo vệ */}
               {shareMeta.requiresPassword && (
                 <div>
-                  <label className="mb-1 block text-xs font-semibold text-gray-700">
+                  <label className="mb-1 block text-lg font-semibold text-gray-700">
                     Nhập mật khẩu để tải tệp 🔒:
                   </label>
                   <input
@@ -179,7 +179,7 @@ export function PublicSharePage() {
                     placeholder="Mật khẩu do người gửi cung cấp"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 p-2.5 text-xs text-gray-800 focus:border-blue-500 focus:outline-none"
+                    className="w-full rounded-lg border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
                   />
                   <p className="mt-1 text-[11px] text-gray-400">
                     Lưu ý: Nhập sai quá 10 lần liên kết sẽ bị khoá 15 phút.

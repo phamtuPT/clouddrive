@@ -63,7 +63,7 @@ export function SharedPage() {
     <div>
       {/* Thông báo Toast dạng popup nổi */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-xs text-white shadow-xl">
+        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-lg text-white shadow-xl">
           {toastMessage}
         </div>
       )}
@@ -71,7 +71,7 @@ export function SharedPage() {
       {/* Tiêu đề trang */}
       <div className="mb-6 border-b pb-4">
         <h2 className="text-xl font-bold text-gray-800">Các liên kết đã chia sẻ</h2>
-        <p className="text-xs text-gray-500 mt-1">
+        <p className="text-lg text-gray-500 mt-1">
           Quản lý toàn bộ liên kết công khai bạn đã tạo, theo dõi số lượt tải và thu hồi quyền truy cập bất kỳ lúc nào.
         </p>
       </div>
@@ -85,14 +85,14 @@ export function SharedPage() {
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
           <div className="text-4xl mb-2">🔗</div>
           <p className="text-sm font-medium text-gray-600">Bạn chưa tạo liên kết chia sẻ nào</p>
-          <p className="text-xs text-gray-400 mt-1">Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ</p>
+          <p className="text-lg text-gray-400 mt-1">Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ</p>
         </div>
       )}
 
       {/* Danh sách bảng hiển thị các liên kết */}
       {shares?.items && shares.items.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-lg">
             <thead className="border-b bg-gray-50 text-gray-500 font-medium">
               <tr>
                 <th className="py-3 px-4">Mã liên kết</th>
@@ -133,7 +133,7 @@ export function SharedPage() {
 
                   {/* Có mật khẩu không */}
                   <td className="py-3 px-4">
-                    {share.requiresPassword ? (
+                    {share.hasPassword ? (
                       <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
                         Có mật khẩu 🔒
                       </span>
@@ -149,7 +149,7 @@ export function SharedPage() {
                   <td className="py-3 px-4 text-right">
                     <button
                       onClick={() => handleRevoke(share.id)}
-                      className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-medium text-red-600 hover:bg-red-100 transition cursor-pointer"
+                      className="rounded-lg bg-red-50 px-2.5 py-1 text-lg font-medium text-red-600 hover:bg-red-100 transition cursor-pointer"
                     >
                       Thu hồi 🚫
                     </button>

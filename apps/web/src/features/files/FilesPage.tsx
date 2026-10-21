@@ -194,7 +194,7 @@ export function FilesPage() {
     <div className="relative">
       {/* Thông báo Toast dạng popup nổi */}
       {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-xs text-white shadow-xl">
+        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-lg text-white shadow-xl">
           {toastMessage}
         </div>
       )}
@@ -225,7 +225,7 @@ export function FilesPage() {
           {/* Nút Tạo thư mục mới */}
           <button
             onClick={handleCreateFolder}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-xs font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-lg font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer"
           >
             📁 Thư mục mới
           </button>
@@ -233,7 +233,7 @@ export function FilesPage() {
           {/* Nút Tải tệp lên */}
           <button
             onClick={() => setIsUploadModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-xs font-medium text-white hover:bg-blue-700 transition cursor-pointer"
+            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-lg font-medium text-white hover:bg-blue-700 transition cursor-pointer"
           >
             ⬆ Tải lên tệp
           </button>
@@ -242,18 +242,16 @@ export function FilesPage() {
           <div className="ml-2 flex rounded-lg border border-gray-300 bg-white p-0.5">
             <button
               onClick={() => setViewMode("list")}
-              className={`rounded px-2.5 py-1 text-xs cursor-pointer ${
-                viewMode === "list" ? "bg-gray-200 text-gray-800 font-semibold" : "text-gray-500 hover:text-gray-800"
-              }`}
+              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${viewMode === "list" ? "bg-gray-200 text-gray-800 font-semibold" : "text-gray-500 hover:text-gray-800"
+                }`}
               title="Xem dạng danh sách"
             >
               ☰
             </button>
             <button
               onClick={() => setViewMode("grid")}
-              className={`rounded px-2.5 py-1 text-xs cursor-pointer ${
-                viewMode === "grid" ? "bg-gray-200 text-gray-800 font-semibold" : "text-gray-500 hover:text-gray-800"
-              }`}
+              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${viewMode === "grid" ? "bg-gray-200 text-gray-800 font-semibold" : "text-gray-500 hover:text-gray-800"
+                }`}
               title="Xem dạng lưới"
             >
               ⊞
@@ -263,7 +261,7 @@ export function FilesPage() {
       </div>
 
       {/* Thanh bộ lọc sắp xếp */}
-      <div className="mb-4 flex items-center justify-between text-xs text-gray-500">
+      <div className="mb-4 flex items-center justify-between text-lg text-gray-500">
         <span className="font-medium">
           {sortedItems.length} mục {id ? "trong thư mục này" : ""}
         </span>
@@ -272,7 +270,7 @@ export function FilesPage() {
           <select
             value={sortField}
             onChange={(e) => setSortField(e.target.value as SortField)}
-            className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 cursor-pointer"
+            className="rounded border border-gray-300 bg-white px-2 py-1 text-lg text-gray-700 cursor-pointer"
           >
             <option value="name">Tên</option>
             <option value="date">Ngày sửa</option>
@@ -280,7 +278,7 @@ export function FilesPage() {
           </select>
           <button
             onClick={() => setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))}
-            className="rounded border border-gray-300 bg-white px-2 py-1 text-xs text-gray-700 cursor-pointer"
+            className="rounded border border-gray-300 bg-white px-2 py-1 text-lg text-gray-700 cursor-pointer"
           >
             {sortOrder === "asc" ? "Tăng dần ↑" : "Giảm dần ↓"}
           </button>
@@ -296,14 +294,14 @@ export function FilesPage() {
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
           <div className="text-4xl mb-2">📂</div>
           <p className="text-sm font-medium text-gray-600">Thư mục này hiện đang trống</p>
-          <p className="text-xs text-gray-400 mt-1">Bấm "Tải lên tệp" hoặc kéo thả tệp vào đây để bắt đầu</p>
+          <p className="text-lg text-gray-400 mt-1">Bấm "Tải lên tệp" hoặc kéo thả tệp vào đây để bắt đầu</p>
         </div>
       )}
 
       {/* 1. HIỂN THỊ DẠNG DANH SÁCH (BẢNG) */}
       {listData && sortedItems.length > 0 && viewMode === "list" && (
         <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full text-left text-xs">
+          <table className="w-full text-left text-lg">
             <thead className="border-b bg-gray-50 text-gray-500 font-medium">
               <tr>
                 <th className="py-3 px-4">Tên</th>
@@ -479,7 +477,7 @@ export function FilesPage() {
 
               {/* Tên và thông tin */}
               <div className="mt-2.5">
-                <p className="truncate text-xs font-medium text-gray-800" title={node.name}>
+                <p className="truncate text-lg font-medium text-gray-800" title={node.name}>
                   {node.name}
                 </p>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-gray-400">
@@ -493,7 +491,7 @@ export function FilesPage() {
               </div>
 
               {/* Thanh thao tác nhanh khi di chuột qua */}
-              <div className="mt-2 flex justify-end gap-1 border-t pt-2 text-xs">
+              <div className="mt-2 flex justify-end gap-1 border-t pt-2 text-lg">
                 {node.type === "file" && (
                   <button
                     onClick={() => setShareNode(node)}
