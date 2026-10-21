@@ -44,6 +44,7 @@
   },
   "devDependencies": {
     "@clouddrive/contracts": "workspace:*",
+    "@types/node": "^22.19.0",
     "tsup": "^9.0.0"
   }
 }
