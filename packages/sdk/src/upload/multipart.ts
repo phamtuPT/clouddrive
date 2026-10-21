@@ -212,6 +212,9 @@ export async function uploadMultipart<TNode>(
       const myIndex = currentIndex++;
       // Lấy số thứ tự phần cần tải
       const partNumber = pendingPartNumbers[myIndex];
+      if (partNumber === undefined) {
+        break;
+      }
 
       // Thực hiện tải phần này kèm retry
       await uploadSinglePartWithRetry(partNumber);
