@@ -65,7 +65,9 @@ export function TrashPage() {
 
   // Xử lý xác nhận trước khi khôi phục
   const handleRestore = (id: string, name: string) => {
-    restoreMutation.mutate(id);
+    if (window.confirm(`Bạn có muốn khôi phục "${name}" không?`)) {
+      restoreMutation.mutate(id);
+    }
   };
 
   // Xử lý xác nhận trước khi xoá vĩnh viễn
