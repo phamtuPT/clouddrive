@@ -187,7 +187,10 @@ export async function uploadMultipart<TNode>(
       } catch (err) {
         // Nếu đã hết số lần thử lại thì ném lỗi ra ngoài
         if (attempt === UPLOAD_PART_RETRIES) {
-          throw new Error(`Thất bại khi tải phần ${partNumber} sau ${UPLOAD_PART_RETRIES} lần thử: ${String(err)}`);
+          throw new Error(
+            `Thất bại khi tải phần ${partNumber} sau ${UPLOAD_PART_RETRIES} lần thử: ${String(err)}`,
+            { cause: err },
+          );
         }
         // Đợi 1 giây trước khi thử lại ở lần tiếp theo
         await new Promise((res) => setTimeout(res, 1000));
