@@ -7,6 +7,8 @@ import { QuotaBar } from "../features/quota/QuotaBar";
 // Import cấu hình hệ thống
 import { config } from "../config";
 
+import { UserProfileSection } from "./UserProfileSection";
+
 // Danh sách các mục điều hướng trên thanh menu bên trái (Sidebar)
 const NAV = [
   { to: "/", label: "📁 Drive của tôi" },
@@ -76,15 +78,18 @@ export function Layout() {
           ))}
         </nav>
 
-        {/* Khu vực chân thanh bên: Hiển thị thanh dung lượng Quota và nút Đăng xuất */}
+        {/* Khu vực chân thanh bên: Hiển thị thanh dung lượng Quota, Avatar tài khoản và nút Đăng xuất */}
         <div className="mt-auto border-t border-gray-100 pt-4 space-y-3">
           {/* Thanh hiển thị dung lượng tài khoản */}
           <QuotaBar />
 
+          {/* Avatar và thông tin tài khoản người dùng (khoanh đỏ) */}
+          <UserProfileSection />
+
           {/* Nút đăng xuất */}
           <button
             onClick={handleSignOut}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2 text-lg font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
+            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2 text-sm font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
           >
             Đăng xuất ↩
           </button>

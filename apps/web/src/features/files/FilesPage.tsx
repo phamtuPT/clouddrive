@@ -18,10 +18,11 @@ import { UploadModal } from "../upload/UploadModal";
 import { ShareModal } from "../shares/ShareModal";
 // Import Modal xem trước ảnh/PDF
 import { PreviewModal } from "./PreviewModal";
+// Import nút Cài đặt hệ thống (Settings gear icon)
+import { SettingsDropdown } from "../../components/SettingsDropdown";
 
 // Kiểu chế độ xem: danh sách (list) hoặc lưới (grid)
 type ViewMode = "list" | "grid";
-// Kiểu tiêu chí sắp xếp
 type SortField = "name" | "date" | "size";
 // Kiểu thứ tự sắp xếp: tăng dần hoặc giảm dần
 type SortOrder = "asc" | "desc";
@@ -256,6 +257,11 @@ export function FilesPage() {
             >
               ⊞
             </button>
+          </div>
+
+          {/* Nút Cài đặt icon bánh răng thay thế chữ 'settings' (khoanh vàng) */}
+          <div className="ml-1">
+            <SettingsDropdown />
           </div>
         </div>
       </div>
