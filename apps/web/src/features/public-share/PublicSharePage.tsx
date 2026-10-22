@@ -32,7 +32,11 @@ export function PublicSharePage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   // Truy vấn thông tin metadata của liên kết chia sẻ (không cần token JWT)
-  const { data: shareMeta, isLoading, error: queryError } = useQuery<PublicShareMeta>({
+  const {
+    data: shareMeta,
+    isLoading,
+    error: queryError,
+  } = useQuery<PublicShareMeta>({
     queryKey: ["public-share", id],
     queryFn: async () => {
       // Gọi trực tiếp endpoint công khai /v1/public/shares/:id
@@ -44,7 +48,8 @@ export function PublicSharePage() {
         const code = json?.error?.code;
         if (code === "SHARE_EXPIRED") throw new Error("Liên kết chia sẻ này đã hết hạn.");
         if (code === "SHARE_EXHAUSTED") throw new Error("Liên kết đã hết số lượt tải cho phép.");
-        if (code === "SHARE_REVOKED") throw new Error("Liên kết này đã bị thu hồi hoặc tệp gốc đã bị xoá.");
+        if (code === "SHARE_REVOKED")
+          throw new Error("Liên kết này đã bị thu hồi hoặc tệp gốc đã bị xoá.");
         if (res.status === 404) throw new Error("Liên kết chia sẻ không tồn tại.");
         throw new Error(json?.error?.message || "Không thể tải thông tin liên kết");
       }
@@ -71,8 +76,12 @@ export function PublicSharePage() {
       // Xử lý các mã lỗi theo đặc tả hợp đồng
       if (!res.ok || json.success === false) {
         const code = json?.error?.code;
-        if (code === "SHARE_PASSWORD_INVALID") throw new Error("Mật khẩu không chính xác, vui lòng thử lại.");
-        if (code === "SHARE_LOCKED") throw new Error("Bạn đã nhập sai mật khẩu 10 lần. Liên kết đã bị khoá tạm thời trong 15 phút.");
+        if (code === "SHARE_PASSWORD_INVALID")
+          throw new Error("Mật khẩu không chính xác, vui lòng thử lại.");
+        if (code === "SHARE_LOCKED")
+          throw new Error(
+            "Bạn đã nhập sai mật khẩu 10 lần. Liên kết đã bị khoá tạm thời trong 15 phút.",
+          );
         if (code === "SHARE_EXHAUSTED") throw new Error("Liên kết vừa hết số lượt tải.");
         if (code === "SHARE_EXPIRED") throw new Error("Liên kết vừa hết hạn.");
         if (code === "SHARE_REVOKED") throw new Error("Liên kết đã bị thu hồi.");
@@ -122,7 +131,9 @@ export function PublicSharePage() {
           <div className="rounded-xl bg-red-50 p-4 text-center">
             <div className="text-3xl mb-2">🚫</div>
             <p className="text-sm font-semibold text-red-700">{queryError.message}</p>
-            <p className="mt-1 text-lg text-red-500">Vui lòng liên hệ người gửi để nhận liên kết mới.</p>
+            <p className="mt-1 text-lg text-red-500">
+              Vui lòng liên hệ người gửi để nhận liên kết mới.
+            </p>
           </div>
         )}
 
@@ -134,7 +145,10 @@ export function PublicSharePage() {
               <div className="flex items-center gap-3">
                 <span className="text-3xl">📄</span>
                 <div className="truncate">
-                  <h3 className="font-semibold text-gray-800 truncate text-sm" title={shareMeta.fileName}>
+                  <h3
+                    className="font-semibold text-gray-800 truncate text-sm"
+                    title={shareMeta.fileName}
+                  >
                     {shareMeta.fileName}
                   </h3>
                   <p className="text-lg text-gray-400 mt-0.5">{formatBytes(shareMeta.sizeBytes)}</p>
@@ -146,13 +160,17 @@ export function PublicSharePage() {
                 {shareMeta.expiresAt && (
                   <div className="flex justify-between">
                     <span>Hạn sử dụng:</span>
-                    <span className="font-medium text-gray-700">{formatDate(shareMeta.expiresAt)}</span>
+                    <span className="font-medium text-gray-700">
+                      {formatDate(shareMeta.expiresAt)}
+                    </span>
                   </div>
                 )}
                 {shareMeta.remainingDownloads !== null && (
                   <div className="flex justify-between">
                     <span>Lượt tải còn lại:</span>
-                    <span className="font-medium text-gray-700">{shareMeta.remainingDownloads} lượt</span>
+                    <span className="font-medium text-gray-700">
+                      {shareMeta.remainingDownloads} lượt
+                    </span>
                   </div>
                 )}
               </div>

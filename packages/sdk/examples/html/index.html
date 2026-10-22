@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="vi">
   <head>
     <!-- Khai báo bảng mã ký tự tiếng Việt UTF-8 -->
@@ -8,21 +8,71 @@
     <title>CloudDrive SDK - Ví dụ trên Trình duyệt</title>
     <style>
       /* Định dạng giao diện đơn giản, dễ đọc */
-      body { font-family: sans-serif; max-width: 600px; margin: 40px auto; padding: 0 20px; line-height: 1.6; }
-      .form-group { margin-bottom: 15px; }
-      label { display: block; font-weight: bold; margin-bottom: 5px; }
-      input, select, button { width: 100%; padding: 10px; box-sizing: border-box; }
-      button { background: #2563eb; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; margin-top: 10px; }
-      button:hover { background: #1d4ed8; }
-      .progress-bar { width: 100%; background: #e5e7eb; height: 16px; border-radius: 8px; overflow: hidden; margin-top: 15px; display: none; }
-      .progress-fill { height: 100%; background: #10b981; width: 0%; transition: width 0.2s; }
-      .log { background: #f3f4f6; padding: 10px; border-radius: 4px; margin-top: 15px; white-space: pre-wrap; font-family: monospace; font-size: 13px; }
+      body {
+        font-family: sans-serif;
+        max-width: 600px;
+        margin: 40px auto;
+        padding: 0 20px;
+        line-height: 1.6;
+      }
+      .form-group {
+        margin-bottom: 15px;
+      }
+      label {
+        display: block;
+        font-weight: bold;
+        margin-bottom: 5px;
+      }
+      input,
+      select,
+      button {
+        width: 100%;
+        padding: 10px;
+        box-sizing: border-box;
+      }
+      button {
+        background: #2563eb;
+        color: white;
+        border: none;
+        border-radius: 4px;
+        cursor: pointer;
+        font-size: 16px;
+        margin-top: 10px;
+      }
+      button:hover {
+        background: #1d4ed8;
+      }
+      .progress-bar {
+        width: 100%;
+        background: #e5e7eb;
+        height: 16px;
+        border-radius: 8px;
+        overflow: hidden;
+        margin-top: 15px;
+        display: none;
+      }
+      .progress-fill {
+        height: 100%;
+        background: #10b981;
+        width: 0%;
+        transition: width 0.2s;
+      }
+      .log {
+        background: #f3f4f6;
+        padding: 10px;
+        border-radius: 4px;
+        margin-top: 15px;
+        white-space: pre-wrap;
+        font-family: monospace;
+        font-size: 13px;
+      }
     </style>
   </head>
   <body>
     <h2>Ví dụ tải tệp bằng CloudDrive SDK</h2>
-    <p style="color: #b91c1c; font-size: 13px;">
-      ⚠️ Lưu ý bảo mật: Dùng SDK trực tiếp trên web công khai sẽ làm lộ API Key trong mã nguồn. Chỉ dùng cho nội bộ hoặc demo!
+    <p style="color: #b91c1c; font-size: 13px">
+      ⚠️ Lưu ý bảo mật: Dùng SDK trực tiếp trên web công khai sẽ làm lộ API Key trong mã nguồn. Chỉ
+      dùng cho nội bộ hoặc demo!
     </p>
 
     <!-- Ô nhập API Key của người dùng -->
@@ -70,7 +120,8 @@
 
       // Hàm ghi nhật ký ra màn hình
       function log(message) {
-        logBox.textContent = `[${new Date().toLocaleTimeString()}] ${message}\n` + logBox.textContent;
+        logBox.textContent =
+          `[${new Date().toLocaleTimeString()}] ${message}\n` + logBox.textContent;
       }
 
       // Xử lý sự kiện khi người dùng bấm nút tải lên
@@ -98,20 +149,23 @@
         try {
           // Gọi API trực tiếp qua fetch theo chuẩn PaaS của CloudDrive
           // Bước 1: Xin cấp vé upload-url
-          const ticketRes = await fetch("https://api.clouddrive.internal/dev/ext/v1/files/upload-url", {
-            method: "POST",
-            headers: {
-              "x-api-key": apiKey,
-              "Content-Type": "application/json",
+          const ticketRes = await fetch(
+            "https://api.clouddrive.internal/dev/ext/v1/files/upload-url",
+            {
+              method: "POST",
+              headers: {
+                "x-api-key": apiKey,
+                "Content-Type": "application/json",
+              },
+              body: JSON.stringify({
+                name: file.name,
+                sizeBytes: file.size,
+                mimeType: file.type || "application/octet-stream",
+                parentId: null,
+                visibility: visibility,
+              }),
             },
-            body: JSON.stringify({
-              name: file.name,
-              sizeBytes: file.size,
-              mimeType: file.type || "application/octet-stream",
-              parentId: null,
-              visibility: visibility,
-            }),
-          });
+          );
 
           const ticketData = await ticketRes.json();
           if (!ticketData.success) {
@@ -134,17 +188,21 @@
                 progressFill.style.width = `${percent}%`;
               }
             };
-            xhr.onload = () => (xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Lỗi tải lên")));
+            xhr.onload = () =>
+              xhr.status >= 200 && xhr.status < 300 ? resolve() : reject(new Error("Lỗi tải lên"));
             xhr.onerror = () => reject(new Error("Lỗi mạng"));
             xhr.send(file);
           });
 
           // Bước 3: Hoàn tất tệp
           log("Dữ liệu tệp đã lên kho. Đang hoàn tất đăng ký metadata...");
-          const completeRes = await fetch(`https://api.clouddrive.internal/dev/ext/v1/files/${ticket.fileId}/complete`, {
-            method: "POST",
-            headers: { "x-api-key": apiKey },
-          });
+          const completeRes = await fetch(
+            `https://api.clouddrive.internal/dev/ext/v1/files/${ticket.fileId}/complete`,
+            {
+              method: "POST",
+              headers: { "x-api-key": apiKey },
+            },
+          );
 
           const completeData = await completeRes.json();
           if (!completeData.success) {

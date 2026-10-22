@@ -1,7 +1,13 @@
 // Import hàm tạo kết nối HTTP từ http.ts
 import { createHttp, type Http } from "./http";
 // Import bộ máy upload chung từ thư mục upload
-import { uploadFile, type UploadRequest, type UploadTicket, type SignedParts, type UploadTransport } from "./upload";
+import {
+  uploadFile,
+  type UploadRequest,
+  type UploadTicket,
+  type SignedParts,
+  type UploadTransport,
+} from "./upload";
 
 // Kiểu dữ liệu cấu hình khi khởi tạo đối tượng CloudDrive
 export type CloudDriveOptions = {
@@ -265,7 +271,10 @@ export class CloudDrive {
    */
   async getUrl(id: string): Promise<string> {
     // Thử gọi lấy presigned URL tải xuống riêng tư từ máy chủ
-    const res = await this.http<{ url: string; expiresAt: string }>("GET", `/files/${id}/download-url`);
+    const res = await this.http<{ url: string; expiresAt: string }>(
+      "GET",
+      `/files/${id}/download-url`,
+    );
     // Trả về URL dùng để tải tệp
     return res.url;
   }

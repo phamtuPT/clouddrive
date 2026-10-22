@@ -9,10 +9,12 @@ export default defineConfig({
   plugins: [react(), tailwindcss(), msw()],
   resolve: {
     alias: {
-      "clouddrive-sdk/upload": path.resolve(import.meta.dirname, "../../packages/sdk/src/upload/index.ts"),
+      "clouddrive-sdk/upload": path.resolve(
+        import.meta.dirname,
+        "../../packages/sdk/src/upload/index.ts",
+      ),
       "clouddrive-sdk": path.resolve(import.meta.dirname, "../../packages/sdk/src/index.ts"),
     },
   },
   server: { port: 5173 },
 });
-

@@ -65,11 +65,9 @@ export default function () {
   }
 
   // BƯỚC 3: Gọi API complete để máy chủ kiểm tra kích thước thật, cộng quota và hoàn tất metadata
-  const completeRes = http.post(
-    `${__ENV.API_URL}/v1/files/${fileId}/complete`,
-    null,
-    { headers: { Authorization: `Bearer ${__ENV.ID_TOKEN}` } },
-  );
+  const completeRes = http.post(`${__ENV.API_URL}/v1/files/${fileId}/complete`, null, {
+    headers: { Authorization: `Bearer ${__ENV.ID_TOKEN}` },
+  });
 
   // Kiểm tra bước complete thành công
   check(completeRes, { "3. Complete trả về mã 200": (r) => r.status === 200 });
@@ -78,11 +76,9 @@ export default function () {
   const completedNode = completeRes.json("data");
   if (completedNode && completedNode.id) {
     // Gọi DELETE /nodes/:id để đưa tệp vào thùng rác
-    http.del(
-      `${__ENV.API_URL}/v1/nodes/${completedNode.id}`,
-      null,
-      { headers: { Authorization: `Bearer ${__ENV.ID_TOKEN}` } },
-    );
+    http.del(`${__ENV.API_URL}/v1/nodes/${completedNode.id}`, null, {
+      headers: { Authorization: `Bearer ${__ENV.ID_TOKEN}` },
+    });
   }
 
   // Nghỉ 1 giây trước khi người dùng ảo thực hiện lượt tải kế tiếp

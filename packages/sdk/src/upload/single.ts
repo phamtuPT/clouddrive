@@ -15,7 +15,8 @@ export async function uploadSingle(
   body: Blob, // Dữ liệu tệp cần tải lên
   onProgress?: (p: UploadProgress) => void, // Hàm thông báo tiến độ cho giao diện
   signal?: AbortSignal, // Tín hiệu nhận lệnh huỷ từ người dùng
-): Promise<void> { // Trả về Promise hoàn thành khi tải lên xong thành công
+): Promise<void> {
+  // Trả về Promise hoàn thành khi tải lên xong thành công
   // Kiểm tra nếu môi trường hiện tại có đối tượng XMLHttpRequest (thường là trình duyệt web)
   if (typeof XMLHttpRequest !== "undefined") {
     // Trả về một Promise bất đồng bộ để bao bọc quá trình gọi XMLHttpRequest
