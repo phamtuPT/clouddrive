@@ -82,8 +82,7 @@ export async function uploadFile<TNode>(
 
   // Xác định tên tệp: ưu tiên opts.name, sau đó là file.name nếu có, hoặc tên mặc định
   const name =
-    opts.name ||
-    (typeof File !== "undefined" && file instanceof File ? file.name : "unnamed_file");
+    opts.name || (typeof File !== "undefined" && file instanceof File ? file.name : "unnamed_file");
 
   // Xác định định dạng tệp, nếu rỗng thì dùng application/octet-stream
   const mimeType = file.type || "application/octet-stream";

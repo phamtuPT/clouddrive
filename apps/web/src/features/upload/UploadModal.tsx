@@ -85,29 +85,37 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
 
         {/* Lựa chọn chế độ lưu trữ: Công khai (R2) hoặc Riêng tư (S3) */}
         <div className="mb-5">
-          <label className="mb-2 block text-base font-semibold text-gray-700">Chế độ lưu trữ:</label>
+          <label className="mb-2 block text-base font-semibold text-gray-700">
+            Chế độ lưu trữ:
+          </label>
           <div className="grid grid-cols-2 gap-4">
             <button
               type="button"
               onClick={() => setVisibility("private")}
-              className={`rounded-xl border p-4 text-left transition cursor-pointer ${visibility === "private"
-                ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
-                : "border-gray-200 hover:bg-gray-50"
-                }`}
+              className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                visibility === "private"
+                  ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
+                  : "border-gray-200 hover:bg-gray-50"
+              }`}
             >
               <div className="font-semibold text-base">🔒 Riêng tư (Amazon S3)</div>
-              <div className="text-sm text-gray-500 mt-1">Mã hoá bảo mật, chỉ bạn hoặc người có link chia sẻ mới tải được.</div>
+              <div className="text-sm text-gray-500 mt-1">
+                Mã hoá bảo mật, chỉ bạn hoặc người có link chia sẻ mới tải được.
+              </div>
             </button>
             <button
               type="button"
               onClick={() => setVisibility("public")}
-              className={`rounded-xl border p-4 text-left transition cursor-pointer ${visibility === "public"
-                ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
-                : "border-gray-200 hover:bg-gray-50"
-                }`}
+              className={`rounded-xl border p-4 text-left transition cursor-pointer ${
+                visibility === "public"
+                  ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
+                  : "border-gray-200 hover:bg-gray-50"
+              }`}
             >
               <div className="font-semibold text-base">🌐 Công khai (Cloudflare R2)</div>
-              <div className="text-sm text-gray-500 mt-1">Không tốn phí băng thông, có URL tĩnh vĩnh viễn để nhúng web, blog.</div>
+              <div className="text-sm text-gray-500 mt-1">
+                Không tốn phí băng thông, có URL tĩnh vĩnh viễn để nhúng web, blog.
+              </div>
             </button>
           </div>
         </div>
@@ -118,10 +126,11 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
           onDragLeave={onDragLeave}
           onDrop={onDrop}
           onClick={() => fileInputRef.current?.click()}
-          className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center cursor-pointer transition ${isDragging
-            ? "border-blue-500 bg-blue-50"
-            : "border-gray-300 hover:border-gray-400 bg-gray-50"
-            }`}
+          className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center cursor-pointer transition ${
+            isDragging
+              ? "border-blue-500 bg-blue-50"
+              : "border-gray-300 hover:border-gray-400 bg-gray-50"
+          }`}
         >
           {/* Thẻ input chọn tệp được ẩn đi */}
           <input
@@ -133,7 +142,8 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
           />
           <div className="mb-3 text-5xl">📤</div>
           <p className="text-base font-medium text-gray-700">
-            Kéo thả tệp vào đây, hoặc <span className="text-blue-600 underline font-semibold">chọn từ máy tính</span>
+            Kéo thả tệp vào đây, hoặc{" "}
+            <span className="text-blue-600 underline font-semibold">chọn từ máy tính</span>
           </p>
           <p className="mt-1.5 text-sm text-gray-400">
             Hỗ trợ tải tệp đơn hoặc tệp lớn tới 1 GB (tự động chia mảnh 10 MB)
@@ -159,12 +169,13 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
                   {/* Thanh tiến trình % */}
                   <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-200">
                     <div
-                      className={`h-full transition-all duration-200 ${item.status === "completed"
-                        ? "bg-green-500"
-                        : item.status === "error" || item.status === "cancelled"
-                          ? "bg-red-400"
-                          : "bg-blue-600"
-                        }`}
+                      className={`h-full transition-all duration-200 ${
+                        item.status === "completed"
+                          ? "bg-green-500"
+                          : item.status === "error" || item.status === "cancelled"
+                            ? "bg-red-400"
+                            : "bg-blue-600"
+                      }`}
                       style={{ width: `${item.progress}%` }}
                     />
                   </div>

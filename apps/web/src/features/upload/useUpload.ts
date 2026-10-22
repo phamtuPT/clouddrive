@@ -1,7 +1,12 @@
 // Import hook useState và useCallback từ thư viện React
 import { useState, useCallback } from "react";
 // Import hàm upload lõi và các kiểu từ thư viện clouddrive-sdk/upload
-import { uploadFile, type UploadProgress, type UploadTransport, type UploadVisibility } from "clouddrive-sdk/upload";
+import {
+  uploadFile,
+  type UploadProgress,
+  type UploadTransport,
+  type UploadVisibility,
+} from "clouddrive-sdk/upload";
 // Import client gọi API và hàm unwrap bóc tách dữ liệu
 import { api, unwrap } from "../../api/client";
 // Import kiểu đối tượng Node chuẩn
@@ -157,7 +162,9 @@ export function useUpload() {
               ? {
                   ...it,
                   status: isCancelled ? "cancelled" : "error",
-                  errorMessage: isCancelled ? "Đã huỷ tải lên" : (err as Error)?.message || "Lỗi tải lên",
+                  errorMessage: isCancelled
+                    ? "Đã huỷ tải lên"
+                    : (err as Error)?.message || "Lỗi tải lên",
                 }
               : it,
           ),

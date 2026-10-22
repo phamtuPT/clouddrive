@@ -48,7 +48,9 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
       }),
     )
       .then((res) => setFileUrl(res.url))
-      .catch((err: unknown) => setErrorMsg((err as Error)?.message || "Không thể tải nội dung xem trước"))
+      .catch((err: unknown) =>
+        setErrorMsg((err as Error)?.message || "Không thể tải nội dung xem trước"),
+      )
       .finally(() => setIsLoading(false));
   }, [isOpen, node]);
 
@@ -56,7 +58,8 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
   if (!isOpen || !node) return null;
 
   // Kiểm tra định dạng có phải là ảnh không
-  const isImage = node.mimeType?.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/i.test(node.name);
+  const isImage =
+    node.mimeType?.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/i.test(node.name);
   // Kiểm tra định dạng có phải là PDF không
   const isPdf = node.mimeType === "application/pdf" || /\.pdf$/i.test(node.name);
 
@@ -119,8 +122,12 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
             // Trường hợp tệp không hỗ trợ xem trực tiếp
             <div className="text-center p-8">
               <div className="text-5xl mb-3">📁</div>
-              <p className="text-sm font-medium text-gray-700">Định dạng tệp này không hỗ trợ xem trước trên trình duyệt</p>
-              <p className="text-lg text-gray-400 mt-1">Vui lòng tải tệp về máy tính để mở bằng ứng dụng tương ứng</p>
+              <p className="text-sm font-medium text-gray-700">
+                Định dạng tệp này không hỗ trợ xem trước trên trình duyệt
+              </p>
+              <p className="text-lg text-gray-400 mt-1">
+                Vui lòng tải tệp về máy tính để mở bằng ứng dụng tương ứng
+              </p>
               {fileUrl && (
                 <a
                   href={fileUrl}

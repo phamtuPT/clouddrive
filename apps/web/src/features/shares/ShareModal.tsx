@@ -102,20 +102,21 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
 
         {/* Hiển thị lỗi nếu có */}
         {errorMsg && (
-          <div className="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">
-            {errorMsg}
-          </div>
+          <div className="mb-4 rounded-lg bg-red-50 p-3 text-xs text-red-600">{errorMsg}</div>
         )}
 
         {/* Nếu đã tạo link thành công: Hiển thị liên kết và nút Copy */}
         {createdLink ? (
           <div className="space-y-4">
             <div className="rounded-lg bg-green-50 p-3 text-xs text-green-700">
-              ✓ Đã tạo liên kết chia sẻ thành công! Bất kỳ ai có liên kết này đều có thể truy cập mà không cần đăng nhập.
+              ✓ Đã tạo liên kết chia sẻ thành công! Bất kỳ ai có liên kết này đều có thể truy cập mà
+              không cần đăng nhập.
             </div>
 
             <div>
-              <label className="mb-1 block text-xs font-semibold text-gray-600">Liên kết chia sẻ:</label>
+              <label className="mb-1 block text-xs font-semibold text-gray-600">
+                Liên kết chia sẻ:
+              </label>
               <div className="flex gap-2">
                 <input
                   type="text"
@@ -154,7 +155,9 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
               <select
                 value={expiresIn ?? "null"}
                 onChange={(e) =>
-                  setExpiresIn(e.target.value === "null" ? null : (e.target.value as ShareExpiresIn))
+                  setExpiresIn(
+                    e.target.value === "null" ? null : (e.target.value as ShareExpiresIn),
+                  )
                 }
                 className="w-full rounded-lg border border-gray-300 p-2 text-xs text-gray-700 focus:border-blue-500 focus:outline-none"
               >
@@ -178,7 +181,8 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
                 className="w-full rounded-lg border border-gray-300 p-2 text-xs text-gray-700 focus:border-blue-500 focus:outline-none"
               />
               <p className="mt-0.5 text-[11px] text-gray-400">
-                Nếu đặt mật khẩu, người nhận phải nhập đúng mới được tải tệp. Sai 10 lần link sẽ bị khoá 15 phút.
+                Nếu đặt mật khẩu, người nhận phải nhập đúng mới được tải tệp. Sai 10 lần link sẽ bị
+                khoá 15 phút.
               </p>
             </div>
 
@@ -196,7 +200,8 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
                 className="w-full rounded-lg border border-gray-300 p-2 text-xs text-gray-700 focus:border-blue-500 focus:outline-none"
               />
               <p className="mt-0.5 text-[11px] text-gray-400">
-                Sau khi đủ số lượt tải quy định, link sẽ tự động hết hiệu lực (mã lỗi 410 SHARE_EXHAUSTED).
+                Sau khi đủ số lượt tải quy định, link sẽ tự động hết hiệu lực (mã lỗi 410
+                SHARE_EXHAUSTED).
               </p>
             </div>
 

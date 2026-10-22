@@ -139,9 +139,7 @@ export function SettingsDropdown() {
           <div className="space-y-4 text-xs">
             {/* 1. Giao diện (Theme) */}
             <div>
-              <label className="block font-semibold text-gray-700 mb-2">
-                Giao diện (Theme)
-              </label>
+              <label className="block font-semibold text-gray-700 mb-2">Giao diện (Theme)</label>
               <div className="grid grid-cols-3 gap-1.5 rounded-xl bg-gray-100 p-1">
                 <button
                   type="button"

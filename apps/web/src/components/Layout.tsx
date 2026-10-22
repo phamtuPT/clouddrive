@@ -67,9 +67,10 @@ export function Layout() {
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                `flex items-center rounded-xl px-3.5 py-2.5 text-lg font-medium transition ${isActive
-                  ? "bg-blue-50 font-semibold text-blue-700 shadow-xs"
-                  : "text-gray-600 hover:bg-gray-100"
+                `flex items-center rounded-xl px-3.5 py-2.5 text-lg font-medium transition ${
+                  isActive
+                    ? "bg-blue-50 font-semibold text-blue-700 shadow-xs"
+                    : "text-gray-600 hover:bg-gray-100"
                 }`
               }
             >

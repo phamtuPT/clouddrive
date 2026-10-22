@@ -61,7 +61,11 @@ export function FilesPage() {
   };
 
   // 1. Truy vấn danh sách các mục trong thư mục hiện tại
-  const { data: listData, isLoading, error } = useQuery({
+  const {
+    data: listData,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["nodes", id ?? "root"],
     queryFn: () => unwrap(api.GET("/nodes", { params: { query: { parentId: id } } })),
     // Tự động làm mới mỗi 3 giây nếu trong danh sách có tệp nào đang ở trạng thái moving (chuyển kho)
@@ -243,16 +247,22 @@ export function FilesPage() {
           <div className="ml-2 flex rounded-lg border border-gray-300 bg-white p-0.5">
             <button
               onClick={() => setViewMode("list")}
-              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${viewMode === "list" ? "bg-gray-200 text-gray-800 font-semibold" : "text-gray-500 hover:text-gray-800"
-                }`}
+              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${
+                viewMode === "list"
+                  ? "bg-gray-200 text-gray-800 font-semibold"
+                  : "text-gray-500 hover:text-gray-800"
+              }`}
               title="Xem dạng danh sách"
             >
               ☰
             </button>
             <button
               onClick={() => setViewMode("grid")}
-              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${viewMode === "grid" ? "bg-gray-200 text-gray-800 font-semibold" : "text-gray-500 hover:text-gray-800"
-                }`}
+              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${
+                viewMode === "grid"
+                  ? "bg-gray-200 text-gray-800 font-semibold"
+                  : "text-gray-500 hover:text-gray-800"
+              }`}
               title="Xem dạng lưới"
             >
               ⊞
@@ -300,7 +310,9 @@ export function FilesPage() {
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
           <div className="text-4xl mb-2">📂</div>
           <p className="text-sm font-medium text-gray-600">Thư mục này hiện đang trống</p>
-          <p className="text-lg text-gray-400 mt-1">Bấm "Tải lên tệp" hoặc kéo thả tệp vào đây để bắt đầu</p>
+          <p className="text-lg text-gray-400 mt-1">
+            Bấm "Tải lên tệp" hoặc kéo thả tệp vào đây để bắt đầu
+          </p>
         </div>
       )}
 
@@ -467,7 +479,9 @@ export function FilesPage() {
             >
               {/* Vùng xem trước hoặc Icon */}
               <div
-                onClick={() => (node.type === "folder" ? navigate(`/folders/${node.id}`) : setPreviewNode(node))}
+                onClick={() =>
+                  node.type === "folder" ? navigate(`/folders/${node.id}`) : setPreviewNode(node)
+                }
                 className="flex h-28 w-full items-center justify-center rounded-lg bg-gray-50 cursor-pointer overflow-hidden"
               >
                 {node.thumbnailUrl ? (
@@ -487,7 +501,9 @@ export function FilesPage() {
                   {node.name}
                 </p>
                 <div className="mt-1 flex items-center justify-between text-[11px] text-gray-400">
-                  <span>{node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "Thư mục"}</span>
+                  <span>
+                    {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "Thư mục"}
+                  </span>
                   {node.moving ? (
                     <span className="text-amber-600 font-medium animate-pulse">Đang chuyển</span>
                   ) : node.visibility === "public" ? (
@@ -539,11 +555,7 @@ export function FilesPage() {
       />
 
       {/* Modal Chia sẻ tệp */}
-      <ShareModal
-        node={shareNode}
-        isOpen={Boolean(shareNode)}
-        onClose={() => setShareNode(null)}
-      />
+      <ShareModal node={shareNode} isOpen={Boolean(shareNode)} onClose={() => setShareNode(null)} />
 
       {/* Modal Xem trước ảnh và PDF */}
       <PreviewModal
