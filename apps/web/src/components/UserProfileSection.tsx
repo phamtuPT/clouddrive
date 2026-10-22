@@ -145,15 +145,11 @@ export function UserProfileSection() {
           <p className="truncate text-sm font-semibold text-gray-800 group-hover:text-blue-700 transition">
             {profile.name}
           </p>
-          <p className="truncate text-xs text-gray-400">
-            {profile.email}
-          </p>
+          <p className="truncate text-xs text-gray-400">{profile.email}</p>
         </div>
 
         {/* Icon chỉnh sửa nhẹ nhàng */}
-        <span className="text-gray-400 group-hover:text-blue-600 text-xs transition">
-          ✏️
-        </span>
+        <span className="text-gray-400 group-hover:text-blue-600 text-xs transition">✏️</span>
       </div>
 
       {/* 2. MODAL CHỈNH SỬA HỒ SƠ TÀI KHOẢN */}
@@ -251,9 +247,7 @@ export function UserProfileSection() {
 
               {/* Email (Chỉ đọc) */}
               <div className="space-y-1.5">
-                <label className="block text-xs font-semibold text-gray-500">
-                  Địa chỉ Email
-                </label>
+                <label className="block text-xs font-semibold text-gray-500">Địa chỉ Email</label>
                 <input
                   type="email"
                   disabled

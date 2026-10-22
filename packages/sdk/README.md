@@ -35,10 +35,12 @@ const cd = new CloudDrive({
 ### 2. Tải tệp lên (Upload)
 
 Hàm `cd.upload` tự động phân loại kích thước tệp:
+
 - Tệp **<= 100 MB**: Tải lên một lần (Single Upload) trực tiếp qua Presigned URL.
 - Tệp **> 100 MB**: Tự động chia thành các phần 10 MB (Multipart Upload), truyền song song 3 luồng và hỗ trợ tự động thử lại 3 lần nếu xảy ra sự cố mạng.
 
 #### Trên Node.js:
+
 ```typescript
 import fs from "node:fs/promises";
 
@@ -47,11 +49,11 @@ const fileBlob = await fs.openAsBlob("./anh-dep.png");
 
 const result = await cd.upload(fileBlob, {
   name: "anh-dep.png",
-  folder: "/hinh-anh",      // Tự động tìm hoặc tạo thư mục /hinh-anh
-  visibility: "public",     // "public" (lưu trên R2, có link ảnh trực tiếp) hoặc "private" (lưu trên S3)
+  folder: "/hinh-anh", // Tự động tìm hoặc tạo thư mục /hinh-anh
+  visibility: "public", // "public" (lưu trên R2, có link ảnh trực tiếp) hoặc "private" (lưu trên S3)
   onProgress: (percent) => {
     console.log(`Đã tải: ${percent}%`);
-  }
+  },
 });
 
 console.log("Mã tệp:", result.id);
@@ -59,6 +61,7 @@ console.log("Link xem trực tiếp:", result.url);
 ```
 
 #### Trên Trình duyệt:
+
 ```typescript
 const fileInput = document.querySelector('input[type="file"]');
 const file = fileInput.files[0];
@@ -66,7 +69,7 @@ const file = fileInput.files[0];
 const result = await cd.upload(file, {
   folder: "/tai-lieu",
   visibility: "private",
-  onProgress: (percent) => updateProgressBar(percent)
+  onProgress: (percent) => updateProgressBar(percent),
 });
 ```
 
@@ -79,7 +82,9 @@ Lấy toàn bộ danh sách tệp/thư mục (tự động xử lý phân trang 
 ```typescript
 const items = await cd.list("/hinh-anh");
 for (const item of items) {
-  console.log(`${item.type === "folder" ? "📁" : "📄"} ${item.name} (${item.sizeBytes || 0} bytes)`);
+  console.log(
+    `${item.type === "folder" ? "📁" : "📄"} ${item.name} (${item.sizeBytes || 0} bytes)`,
+  );
 }
 ```
 
@@ -91,9 +96,9 @@ Tạo đường dẫn chia sẻ cho người ngoài tải tệp mà không cần
 
 ```typescript
 const shareInfo = await cd.share(result.id, {
-  expiresIn: "7d",          // "1h" | "1d" | "7d" | null (không hết hạn)
+  expiresIn: "7d", // "1h" | "1d" | "7d" | null (không hết hạn)
   password: "mat-khau-123", // Mật khẩu bảo vệ (tuỳ chọn)
-  maxDownloads: 5           // Giới hạn tối đa 5 lượt tải (tuỳ chọn)
+  maxDownloads: 5, // Giới hạn tối đa 5 lượt tải (tuỳ chọn)
 });
 
 console.log("Gửi link này cho bạn bè:", shareInfo.link);
@@ -133,9 +138,9 @@ try {
   await cd.upload(file, { visibility: "public" });
 } catch (err) {
   if (err instanceof CloudDriveError) {
-    console.error("Mã lỗi:", err.code);       // Ví dụ: STORAGE_QUOTA_EXCEEDED, RATE_LIMITED
-    console.error("Nội dung:", err.message);   // Thông báo chi tiết
-    console.error("Mã HTTP:", err.status);    // Ví dụ: 413, 429
+    console.error("Mã lỗi:", err.code); // Ví dụ: STORAGE_QUOTA_EXCEEDED, RATE_LIMITED
+    console.error("Nội dung:", err.message); // Thông báo chi tiết
+    console.error("Mã HTTP:", err.status); // Ví dụ: 413, 429
     console.error("Request ID:", err.requestId);
   }
 }
@@ -146,7 +151,8 @@ try {
 ## ⚠️ Cảnh báo bảo mật quan trọng
 
 > **Lưu ý:** Nếu bạn nhúng trực tiếp SDK vào ứng dụng Frontend chạy trên trình duyệt của người dùng công khai, **API Key sẽ bị lộ** qua mã nguồn hoặc qua tab Network của DevTools.
-> 
+>
 > Khuyến nghị kiến trúc an toàn:
+>
 > - Chỉ dùng SDK trực tiếp trên Trình duyệt cho mục đích **thử nghiệm (demo)** hoặc cho các **hệ thống bảng điều khiển nội bộ (internal dashboard)** có xác thực nhân viên.
 > - Trong các ứng dụng sản phẩm thực tế, bạn nên **gọi SDK từ Backend (Node.js API của bạn)** để giữ bí mật tuyệt đối cho API Key.

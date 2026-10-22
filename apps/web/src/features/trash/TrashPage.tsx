@@ -24,7 +24,11 @@ export function TrashPage() {
   };
 
   // Truy vấn danh sách các mục trong thùng rác qua GET /trash
-  const { data: trashItems, isLoading, error } = useQuery({
+  const {
+    data: trashItems,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["trash"],
     queryFn: () => unwrap(api.GET("/trash")),
   });
@@ -72,7 +76,9 @@ export function TrashPage() {
 
   // Xử lý xác nhận trước khi xoá vĩnh viễn
   const handlePurge = (id: string, name: string) => {
-    if (window.confirm(`Bạn có chắc muốn xoá VĨNH VIỄN "${name}"? Hành động này KHÔNG thể hoàn tác!`)) {
+    if (
+      window.confirm(`Bạn có chắc muốn xoá VĨNH VIỄN "${name}"? Hành động này KHÔNG thể hoàn tác!`)
+    ) {
       purgeMutation.mutate(id);
     }
   };
@@ -90,7 +96,8 @@ export function TrashPage() {
       <div className="mb-6 border-b pb-4">
         <h2 className="text-xl font-bold text-gray-800">Thùng rác</h2>
         <p className="text-xs text-gray-500 mt-1">
-          Các tệp và thư mục trong thùng rác sẽ tự động bị xoá vĩnh viễn sau 30 ngày. Dung lượng trong thùng rác vẫn được tính vào tổng hạn mức quota.
+          Các tệp và thư mục trong thùng rác sẽ tự động bị xoá vĩnh viễn sau 30 ngày. Dung lượng
+          trong thùng rác vẫn được tính vào tổng hạn mức quota.
         </p>
       </div>
 
@@ -103,7 +110,9 @@ export function TrashPage() {
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
           <div className="text-4xl mb-2">🗑️</div>
           <p className="text-sm font-medium text-gray-600">Thùng rác hiện đang trống</p>
-          <p className="text-xs text-gray-400 mt-1">Khi bạn xoá tệp hoặc thư mục, chúng sẽ tạm thời lưu ở đây</p>
+          <p className="text-xs text-gray-400 mt-1">
+            Khi bạn xoá tệp hoặc thư mục, chúng sẽ tạm thời lưu ở đây
+          </p>
         </div>
       )}
 

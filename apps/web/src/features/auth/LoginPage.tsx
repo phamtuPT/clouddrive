@@ -58,7 +58,9 @@ export function LoginPage() {
         setErrorMessage("Tài khoản chưa hoàn tất xác thực hoặc cần đổi mật khẩu");
       }
     } catch (err: unknown) {
-      setErrorMessage((err as Error)?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.");
+      setErrorMessage(
+        (err as Error)?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.",
+      );
     } finally {
       setIsLoading(false);
     }
@@ -172,7 +174,9 @@ export function LoginPage() {
             ☁️
           </div>
           <h1 className="text-2xl font-bold text-gray-800">CloudDrive</h1>
-          <p className="text-lg text-gray-400 mt-1">Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên</p>
+          <p className="text-lg text-gray-400 mt-1">
+            Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên
+          </p>
         </div>
 
         {/* Thông báo thành công */}
@@ -184,9 +188,7 @@ export function LoginPage() {
 
         {/* Thông báo lỗi */}
         {errorMessage && (
-          <div className="mb-4 rounded-xl bg-red-50 p-3 text-lg text-red-600">
-            {errorMessage}
-          </div>
+          <div className="mb-4 rounded-xl bg-red-50 p-3 text-lg text-red-600">{errorMessage}</div>
         )}
 
         {/* Chuyển đổi giữa 2 tab: Đăng nhập và Đăng ký */}
@@ -197,8 +199,11 @@ export function LoginPage() {
                 setStep("login");
                 setErrorMessage(null);
               }}
-              className={`flex-1 rounded-lg py-2 text-lg font-semibold transition cursor-pointer ${step === "login" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500 hover:text-gray-800"
-                }`}
+              className={`flex-1 rounded-lg py-2 text-lg font-semibold transition cursor-pointer ${
+                step === "login"
+                  ? "bg-white text-gray-800 shadow-sm"
+                  : "text-gray-500 hover:text-gray-800"
+              }`}
             >
               Đăng nhập
             </button>
@@ -207,8 +212,11 @@ export function LoginPage() {
                 setStep("signup");
                 setErrorMessage(null);
               }}
-              className={`flex-1 rounded-lg py-2 text-lg font-semibold transition cursor-pointer ${step === "signup" ? "bg-white text-gray-800 shadow-sm" : "text-gray-500 hover:text-gray-800"
-                }`}
+              className={`flex-1 rounded-lg py-2 text-lg font-semibold transition cursor-pointer ${
+                step === "signup"
+                  ? "bg-white text-gray-800 shadow-sm"
+                  : "text-gray-500 hover:text-gray-800"
+              }`}
             >
               Đăng ký tài khoản
             </button>
@@ -219,7 +227,9 @@ export function LoginPage() {
         {step === "login" && (
           <form onSubmit={handleEmailLogin} className="space-y-4">
             <div>
-              <label className="mb-1 block text-lg font-semibold text-gray-700">Địa chỉ Email:</label>
+              <label className="mb-1 block text-lg font-semibold text-gray-700">
+                Địa chỉ Email:
+              </label>
               <input
                 type="email"
                 required
@@ -256,7 +266,9 @@ export function LoginPage() {
         {step === "signup" && (
           <form onSubmit={handleEmailSignUp} className="space-y-4">
             <div>
-              <label className="mb-1 block text-lg font-semibold text-gray-700">Địa chỉ Email:</label>
+              <label className="mb-1 block text-lg font-semibold text-gray-700">
+                Địa chỉ Email:
+              </label>
               <input
                 type="email"
                 required

@@ -23,7 +23,11 @@ export function SharedPage() {
   };
 
   // Truy vấn danh sách các liên kết chia sẻ của tôi qua GET /shares
-  const { data: shares, isLoading, error } = useQuery({
+  const {
+    data: shares,
+    isLoading,
+    error,
+  } = useQuery({
     queryKey: ["my-shares"],
     queryFn: () => unwrap(api.GET("/shares")),
   });
@@ -54,7 +58,11 @@ export function SharedPage() {
 
   // Hàm xác nhận trước khi thu hồi link
   const handleRevoke = (shareId: string) => {
-    if (window.confirm("Bạn có chắc muốn thu hồi liên kết này? Người nhận sẽ không thể tải tệp được nữa.")) {
+    if (
+      window.confirm(
+        "Bạn có chắc muốn thu hồi liên kết này? Người nhận sẽ không thể tải tệp được nữa.",
+      )
+    ) {
       revokeMutation.mutate(shareId);
     }
   };
@@ -72,12 +80,15 @@ export function SharedPage() {
       <div className="mb-6 border-b pb-4">
         <h2 className="text-xl font-bold text-gray-800">Các liên kết đã chia sẻ</h2>
         <p className="text-lg text-gray-500 mt-1">
-          Quản lý toàn bộ liên kết công khai bạn đã tạo, theo dõi số lượt tải và thu hồi quyền truy cập bất kỳ lúc nào.
+          Quản lý toàn bộ liên kết công khai bạn đã tạo, theo dõi số lượt tải và thu hồi quyền truy
+          cập bất kỳ lúc nào.
         </p>
       </div>
 
       {/* Trạng thái tải dữ liệu */}
-      {isLoading && <p className="py-8 text-center text-sm text-gray-500">Đang tải danh sách chia sẻ...</p>}
+      {isLoading && (
+        <p className="py-8 text-center text-sm text-gray-500">Đang tải danh sách chia sẻ...</p>
+      )}
       {error && <p className="py-8 text-center text-sm text-red-600">Lỗi: {error.message}</p>}
 
       {/* Khi chưa có link nào */}
@@ -85,7 +96,9 @@ export function SharedPage() {
         <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
           <div className="text-4xl mb-2">🔗</div>
           <p className="text-sm font-medium text-gray-600">Bạn chưa tạo liên kết chia sẻ nào</p>
-          <p className="text-lg text-gray-400 mt-1">Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ</p>
+          <p className="text-lg text-gray-400 mt-1">
+            Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ
+          </p>
         </div>
       )}
 
@@ -128,7 +141,9 @@ export function SharedPage() {
                   {/* Số lượt tải */}
                   <td className="py-3 px-4 text-gray-600">
                     <span className="font-semibold text-gray-800">{share.downloadCount}</span>
-                    {share.maxDownloads !== undefined ? ` / ${share.maxDownloads}` : " (không giới hạn)"}
+                    {share.maxDownloads !== undefined
+                      ? ` / ${share.maxDownloads}`
+                      : " (không giới hạn)"}
                   </td>
 
                   {/* Có mật khẩu không */}

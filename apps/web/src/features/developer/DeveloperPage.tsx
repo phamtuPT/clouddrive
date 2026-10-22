@@ -115,7 +115,8 @@ export function DeveloperPage() {
         <div>
           <h2 className="text-xl font-bold text-gray-800">Cổng phát triển (Developer Console)</h2>
           <p className="text-lg text-gray-500 mt-1">
-            Quản lý khoá API, theo dõi hạn mức sử dụng và tích hợp CloudDrive vào ứng dụng riêng của bạn.
+            Quản lý khoá API, theo dõi hạn mức sử dụng và tích hợp CloudDrive vào ứng dụng riêng của
+            bạn.
           </p>
         </div>
         <Link
@@ -131,7 +132,9 @@ export function DeveloperPage() {
         <div className="mb-4 flex items-center justify-between">
           <div>
             <h3 className="text-sm font-semibold text-gray-800">Danh sách Khoá API</h3>
-            <p className="text-lg text-gray-400 mt-0.5">Tối đa 5 khoá đang hoạt động mỗi tài khoản.</p>
+            <p className="text-lg text-gray-400 mt-0.5">
+              Tối đa 5 khoá đang hoạt động mỗi tài khoản.
+            </p>
           </div>
           <button
             onClick={() => {
@@ -168,7 +171,11 @@ export function DeveloperPage() {
                     <td className="py-2.5 px-3 text-right">
                       <button
                         onClick={() => {
-                          if (window.confirm(`Thu hồi khoá "${k.name}"? Ứng dụng dùng khoá này sẽ bị chặn ngay lập tức.`)) {
+                          if (
+                            window.confirm(
+                              `Thu hồi khoá "${k.name}"? Ứng dụng dùng khoá này sẽ bị chặn ngay lập tức.`,
+                            )
+                          ) {
                             revokeKeyMutation.mutate(k.id);
                           }
                         }}
@@ -183,7 +190,9 @@ export function DeveloperPage() {
             </table>
           </div>
         ) : (
-          <p className="py-4 text-lg text-gray-400 text-center">Bạn chưa có khoá API nào. Bấm "Tạo khoá mới" để bắt đầu.</p>
+          <p className="py-4 text-lg text-gray-400 text-center">
+            Bạn chưa có khoá API nào. Bấm "Tạo khoá mới" để bắt đầu.
+          </p>
         )}
       </div>
 
@@ -191,8 +200,12 @@ export function DeveloperPage() {
       <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <div className="mb-4 flex items-center justify-between">
           <div>
-            <h3 className="text-sm font-semibold text-gray-800">Thống kê lưu lượng API (30 ngày)</h3>
-            <p className="text-lg text-gray-400 mt-0.5">Hạn mức: 10 yêu cầu/giây, tối đa 10.000 yêu cầu/tháng.</p>
+            <h3 className="text-sm font-semibold text-gray-800">
+              Thống kê lưu lượng API (30 ngày)
+            </h3>
+            <p className="text-lg text-gray-400 mt-0.5">
+              Hạn mức: 10 yêu cầu/giây, tối đa 10.000 yêu cầu/tháng.
+            </p>
           </div>
           <div className="text-right">
             <span className="text-2xl font-bold text-blue-600">{totalCalls.toLocaleString()}</span>
@@ -229,13 +242,17 @@ export function DeveloperPage() {
             </div>
           </div>
         ) : (
-          <p className="py-6 text-lg text-gray-400 text-center">Chưa có dữ liệu gọi API trong 30 ngày qua.</p>
+          <p className="py-6 text-lg text-gray-400 text-center">
+            Chưa có dữ liệu gọi API trong 30 ngày qua.
+          </p>
         )}
       </div>
 
       {/* PHẦN 3: HƯỚNG DẪN TÍCH HỢP SDK */}
       <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h3 className="text-sm font-semibold text-gray-800 mb-3">Tích hợp nhanh với JavaScript SDK</h3>
+        <h3 className="text-sm font-semibold text-gray-800 mb-3">
+          Tích hợp nhanh với JavaScript SDK
+        </h3>
         <p className="text-lg text-gray-500 mb-3">Cài đặt gói thư viện chính thức từ npm:</p>
         <pre className="rounded-lg bg-gray-900 p-3 text-lg text-gray-200 font-mono mb-4 overflow-x-auto">
           npm install clouddrive-sdk
@@ -271,11 +288,15 @@ console.log("URL ảnh công khai:", result.url);`}
               // Màn hình hiển thị secret key (chỉ xuất hiện 1 lần)
               <div className="space-y-4">
                 <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-lg text-amber-800">
-                  ⚠️ <strong>Quan trọng:</strong> Hãy sao chép và lưu trữ khoá này ở nơi an toàn ngay bây giờ. Vì lý do bảo mật, bạn sẽ <strong>không bao giờ xem lại được</strong> giá trị này sau khi đóng hộp thoại!
+                  ⚠️ <strong>Quan trọng:</strong> Hãy sao chép và lưu trữ khoá này ở nơi an toàn
+                  ngay bây giờ. Vì lý do bảo mật, bạn sẽ <strong>không bao giờ xem lại được</strong>{" "}
+                  giá trị này sau khi đóng hộp thoại!
                 </div>
 
                 <div>
-                  <label className="block text-lg font-semibold text-gray-600 mb-1">Giá trị khoá API bí mật:</label>
+                  <label className="block text-lg font-semibold text-gray-600 mb-1">
+                    Giá trị khoá API bí mật:
+                  </label>
                   <div className="flex gap-2">
                     <input
                       type="text"
@@ -308,7 +329,9 @@ console.log("URL ảnh công khai:", result.url);`}
               // Form nhập tên khoá
               <form onSubmit={handleCreateKey} className="space-y-4">
                 <div>
-                  <label className="block text-lg font-medium text-gray-700 mb-1">Tên gợi nhớ cho khoá:</label>
+                  <label className="block text-lg font-medium text-gray-700 mb-1">
+                    Tên gợi nhớ cho khoá:
+                  </label>
                   <input
                     type="text"
                     required
