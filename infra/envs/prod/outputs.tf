@@ -9,3 +9,4 @@ output "cognito_domain" { value = module.stack.cognito_domain }
 output "google_redirect_uri" { value = module.stack.google_redirect_uri }
 output "table_name" { value = module.stack.table_name }
 output "private_bucket" { value = module.stack.private_bucket }
+output "r2_public_base_url" { value = module.stack.r2_public_base_url }
