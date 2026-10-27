@@ -42,6 +42,10 @@ jobs:
           pnpm --filter "./services/**" build
           pnpm build:apigw
 
+      # Terraform chỉ gắn layer khi thư mục nodejs/ đã có (services/workers/layers/sharp/README.md)
+      - name: Cài sharp cho Lambda layer (Linux arm64)
+        run: npm install --prefix services/workers/layers/sharp/nodejs --os=linux --cpu=arm64 --libc=glibc sharp@0.35.5
+
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}

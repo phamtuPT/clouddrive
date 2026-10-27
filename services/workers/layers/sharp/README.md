@@ -4,7 +4,7 @@
 
 ```bash
 # chạy trong thư mục này
-npm install --prefix nodejs --os=linux --cpu=arm64 --libc=glibc sharp@0.35
+npm install --prefix nodejs --os=linux --cpu=arm64 --libc=glibc sharp@0.35.5
 ```
 
 Terraform (`infra/modules/compute`) nén thư mục `nodejs/` thành layer và gắn vào
