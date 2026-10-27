@@ -5,14 +5,13 @@
 #     Variables: AWS_DEPLOY_ROLE_ARN, BUDGET_EMAIL
 #     Secrets:   GOOGLE_CLIENT_SECRET (khi bật đăng nhập Google)
 #
-# Hiện chỉ chạy tay (Actions → Deploy dev → Run workflow). Khi lần apply đầu chạy ổn,
-# bỏ comment khối "push" để tự deploy mỗi lần push/merge vào main.
+# Tự chạy mỗi lần push/merge vào main; vẫn chạy tay được (Actions → Deploy dev → Run workflow).
 name: Deploy dev
 
 on:
   workflow_dispatch:
-  # push:
-  #   branches: [main]
+  push:
+    branches: [main]
 
 concurrency:
   group: deploy-dev
