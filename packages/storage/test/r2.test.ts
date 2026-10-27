@@ -11,7 +11,12 @@ import {
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { mockClient } from "aws-sdk-client-mock";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import { attachmentDisposition, createR2Adapter, resetR2CredentialsCache } from "../src/r2";
+import {
+  attachmentDisposition,
+  createR2Adapter,
+  forcesAttachment,
+  resetR2CredentialsCache,
+} from "../src/r2";
 
 const s3 = mockClient(S3Client);
 const ssm = mockClient(SSMClient);
@@ -45,6 +50,15 @@ describe("attachmentDisposition", () => {
     expect(attachmentDisposition("Báo cáo (1).pdf")).toBe(
       "attachment; filename*=UTF-8''B%C3%A1o%20c%C3%A1o%20%281%29.pdf",
     );
+  });
+});
+
+describe("forcesAttachment", () => {
+  it("HTML/SVG/JS luôn tải về, ảnh thì không", () => {
+    expect(forcesAttachment("text/html; charset=utf-8")).toBe(true);
+    expect(forcesAttachment("image/svg+xml")).toBe(true);
+    expect(forcesAttachment("application/javascript")).toBe(true);
+    expect(forcesAttachment("image/png")).toBe(false);
   });
 });
 
@@ -176,6 +190,14 @@ describe("thao tác đối tượng", () => {
       Key: "t/n1.webp",
       ContentType: "image/webp",
     });
+    expect(input.ContentDisposition).toBeUndefined();
+  });
+
+  it("putStream tệp HTML vào bucket public thì gắn Content-Disposition: attachment", async () => {
+    s3.on(PutObjectCommand).resolves({});
+    await adapter().putStream("f/n1/x.html", Readable.from([Buffer.from("<h1>")]), "text/html");
+    const input = s3.commandCalls(PutObjectCommand)[0]!.args[0].input;
+    expect(input.ContentDisposition).toBe("attachment");
   });
 
   it("SSM thiếu khoá thì báo lỗi rõ ràng", async () => {
