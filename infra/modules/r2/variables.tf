@@ -7,3 +7,26 @@ variable "account_id" {
   description = "Cloudflare account id"
   type        = string
 }
+
+variable "location" {
+  description = "Gợi ý vùng đặt bucket (apac gần Việt Nam nhất)"
+  type        = string
+  default     = "apac"
+}
+
+variable "credentials_param" {
+  description = "Tên tham số SSM chứa {\"accessKeyId\",\"secretAccessKey\"}, ví dụ /clouddrive-dev/r2-credentials"
+  type        = string
+}
+
+variable "access_key_id" {
+  description = "Access Key ID của R2 API token (Object Read & Write)"
+  type        = string
+  sensitive   = true
+}
+
+variable "secret_access_key" {
+  description = "Secret Access Key của R2 API token"
+  type        = string
+  sensitive   = true
+}

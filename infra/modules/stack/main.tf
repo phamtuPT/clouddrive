@@ -7,6 +7,10 @@ locals {
   name       = "clouddrive-${var.env}"
   account_id = data.aws_caller_identity.current.account_id
   region     = data.aws_region.current.region
+
+  # R2 bật khi đã điền cloudflare_account_id; trước đó tệp công khai tạm lưu trên S3.
+  r2_enabled           = var.cloudflare_account_id != ""
+  r2_credentials_param = "/${local.name}/r2-credentials"
 }
 
 module "database" {
@@ -34,6 +38,16 @@ module "queues" {
   name   = local.name
 }
 
+module "r2" {
+  count             = local.r2_enabled ? 1 : 0
+  source            = "../r2"
+  name              = local.name
+  account_id        = var.cloudflare_account_id
+  credentials_param = local.r2_credentials_param
+  access_key_id     = var.r2_access_key_id
+  secret_access_key = var.r2_secret_access_key
+}
+
 module "compute" {
   source              = "../compute"
   name                = local.name
@@ -50,14 +64,13 @@ module "compute" {
   web_origin          = module.web.url
   log_level           = var.log_level
 
-  # T12: điền khi bật R2 (module ../r2). Trước đó tệp công khai tạm lưu trên S3.
   r2 = {
-    enabled           = false
-    account_id        = ""
-    public_bucket     = ""
-    trash_bucket      = ""
-    public_base_url   = ""
-    credentials_param = "/${local.name}/r2-credentials"
+    enabled           = local.r2_enabled
+    account_id        = var.cloudflare_account_id
+    public_bucket     = local.r2_enabled ? module.r2[0].public_bucket : ""
+    trash_bucket      = local.r2_enabled ? module.r2[0].trash_bucket : ""
+    public_base_url   = local.r2_enabled ? module.r2[0].public_base_url : ""
+    credentials_param = local.r2_credentials_param
   }
 }
 

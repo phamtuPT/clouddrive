@@ -35,3 +35,23 @@ variable "budget_email" {
   type        = string
   default     = ""
 }
+
+variable "cloudflare_account_id" {
+  description = "Cloudflare account id (không bí mật). Để trống thì chưa bật R2."
+  type        = string
+  default     = ""
+}
+
+variable "r2_access_key_id" {
+  description = "Đặt qua TF_VAR_r2_access_key_id (GitHub secret R2_ACCESS_KEY_ID)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
+
+variable "r2_secret_access_key" {
+  description = "Đặt qua TF_VAR_r2_secret_access_key (GitHub secret R2_SECRET_ACCESS_KEY)"
+  type        = string
+  default     = ""
+  sensitive   = true
+}
