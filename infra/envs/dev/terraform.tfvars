@@ -9,7 +9,7 @@ extra_callback_urls = ["http://localhost:5173/"]
 web_cdn_enabled = false
 
 # Điền sau khi tạo OAuth client trên Google Cloud (docs/bootstrap.md, bước 4)
-google_client_id = ""
+google_client_id = "521326573841-vcq5ut91dlit1c0bripk9fu1jpjv6k4a.apps.googleusercontent.com"
 
 # Điền sau khi bật R2 trên Cloudflare (docs/bootstrap.md, mục R2). Để trống thì chưa dùng R2.
 cloudflare_account_id = ""
