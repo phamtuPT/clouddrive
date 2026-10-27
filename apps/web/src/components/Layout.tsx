@@ -1,30 +1,62 @@
+// Import React hook
+import { useEffect, useState } from "react";
 // Import các component điều hướng từ thư viện React Router
-import { NavLink, Outlet, useNavigate } from "react-router";
+import { NavLink, Outlet, useLocation, useNavigate } from "react-router";
 // Import hàm đăng xuất từ AWS Amplify Auth
 import { signOut } from "aws-amplify/auth";
 // Import thanh hiển thị hạn mức dung lượng
-import { QuotaBar } from "../features/quota/QuotaBar";
+import { QuotaBanner, QuotaBar } from "../features/quota/QuotaBar";
 // Import cấu hình hệ thống
 import { config } from "../config";
 
+import { Icon, type IconName } from "./Icon";
+import { SettingsDropdown } from "./SettingsDropdown";
 import { UserProfileSection } from "./UserProfileSection";
 
 // Danh sách các mục điều hướng trên thanh menu bên trái (Sidebar)
-const NAV = [
-  { to: "/", label: "📁 Drive của tôi" },
-  { to: "/shared", label: "🔗 Đã chia sẻ" },
-  { to: "/trash", label: "🗑️ Thùng rác" },
-  { to: "/developer", label: "⚡ Developer" },
+const NAV: { to: string; label: string; icon: IconName }[] = [
+  { to: "/", label: "Drive của tôi", icon: "harddrive" },
+  { to: "/shared", label: "Đã chia sẻ", icon: "link" },
+  { to: "/trash", label: "Thùng rác", icon: "trash" },
+  { to: "/developer", label: "Developer", icon: "code" },
 ];
+
+/** Logo đơn sắc: ô vuông đen chứa đám mây trắng */
+export function Logo({ subtitle = true }: { subtitle?: boolean }) {
+  return (
+    <div className="flex items-center gap-2.5">
+      <div className="flex h-9 w-9 items-center justify-center bg-ink text-inverse">
+        <Icon name="cloud" size={18} strokeWidth={2} />
+      </div>
+      <div className="leading-tight">
+        <p className="font-display text-base font-extrabold tracking-tight text-ink">
+          CloudDrive<span className="text-ink-3">.</span>
+        </p>
+        {subtitle && (
+          <p className="font-mono text-[10px] tracking-wider text-ink-3 uppercase">
+            serverless storage
+          </p>
+        )}
+      </div>
+    </div>
+  );
+}
 
 /**
  * Bố cục tổng thể (Layout) phong cách Google Drive:
- * - Bên trái: Thanh điều hướng (Sidebar), thông tin hạn mức dung lượng (Quota) và nút Đăng xuất
- * - Bên phải: Khu vực hiển thị nội dung của từng trang thông qua thẻ <Outlet />
+ * - Bên trái: Thanh điều hướng (Sidebar), thông tin hạn mức dung lượng (Quota)
+ * - Bên phải: Thanh trên cùng (nút Cài đặt, avatar tài khoản + Đăng xuất) và khu vực nội dung từng trang qua thẻ <Outlet />
+ * Trên màn hình nhỏ, sidebar thu thành ngăn kéo mở bằng nút ☰.
  */
 export function Layout() {
   // Khởi tạo hàm điều hướng
   const navigate = useNavigate();
+  const location = useLocation();
+  // Trạng thái mở ngăn kéo sidebar trên điện thoại
+  const [drawerOpen, setDrawerOpen] = useState(false);
+
+  // Đóng ngăn kéo mỗi khi chuyển trang
+  useEffect(() => setDrawerOpen(false), [location.pathname]);
 
   // Hàm xử lý khi người dùng bấm nút Đăng xuất
   const handleSignOut = async () => {
@@ -45,64 +77,86 @@ export function Layout() {
 
   return (
     // Khung chứa toàn bộ ứng dụng trải dài tối thiểu bằng chiều cao màn hình
-    <div className="flex min-h-screen bg-gray-50">
+    <div className="flex min-h-screen bg-canvas">
+      {/* Lớp phủ khi mở ngăn kéo trên điện thoại */}
+      {drawerOpen && (
+        <div
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
+          onClick={() => setDrawerOpen(false)}
+        />
+      )}
+
       {/* 1. THANH ĐIỀU HƯỚNG BÊN TRÁI (SIDEBAR) */}
-      <aside className="flex w-64 flex-col gap-1 border-r border-gray-200 bg-white p-4 select-none">
+      <aside
+        className={`fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r border-line bg-surface px-3 py-4 transition-transform select-none md:sticky md:top-0 md:h-screen md:translate-x-0 ${
+          drawerOpen ? "translate-x-0" : "-translate-x-full"
+        }`}
+      >
         {/* Logo và thương hiệu CloudDrive */}
-        <div className="mb-6 flex items-center gap-2.5 px-2">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-blue-600 text-white font-bold shadow-sm">
-            ☁️
-          </div>
-          <div>
-            <h1 className="text-base font-bold text-gray-800 leading-tight">CloudDrive</h1>
-            <p className="text-[10px] text-gray-400">Serverless Cloud Storage</p>
-          </div>
+        <div className="mb-6 px-2">
+          <Logo />
         </div>
 
         {/* Danh sách các liên kết trang */}
-        <nav className="space-y-1">
+        <p className="mb-2 px-3 font-mono text-[10px] tracking-widest text-ink-3 uppercase">
+          {"// Điều hướng"}
+        </p>
+        <nav className="space-y-0.5">
           {NAV.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
               end={item.to === "/"}
               className={({ isActive }) =>
-                `flex items-center rounded-xl px-3.5 py-2.5 text-lg font-medium transition ${
+                `flex items-center gap-3 border-l-2 px-3 py-2 text-sm transition ${
                   isActive
-                    ? "bg-blue-50 font-semibold text-blue-700 shadow-xs"
-                    : "text-gray-600 hover:bg-gray-100"
+                    ? "border-ink bg-muted font-semibold text-ink"
+                    : "border-transparent text-ink-2 hover:border-line-strong hover:bg-muted/50 hover:text-ink"
                 }`
               }
             >
+              <Icon name={item.icon} size={17} />
               {item.label}
             </NavLink>
           ))}
         </nav>
 
-        {/* Khu vực chân thanh bên: Hiển thị thanh dung lượng Quota, Avatar tài khoản và nút Đăng xuất */}
-        <div className="mt-auto border-t border-gray-100 pt-4 space-y-3">
-          {/* Thanh hiển thị dung lượng tài khoản */}
+        {/* Khu vực chân thanh bên: thanh dung lượng Quota (tài khoản + Đăng xuất nằm ở góc trên phải) */}
+        <div className="mt-auto px-1 pt-4">
           <QuotaBar />
-
-          {/* Avatar và thông tin tài khoản người dùng (khoanh đỏ) */}
-          <UserProfileSection />
-
-          {/* Nút đăng xuất */}
-          <button
-            onClick={handleSignOut}
-            className="flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-200 py-2 text-sm font-medium text-gray-600 hover:bg-red-50 hover:text-red-600 hover:border-red-200 transition cursor-pointer"
-          >
-            Đăng xuất ↩
-          </button>
         </div>
       </aside>
 
       {/* 2. KHU VỰC NỘI DUNG CHÍNH (MAIN CONTENT) */}
-      <main className="flex-1 overflow-y-auto p-8">
-        <div className="mx-auto max-w-6xl">
-          <Outlet />
-        </div>
-      </main>
+      <div className="flex min-w-0 flex-1 flex-col">
+        {/* Thanh trên cùng: nút mở menu (điện thoại) và nút Cài đặt */}
+        <header className="sticky top-0 z-20 flex h-14 items-center justify-between gap-3 border-b border-line bg-canvas/85 px-4 backdrop-blur md:justify-end md:px-8">
+          <button
+            className="icon-btn md:hidden"
+            onClick={() => setDrawerOpen(true)}
+            aria-label="Mở menu"
+          >
+            <Icon name="menu" size={18} />
+          </button>
+          <div className="md:hidden">
+            <Logo subtitle={false} />
+          </div>
+          <div className="flex items-center gap-2">
+            <SettingsDropdown />
+            {/* Avatar tài khoản: menu Chỉnh sửa hồ sơ / Đăng xuất */}
+            <UserProfileSection onSignOut={handleSignOut} />
+          </div>
+        </header>
+
+        <main className="dot-grid flex-1 px-4 py-6 md:px-8 md:py-8">
+          {/* Nội dung trải hết chiều rộng (không căn giữa) để không thừa khoảng trống hai bên trên màn rộng */}
+          <div className="w-full">
+            {/* Cảnh báo khi dung lượng vượt 90% */}
+            <QuotaBanner />
+            <Outlet />
+          </div>
+        </main>
+      </div>
     </div>
   );
 }

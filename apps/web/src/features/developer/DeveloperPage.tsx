@@ -10,6 +10,9 @@ import { api, unwrap } from "../../api/client";
 import { formatDate } from "../../lib/format";
 // Import kiểu dữ liệu từ contracts
 import type { CreatedApiKey } from "@clouddrive/contracts";
+import { Icon } from "../../components/Icon";
+import { CodeWindow, Modal, PageHeader, StatCard, StatusLine, Toast } from "../../components/ui";
+import { config } from "../../config";
 /**
  * Trang bảng điều khiển dành cho Lập trình viên ("Developer") - Phụ trách: Lợi (T14b)
  * Quản lý khoá API, xem biểu đồ lượt gọi 30 ngày và hướng dẫn tích hợp SDK
@@ -102,164 +105,209 @@ export function DeveloperPage() {
   const maxCallInDay = Math.max(1, ...(usagePoints?.items.map((p) => p.count) ?? [1]));
 
   return (
-    <div className="space-y-8">
+    <div>
       {/* Toast thông báo */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-lg text-white shadow-xl">
-          {toastMessage}
-        </div>
-      )}
+      <Toast message={toastMessage} />
 
-      {/* Tiêu đề trang & Nút xem tài liệu Swagger UI */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-        <div>
-          <h2 className="text-xl font-bold text-gray-800">Cổng phát triển (Developer Console)</h2>
-          <p className="text-lg text-gray-500 mt-1">
-            Quản lý khoá API, theo dõi hạn mức sử dụng và tích hợp CloudDrive vào ứng dụng riêng của
-            bạn.
-          </p>
-        </div>
-        <Link
-          to="/developer/docs"
-          className="rounded-lg bg-gray-100 px-3.5 py-2 text-lg font-medium text-gray-700 hover:bg-gray-200 transition"
-        >
-          📖 Xem tài liệu Swagger API
-        </Link>
-      </div>
+      {/* Tiêu đề trang & Nút xem tài liệu API */}
+      <PageHeader
+        title="Developer Console"
+        description="Quản lý khoá API, theo dõi hạn mức sử dụng và tích hợp CloudDrive vào ứng dụng riêng của bạn."
+        actions={
+          <Link to="/developer/docs" className="btn btn-secondary">
+            <Icon name="book" /> Tài liệu API
+          </Link>
+        }
+      />
 
-      {/* PHẦN 1: QUẢN LÝ KHOÁ API */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-800">Danh sách Khoá API</h3>
-            <p className="text-lg text-gray-400 mt-0.5">
-              Tối đa 5 khoá đang hoạt động mỗi tài khoản.
-            </p>
+      <div className="space-y-6">
+        {/* Thẻ số liệu tổng quan */}
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <StatCard
+            label="Khoá API hoạt động"
+            value={keys?.items.length ?? 0}
+            sub="tối đa 5 khoá"
+            icon="key"
+          />
+          <StatCard
+            label="Lượt gọi 30 ngày"
+            value={totalCalls.toLocaleString("vi-VN")}
+            sub="hạn mức 10.000 / tháng"
+            icon="code"
+          />
+          <StatCard
+            label="Cao nhất một ngày"
+            value={usagePoints?.items.length ? maxCallInDay.toLocaleString("vi-VN") : 0}
+            sub="lượt gọi"
+            icon="arrowUp"
+          />
+          <StatCard label="Giới hạn tốc độ" value="10" sub="yêu cầu / giây" icon="harddrive" />
+        </div>
+
+        {/* PHẦN 1: QUẢN LÝ KHOÁ API */}
+        <section className="card">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+            <div>
+              <h3 className="section-title text-base">Khoá API</h3>
+              <p className="mt-0.5 text-xs text-ink-3">
+                Tối đa 5 khoá đang hoạt động mỗi tài khoản.
+              </p>
+            </div>
+            <button
+              onClick={() => {
+                setCreatedKeyData(null);
+                setIsCreateModalOpen(true);
+              }}
+              disabled={(keys?.items.length ?? 0) >= 5}
+              className="btn btn-primary btn-sm"
+            >
+              <Icon name="plus" size={14} /> Tạo khoá mới
+            </button>
           </div>
-          <button
-            onClick={() => {
-              setCreatedKeyData(null);
-              setIsCreateModalOpen(true);
-            }}
-            disabled={(keys?.items.length ?? 0) >= 5}
-            className="rounded-lg bg-blue-600 px-3.5 py-1.5 text-lg font-medium text-white hover:bg-blue-700 disabled:opacity-40 transition cursor-pointer"
-          >
-            + Tạo khoá mới
-          </button>
-        </div>
 
-        {/* Bảng danh sách khoá */}
-        {isKeysLoading ? (
-          <p className="py-4 text-lg text-gray-500">Đang tải khoá API...</p>
-        ) : keys?.items && keys.items.length > 0 ? (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-lg">
-              <thead className="border-b bg-gray-50 text-gray-500">
-                <tr>
-                  <th className="py-2.5 px-3">Tên khoá</th>
-                  <th className="py-2.5 px-3">Tiền tố hiển thị</th>
-                  <th className="py-2.5 px-3">Ngày tạo</th>
-                  <th className="py-2.5 px-3 text-right">Thao tác</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-gray-100">
-                {keys.items.map((k) => (
-                  <tr key={k.id} className="hover:bg-gray-50">
-                    <td className="py-2.5 px-3 font-medium text-gray-800">{k.name}</td>
-                    <td className="py-2.5 px-3 font-mono text-gray-600">{k.prefix}••••••••</td>
-                    <td className="py-2.5 px-3 text-gray-500">{formatDate(k.createdAt)}</td>
-                    <td className="py-2.5 px-3 text-right">
-                      <button
-                        onClick={() => {
-                          if (
-                            window.confirm(
-                              `Thu hồi khoá "${k.name}"? Ứng dụng dùng khoá này sẽ bị chặn ngay lập tức.`,
-                            )
-                          ) {
-                            revokeKeyMutation.mutate(k.id);
-                          }
-                        }}
-                        className="rounded px-2 py-1 text-lg text-red-600 hover:bg-red-50 cursor-pointer"
-                      >
-                        Thu hồi
-                      </button>
-                    </td>
+          {/* Bảng danh sách khoá */}
+          {isKeysLoading ? (
+            <StatusLine loading="Đang tải khoá API..." />
+          ) : keys?.items && keys.items.length > 0 ? (
+            <div className="overflow-x-auto">
+              <table className="w-full text-left text-sm">
+                <thead className="table-head">
+                  <tr>
+                    <th className="px-5 py-2.5">Tên khoá</th>
+                    <th className="px-5 py-2.5">Tiền tố</th>
+                    <th className="px-5 py-2.5">Ngày tạo</th>
+                    <th className="px-5 py-2.5 text-right">Thao tác</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        ) : (
-          <p className="py-4 text-lg text-gray-400 text-center">
-            Bạn chưa có khoá API nào. Bấm "Tạo khoá mới" để bắt đầu.
-          </p>
-        )}
-      </div>
-
-      {/* PHẦN 2: THỐNG KÊ LƯỢT GỌI 30 NGÀY */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h3 className="text-sm font-semibold text-gray-800">
-              Thống kê lưu lượng API (30 ngày)
-            </h3>
-            <p className="text-lg text-gray-400 mt-0.5">
-              Hạn mức: 10 yêu cầu/giây, tối đa 10.000 yêu cầu/tháng.
+                </thead>
+                <tbody className="divide-y divide-line">
+                  {keys.items.map((k) => (
+                    <tr key={k.id} className="hover:bg-muted/50">
+                      <td className="px-5 py-3 font-medium text-ink">
+                        <span className="flex items-center gap-2">
+                          <Icon name="key" className="text-ink-3" />
+                          {k.name}
+                        </span>
+                      </td>
+                      <td className="px-5 py-3 font-mono text-xs text-ink-2">{k.prefix}••••••••</td>
+                      <td className="px-5 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                        {formatDate(k.createdAt)}
+                      </td>
+                      <td className="px-5 py-3 text-right">
+                        <button
+                          onClick={() => {
+                            if (
+                              window.confirm(
+                                `Thu hồi khoá "${k.name}"? Ứng dụng dùng khoá này sẽ bị chặn ngay lập tức.`,
+                              )
+                            ) {
+                              revokeKeyMutation.mutate(k.id);
+                            }
+                          }}
+                          className="btn btn-danger btn-sm"
+                        >
+                          Thu hồi
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          ) : (
+            <p className="px-5 py-8 text-center text-sm text-ink-3">
+              Bạn chưa có khoá API nào. Bấm "Tạo khoá mới" để bắt đầu.
             </p>
-          </div>
-          <div className="text-right">
-            <span className="text-2xl font-bold text-blue-600">{totalCalls.toLocaleString()}</span>
-            <span className="text-lg text-gray-500"> / 10.000 lượt gọi</span>
-          </div>
-        </div>
+          )}
+        </section>
 
-        {/* Biểu đồ cột mini trực quan hoá lượt gọi mỗi ngày */}
-        {isUsageLoading ? (
-          <p className="py-4 text-lg text-gray-500">Đang tải biểu đồ...</p>
-        ) : usagePoints?.items && usagePoints.items.length > 0 ? (
-          <div className="mt-4">
-            <div className="flex h-36 items-end gap-1.5 border-b border-gray-200 pb-2">
-              {usagePoints.items.map((pt, idx) => {
-                const heightPercent = Math.max(8, Math.round((pt.count / maxCallInDay) * 100));
-                return (
-                  <div key={idx} className="group relative flex-1 flex flex-col items-center">
-                    {/* Tooltip hiển thị số lượt khi hover */}
-                    <div className="absolute -top-7 hidden rounded bg-gray-800 px-1.5 py-0.5 text-[10px] text-white group-hover:block whitespace-nowrap z-10">
-                      {pt.date}: {pt.count} lượt
-                    </div>
-                    {/* Cột dữ liệu */}
+        {/* PHẦN 2: THỐNG KÊ LƯỢT GỌI 30 NGÀY */}
+        <section className="card p-5">
+          <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h3 className="section-title text-base">Lưu lượng API · 30 ngày</h3>
+              <p className="mt-0.5 text-xs text-ink-3">
+                Hạn mức: 10 yêu cầu/giây, tối đa 10.000 yêu cầu/tháng.
+              </p>
+            </div>
+            <div className="text-right">
+              <span className="font-display text-3xl font-extrabold tracking-tight text-ink tabular-nums">
+                {totalCalls.toLocaleString("vi-VN")}
+              </span>
+              <span className="text-sm text-ink-3"> / 10.000 lượt gọi</span>
+            </div>
+          </div>
+
+          {/* Biểu đồ cột mini trực quan hoá lượt gọi mỗi ngày */}
+          {isUsageLoading ? (
+            <StatusLine loading="Đang tải biểu đồ..." />
+          ) : usagePoints?.items && usagePoints.items.length > 0 ? (
+            <div>
+              <div className="flex h-40 items-end gap-1 border-b border-line-strong">
+                {usagePoints.items.map((pt, idx) => {
+                  const heightPercent = Math.max(2, Math.round((pt.count / maxCallInDay) * 100));
+                  return (
                     <div
-                      className="w-full rounded-t bg-blue-500 group-hover:bg-blue-600 transition"
-                      style={{ height: `${heightPercent}%` }}
-                    />
-                  </div>
-                );
-              })}
+                      key={idx}
+                      className="group relative flex h-full flex-1 flex-col items-center justify-end"
+                    >
+                      {/* Tooltip hiển thị số lượt khi hover */}
+                      <div className="pointer-events-none absolute -top-8 z-10 hidden rounded bg-ink px-2 py-1 text-[11px] whitespace-nowrap text-inverse group-hover:block">
+                        {pt.date}: {pt.count} lượt
+                      </div>
+                      {/* Cột dữ liệu */}
+                      <div
+                        className="w-full rounded-t-sm bg-ink/80 transition group-hover:bg-ink"
+                        style={{ height: `${heightPercent}%` }}
+                      />
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="mt-2 flex justify-between font-mono text-[11px] text-ink-3">
+                <span>{usagePoints.items[0]?.date}</span>
+                <span>{usagePoints.items[usagePoints.items.length - 1]?.date}</span>
+              </div>
             </div>
-            <div className="mt-2 flex justify-between text-[11px] text-gray-400">
-              <span>{usagePoints.items[0]?.date}</span>
-              <span>{usagePoints.items[usagePoints.items.length - 1]?.date}</span>
-            </div>
-          </div>
-        ) : (
-          <p className="py-6 text-lg text-gray-400 text-center">
-            Chưa có dữ liệu gọi API trong 30 ngày qua.
-          </p>
-        )}
-      </div>
+          ) : (
+            <p className="py-6 text-center text-sm text-ink-3">
+              Chưa có dữ liệu gọi API trong 30 ngày qua.
+            </p>
+          )}
+        </section>
 
-      {/* PHẦN 3: HƯỚNG DẪN TÍCH HỢP SDK */}
-      <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-        <h3 className="text-sm font-semibold text-gray-800 mb-3">
-          Tích hợp nhanh với JavaScript SDK
-        </h3>
-        <p className="text-lg text-gray-500 mb-3">Cài đặt gói thư viện chính thức từ npm:</p>
-        <pre className="rounded-lg bg-gray-900 p-3 text-lg text-gray-200 font-mono mb-4 overflow-x-auto">
-          npm install clouddrive-sdk
-        </pre>
-        <p className="text-lg text-gray-500 mb-2">Đoạn mã mẫu sử dụng trên Node.js:</p>
-        <pre className="rounded-lg bg-gray-900 p-4 text-lg text-emerald-400 font-mono overflow-x-auto">
-          {`import fs from "node:fs/promises";
+        {/* PHẦN 3: HƯỚNG DẪN TÍCH HỢP SDK */}
+        <section className="grid gap-5 lg:grid-cols-[1fr_1.4fr] lg:items-start">
+          <div className="card p-5">
+            <h3 className="section-title text-base">Tích hợp nhanh với SDK</h3>
+            <p className="mt-1 mb-4 text-sm text-ink-2">
+              Một API key để tải tệp, tạo thư mục và chia sẻ từ ứng dụng của bạn.
+            </p>
+            <ul className="space-y-2">
+              {(
+                [
+                  ["code", "RESTful API chuẩn với JSON response"],
+                  ["key", "Xác thực bằng tiêu đề x-api-key"],
+                  ["upload", "Tự chia mảnh tệp lớn tới 1 GB"],
+                  ["alert", "Mã lỗi rõ ràng cho mọi trường hợp"],
+                ] as const
+              ).map(([icon, text]) => (
+                <li
+                  key={text}
+                  className="flex items-center gap-3 rounded-lg border border-line px-3 py-2.5 text-sm text-ink"
+                >
+                  <span className="flex h-7 w-7 items-center justify-center rounded-md bg-muted text-ink-2">
+                    <Icon name={icon} size={14} />
+                  </span>
+                  {text}
+                </li>
+              ))}
+            </ul>
+          </div>
+          <CodeWindow
+            tabs={[
+              {
+                label: "Node.js",
+                code: `import fs from "node:fs/promises";
 import { CloudDrive } from "clouddrive-sdk";
 
 // Khởi tạo client với API key của bạn
@@ -272,96 +320,113 @@ const result = await cd.upload(fileBlob, {
   visibility: "public"
 });
 
-console.log("URL ảnh công khai:", result.url);`}
-        </pre>
+console.log("URL ảnh công khai:", result.url);`,
+              },
+              {
+                label: "cURL",
+                code: `# Liệt kê tệp ở thư mục gốc
+curl "${config.apiUrl.replace(/\/v1$/, "")}/ext/v1/nodes?limit=10" \\
+  -H "x-api-key: cd_live_your_api_key_here"`,
+              },
+              {
+                label: "npm",
+                code: `# Cài đặt gói thư viện chính thức\nnpm install clouddrive-sdk`,
+              },
+            ]}
+          />
+        </section>
       </div>
 
       {/* MODAL TẠO KHOÁ MỚI VÀ HIỂN THỊ SECRET KEY */}
       {isCreateModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
-            <h3 className="text-lg font-semibold text-gray-800 mb-3">
-              {createdKeyData ? "Khoá API đã được tạo!" : "Tạo khoá API mới"}
-            </h3>
+        <Modal
+          title={createdKeyData ? "Khoá API đã được tạo" : "Tạo khoá API mới"}
+          icon="key"
+          onClose={() => {
+            setIsCreateModalOpen(false);
+            setCreatedKeyData(null);
+          }}
+          footer={
+            createdKeyData ? (
+              <button
+                onClick={() => {
+                  setIsCreateModalOpen(false);
+                  setCreatedKeyData(null);
+                }}
+                className="btn btn-primary"
+              >
+                Tôi đã lưu khoá, đóng lại
+              </button>
+            ) : (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setIsCreateModalOpen(false)}
+                  className="btn btn-secondary"
+                >
+                  Huỷ
+                </button>
+                <button
+                  type="submit"
+                  form="create-key-form"
+                  disabled={createKeyMutation.isPending}
+                  className="btn btn-primary"
+                >
+                  {createKeyMutation.isPending ? "Đang tạo..." : "Tạo khoá"}
+                </button>
+              </>
+            )
+          }
+        >
+          {createdKeyData ? (
+            // Màn hình hiển thị secret key (chỉ xuất hiện 1 lần)
+            <div className="space-y-4">
+              <div className="alert alert-error">
+                <Icon name="alert" className="mt-0.5" />
+                <span className="font-normal">
+                  <strong>Quan trọng:</strong> Hãy sao chép và lưu trữ khoá này ở nơi an toàn ngay
+                  bây giờ. Vì lý do bảo mật, bạn sẽ <strong>không bao giờ xem lại được</strong> giá
+                  trị này sau khi đóng hộp thoại!
+                </span>
+              </div>
 
-            {createdKeyData ? (
-              // Màn hình hiển thị secret key (chỉ xuất hiện 1 lần)
-              <div className="space-y-4">
-                <div className="rounded-lg bg-amber-50 border border-amber-200 p-3 text-lg text-amber-800">
-                  ⚠️ <strong>Quan trọng:</strong> Hãy sao chép và lưu trữ khoá này ở nơi an toàn
-                  ngay bây giờ. Vì lý do bảo mật, bạn sẽ <strong>không bao giờ xem lại được</strong>{" "}
-                  giá trị này sau khi đóng hộp thoại!
-                </div>
-
-                <div>
-                  <label className="block text-lg font-semibold text-gray-600 mb-1">
-                    Giá trị khoá API bí mật:
-                  </label>
-                  <div className="flex gap-2">
-                    <input
-                      type="text"
-                      readOnly
-                      value={createdKeyData.key}
-                      className="w-full rounded-lg border border-gray-300 bg-gray-50 px-3 py-2 text-lg font-mono text-gray-800 select-all"
-                    />
-                    <button
-                      onClick={handleCopyKey}
-                      className="rounded-lg bg-blue-600 px-3 py-2 text-lg font-medium text-white hover:bg-blue-700 whitespace-nowrap cursor-pointer"
-                    >
-                      {copiedKey ? "Đã chép ✓" : "Sao chép"}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="flex justify-end pt-2">
-                  <button
-                    onClick={() => {
-                      setIsCreateModalOpen(false);
-                      setCreatedKeyData(null);
-                    }}
-                    className="rounded-lg bg-gray-100 px-4 py-2 text-lg font-medium text-gray-700 hover:bg-gray-200 cursor-pointer"
-                  >
-                    Tôi đã lưu khoá, đóng lại
+              <div>
+                <label className="label" htmlFor="created-key">
+                  Giá trị khoá API bí mật
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="created-key"
+                    type="text"
+                    readOnly
+                    value={createdKeyData.key}
+                    className="field bg-muted font-mono text-xs select-all"
+                  />
+                  <button onClick={handleCopyKey} className="btn btn-primary">
+                    <Icon name={copiedKey ? "check" : "copy"} />
+                    {copiedKey ? "Đã chép" : "Sao chép"}
                   </button>
                 </div>
               </div>
-            ) : (
-              // Form nhập tên khoá
-              <form onSubmit={handleCreateKey} className="space-y-4">
-                <div>
-                  <label className="block text-lg font-medium text-gray-700 mb-1">
-                    Tên gợi nhớ cho khoá:
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    placeholder="Ví dụ: Backend Web App, Server Image Upload"
-                    value={newKeyName}
-                    onChange={(e) => setNewKeyName(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex justify-end gap-2 pt-2">
-                  <button
-                    type="button"
-                    onClick={() => setIsCreateModalOpen(false)}
-                    className="rounded-lg bg-gray-100 px-4 py-2 text-lg font-medium text-gray-700 hover:bg-gray-200 cursor-pointer"
-                  >
-                    Huỷ
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={createKeyMutation.isPending}
-                    className="rounded-lg bg-blue-600 px-4 py-2 text-lg font-medium text-white hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
-                  >
-                    {createKeyMutation.isPending ? "Đang tạo..." : "Tạo khoá"}
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
+            </div>
+          ) : (
+            // Form nhập tên khoá
+            <form id="create-key-form" onSubmit={handleCreateKey}>
+              <label className="label" htmlFor="new-key-name">
+                Tên gợi nhớ cho khoá
+              </label>
+              <input
+                id="new-key-name"
+                type="text"
+                required
+                placeholder="Ví dụ: Backend Web App, Server Image Upload"
+                value={newKeyName}
+                onChange={(e) => setNewKeyName(e.target.value)}
+                className="field"
+              />
+            </form>
+          )}
+        </Modal>
       )}
     </div>
   );

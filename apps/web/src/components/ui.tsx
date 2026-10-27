@@ -1,0 +1,250 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { Icon, type IconName } from "./Icon";
+
+/** Thẻ số liệu kiểu dashboard: nhãn + icon phía trên, con số lớn, chú thích nhỏ */
+export function StatCard({
+  label,
+  value,
+  sub,
+  icon,
+}: {
+  label: string;
+  value: ReactNode;
+  sub?: string;
+  icon: IconName;
+}) {
+  return (
+    <div className="card p-5 transition hover:border-line-strong">
+      <div className="flex items-start justify-between gap-2 font-display text-[11px] font-semibold tracking-[0.12em] text-ink-2 uppercase">
+        {label}
+        <Icon name={icon} className="text-ink-3" />
+      </div>
+      <p className="mt-4 font-display text-4xl font-extrabold tracking-tight text-ink tabular-nums">
+        {value}
+      </p>
+      {sub && <p className="mt-1 text-xs text-ink-3">{sub}</p>}
+    </div>
+  );
+}
+
+// Tô màu đơn sắc cho code: chuỗi sáng nhất, chú thích mờ nhất, phần còn lại ở giữa
+function highlight(code: string) {
+  return code.split("\n").map((line, i) => {
+    const trimmed = line.trimStart();
+    if (trimmed.startsWith("//") || trimmed.startsWith("#"))
+      return (
+        <div key={i} className="text-white/35 italic">
+          {line || " "}
+        </div>
+      );
+    return (
+      <div key={i}>
+        {line.split(/("(?:[^"\\]|\\.)*")/).map((part, j) =>
+          part.startsWith('"') ? (
+            <span key={j} className="text-white">
+              {part}
+            </span>
+          ) : (
+            <span key={j} className="text-white/65">
+              {part}
+            </span>
+          ),
+        )}
+        {!line && " "}
+      </div>
+    );
+  });
+}
+
+/** Khung code kiểu cửa sổ terminal (luôn nền đen) với các tab ngôn ngữ và nút sao chép */
+export function CodeWindow({
+  tabs,
+  maxHeight,
+}: {
+  tabs: { label: string; code: string }[];
+  maxHeight?: string;
+}) {
+  const [active, setActive] = useState(0);
+  const [copied, setCopied] = useState(false);
+  const current = tabs[Math.min(active, tabs.length - 1)];
+  if (!current) return null;
+
+  const copy = () => {
+    navigator.clipboard.writeText(current.code);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1500);
+  };
+
+  return (
+    <div className="overflow-hidden rounded-xl border border-white/10 bg-black shadow-lg">
+      <div className="flex items-center gap-3 border-b border-white/10 px-4 py-2.5">
+        <div className="flex gap-1.5" aria-hidden="true">
+          <span className="h-2.5 w-2.5 rounded-full bg-white/25" />
+          <span className="h-2.5 w-2.5 rounded-full bg-white/15" />
+          <span className="h-2.5 w-2.5 rounded-full bg-white/10" />
+        </div>
+        <div className="flex gap-1">
+          {tabs.map((t, i) => (
+            <button
+              key={t.label}
+              type="button"
+              onClick={() => setActive(i)}
+              className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs transition ${
+                i === active ? "bg-white/15 text-white" : "text-white/50 hover:text-white"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={copy}
+          className="ml-auto flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-white/50 transition hover:bg-white/10 hover:text-white"
+          aria-label="Sao chép"
+          title="Sao chép"
+        >
+          <Icon name={copied ? "check" : "copy"} size={14} />
+        </button>
+      </div>
+      <pre
+        className="overflow-auto p-4 font-mono text-[13px] leading-relaxed"
+        style={maxHeight ? { maxHeight } : undefined}
+      >
+        <code>{highlight(current.code)}</code>
+      </pre>
+    </div>
+  );
+}
+
+/** Tiêu đề trang: tên, mô tả ngắn và vùng nút hành động bên phải */
+export function PageHeader({
+  title,
+  description,
+  actions,
+}: {
+  title: ReactNode;
+  description?: ReactNode;
+  actions?: ReactNode;
+}) {
+  return (
+    <div className="mb-7">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div className="min-w-0">
+          <h2 className="text-3xl font-extrabold tracking-tight text-ink md:text-4xl">{title}</h2>
+          {description && (
+            <p className="mt-3 max-w-2xl border-l-2 border-ink pl-3 text-sm text-ink-2">
+              {description}
+            </p>
+          )}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      </div>
+      <div className="dotted-rule mt-6" />
+    </div>
+  );
+}
+
+/** Khung trống có viền nét đứt khi danh sách rỗng */
+export function EmptyState({
+  icon,
+  title,
+  hint,
+}: {
+  icon: IconName;
+  title: string;
+  hint?: string;
+}) {
+  return (
+    <div className="flex flex-col items-center rounded-xl border border-dashed border-line-strong px-6 py-14 text-center">
+      <div className="mb-3 flex h-12 w-12 items-center justify-center border border-line bg-surface text-ink-2">
+        <Icon name={icon} size={22} />
+      </div>
+      <p className="text-sm font-medium text-ink">{title}</p>
+      {hint && <p className="mt-1 max-w-sm text-sm text-ink-3">{hint}</p>}
+    </div>
+  );
+}
+
+/** Dòng trạng thái đang tải / lỗi dùng chung */
+export function StatusLine({ loading, error }: { loading?: string | false; error?: Error | null }) {
+  if (error)
+    return (
+      <div className="alert alert-error my-6">
+        <Icon name="alert" className="mt-0.5" />
+        <span>Lỗi: {error.message}</span>
+      </div>
+    );
+  if (loading)
+    return (
+      <p className="flex items-center justify-center gap-2 py-12 text-sm text-ink-3">
+        <Icon name="loader" /> {loading}
+      </p>
+    );
+  return null;
+}
+
+/** Thông báo nổi góc dưới màn hình */
+export function Toast({ message }: { message: string | null }) {
+  if (!message) return null;
+  return (
+    <div
+      role="status"
+      className="fixed right-4 bottom-4 z-[60] flex max-w-sm items-center gap-2 rounded-lg bg-ink px-4 py-2.5 text-sm text-inverse shadow-lg"
+    >
+      <Icon name="info" />
+      {message}
+    </div>
+  );
+}
+
+/** Hộp thoại: lớp phủ đen mờ, đóng bằng phím Esc hoặc nút ✕ */
+export function Modal({
+  title,
+  icon,
+  onClose,
+  children,
+  footer,
+  size = "md",
+}: {
+  title: ReactNode;
+  icon?: IconName;
+  onClose: () => void;
+  children: ReactNode;
+  footer?: ReactNode;
+  size?: "sm" | "md" | "lg" | "xl";
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const width = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl" }[size];
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
+      <div
+        role="dialog"
+        aria-modal="true"
+        className={`flex max-h-[90vh] w-full ${width} flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl`}
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
+          <h3 className="flex min-w-0 items-center gap-2 text-base font-semibold text-ink">
+            {icon && <Icon name={icon} size={18} />}
+            <span className="truncate">{title}</span>
+          </h3>
+          <button type="button" onClick={onClose} className="icon-btn" aria-label="Đóng">
+            <Icon name="x" />
+          </button>
+        </div>
+        <div className="overflow-y-auto px-5 py-5">{children}</div>
+        {footer && (
+          <div className="flex items-center justify-end gap-2 border-t border-line bg-muted/40 px-5 py-3.5">
+            {footer}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

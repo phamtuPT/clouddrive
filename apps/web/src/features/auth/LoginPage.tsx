@@ -6,6 +6,7 @@ import { useNavigate } from "react-router";
 import { signIn, signUp, confirmSignUp, signInWithRedirect } from "aws-amplify/auth";
 // Import cấu hình môi trường
 import { config } from "../../config";
+import { Icon, type IconName } from "../../components/Icon";
 
 // Các bước trong quy trình xác thực email
 type AuthStep = "login" | "signup" | "confirm_code";
@@ -165,213 +166,234 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
-      {/* Khung thẻ chính giữa màn hình */}
-      <div className="w-full max-w-lg rounded-2xl bg-white p-12 shadow-xl">
-        {/* Logo và tiêu đề thương hiệu */}
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-600 text-white text-3xl font-bold shadow-md">
-            ☁️
-          </div>
-          <h1 className="text-2xl font-bold text-gray-800">CloudDrive</h1>
-          <p className="text-lg text-gray-400 mt-1">
-            Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên
-          </p>
+    <div className="flex min-h-screen bg-canvas">
+      {/* Cột giới thiệu bên trái (ẩn trên màn hình nhỏ), phong cách vibe.j2team.org */}
+      <aside className="dot-grid relative hidden w-[52%] flex-col justify-between overflow-hidden border-r border-line p-12 lg:flex">
+        <div className="flex items-center justify-between">
+          <span className="font-display text-base font-extrabold tracking-tight text-ink">
+            CloudDrive<span className="text-ink-3">.</span>
+          </span>
+          <span className="tag-tilt">INT3319 / 2026</span>
         </div>
 
-        {/* Thông báo thành công */}
-        {successMessage && (
-          <div className="mb-4 rounded-xl bg-green-50 p-3 text-lg text-green-700">
-            {successMessage}
-          </div>
-        )}
+        <div>
+          <h2 className="font-display text-[clamp(3rem,6.5vw,6rem)] leading-[0.9] font-extrabold tracking-tighter text-ink">
+            cloud
+            <span className="text-ink-3">.</span>
+            <br />
+            drive
+            <span className="text-ink-3">.</span>
+          </h2>
+          <p className="mt-8 max-w-md border-l-2 border-ink pl-4 text-base text-ink">
+            Lưu trữ đám mây cho cá nhân và lập trình viên.
+            <span className="mt-1 block text-sm text-ink-3">
+              Serverless trên AWS, tệp công khai qua Cloudflare R2, kèm REST API & SDK.
+            </span>
+          </p>
+          <div className="dotted-rule mt-8 max-w-md" />
+          <ul className="mt-6 grid max-w-md grid-cols-2 gap-2 text-sm text-ink-2">
+            {[
+              ["lock", "Riêng tư · S3"],
+              ["globe", "Công khai · R2"],
+              ["link", "Link có thời hạn"],
+              ["code", "REST API & SDK"],
+            ].map(([icon, text]) => (
+              <li
+                key={text}
+                className="flex items-center gap-2.5 border border-line bg-surface px-3 py-2.5"
+              >
+                <Icon name={icon as IconName} size={14} className="text-ink" />
+                {text}
+              </li>
+            ))}
+          </ul>
+        </div>
 
-        {/* Thông báo lỗi */}
-        {errorMessage && (
-          <div className="mb-4 rounded-xl bg-red-50 p-3 text-lg text-red-600">{errorMessage}</div>
-        )}
+        <p className="font-mono text-[11px] tracking-wider text-ink-3 uppercase">
+          {"// Nhóm 4 · Điện toán đám mây"}
+        </p>
+      </aside>
 
-        {/* Chuyển đổi giữa 2 tab: Đăng nhập và Đăng ký */}
-        {step !== "confirm_code" && (
-          <div className="mb-6 flex rounded-xl bg-gray-100 p-1">
-            <button
-              onClick={() => {
-                setStep("login");
-                setErrorMessage(null);
-              }}
-              className={`flex-1 rounded-lg py-2 text-lg font-semibold transition cursor-pointer ${
-                step === "login"
-                  ? "bg-white text-gray-800 shadow-sm"
-                  : "text-gray-500 hover:text-gray-800"
-              }`}
-            >
-              Đăng nhập
-            </button>
-            <button
-              onClick={() => {
-                setStep("signup");
-                setErrorMessage(null);
-              }}
-              className={`flex-1 rounded-lg py-2 text-lg font-semibold transition cursor-pointer ${
-                step === "signup"
-                  ? "bg-white text-gray-800 shadow-sm"
-                  : "text-gray-500 hover:text-gray-800"
-              }`}
-            >
-              Đăng ký tài khoản
-            </button>
-          </div>
-        )}
-
-        {/* FORM 1: ĐĂNG NHẬP */}
-        {step === "login" && (
-          <form onSubmit={handleEmailLogin} className="space-y-4">
-            <div>
-              <label className="mb-1 block text-lg font-semibold text-gray-700">
-                Địa chỉ Email:
-              </label>
-              <input
-                type="email"
-                required
-                placeholder="name@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
-              />
+      {/* Cột biểu mẫu */}
+      <main className="flex flex-1 items-center justify-center p-6">
+        <div className="w-full max-w-sm">
+          {/* Logo và tiêu đề thương hiệu */}
+          <div className="mb-8">
+            <div className="mb-6 flex h-11 w-11 items-center justify-center bg-ink text-inverse lg:hidden">
+              <Icon name="cloud" size={22} strokeWidth={2} />
             </div>
-
-            <div>
-              <label className="mb-1 block text-lg font-semibold text-gray-700">Mật khẩu:</label>
-              <input
-                type="password"
-                required
-                placeholder="••••••••"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full rounded-xl bg-blue-600 py-3 text-lg font-semibold text-white shadow-md hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
-            >
-              {isLoading ? "Đang xử lý..." : "Đăng nhập ngay"}
-            </button>
-          </form>
-        )}
-
-        {/* FORM 2: ĐĂNG KÝ */}
-        {step === "signup" && (
-          <form onSubmit={handleEmailSignUp} className="space-y-4">
-            <div>
-              <label className="mb-1 block text-lg font-semibold text-gray-700">
-                Địa chỉ Email:
-              </label>
-              <input
-                type="email"
-                required
-                placeholder="name@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <div>
-              <label className="mb-1 block text-lg font-semibold text-gray-700">Mật khẩu:</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                placeholder="Tối thiểu 8 ký tự, có số và ký tự đặc biệt"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full rounded-xl bg-blue-600 py-3 text-lg font-semibold text-white shadow-md hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
-            >
-              {isLoading ? "Đang gửi mã..." : "Tạo tài khoản"}
-            </button>
-          </form>
-        )}
-
-        {/* FORM 3: NHẬP MÃ XÁC NHẬN OTP */}
-        {step === "confirm_code" && (
-          <form onSubmit={handleConfirmOtp} className="space-y-4">
-            <div>
-              <label className="mb-1 block text-lg font-semibold text-gray-700">
-                Nhập mã 6 chữ số gửi tới {email}:
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="123456"
-                value={otpCode}
-                onChange={(e) => setOtpCode(e.target.value)}
-                className="w-full rounded-xl border border-gray-300 p-2.5 text-center text-lg font-mono tracking-widest text-gray-800 focus:border-blue-500 focus:outline-none"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={isLoading}
-              className="w-full rounded-xl bg-green-600 py-3 text-lg font-semibold text-white shadow-md hover:bg-green-700 disabled:opacity-50 transition cursor-pointer"
-            >
-              {isLoading ? "Đang xác thực..." : "Xác nhận kích hoạt tài khoản"}
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setStep("login")}
-              className="w-full text-center text-lg text-gray-500 hover:underline"
-            >
-              ← Quay lại Đăng nhập
-            </button>
-          </form>
-        )}
-
-        {/* ĐƯỜNG KẺ NGĂN CÁCH VÀ NÚT ĐĂNG NHẬP GOOGLE */}
-        {step !== "confirm_code" && (
-          <div className="mt-6 border-t border-gray-200 pt-6">
-            <button
-              type="button"
-              onClick={handleGoogleLogin}
-              disabled={isLoading}
-              className="flex w-full items-center justify-center gap-3 rounded-xl border border-gray-300 bg-white py-2.5 text-lg font-semibold text-gray-700 shadow-sm hover:bg-gray-50 transition cursor-pointer"
-            >
-              <svg className="h-4 w-4" viewBox="0 0 24 24">
-                <path
-                  fill="#4285F4"
-                  d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                />
-                <path
-                  fill="#34A853"
-                  d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                />
-                <path
-                  fill="#FBBC05"
-                  d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-                />
-                <path
-                  fill="#EA4335"
-                  d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-                />
-              </svg>
-              Đăng nhập bằng tài khoản Google
-            </button>
-            <p className="mt-2 text-center text-[11px] text-gray-400">
-              Hệ thống tự động gộp tài khoản nếu cùng địa chỉ email.
+            <h1 className="text-3xl font-extrabold tracking-tight text-ink">
+              {step === "signup"
+                ? "Tạo tài khoản"
+                : step === "confirm_code"
+                  ? "Xác thực email"
+                  : "Chào mừng trở lại"}
+            </h1>
+            <p className="mt-1.5 text-sm text-ink-2">
+              Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên
             </p>
           </div>
-        )}
-      </div>
+
+          {/* Thông báo thành công */}
+          {successMessage && (
+            <div className="alert mb-4">
+              <Icon name="check" className="mt-0.5" />
+              {successMessage}
+            </div>
+          )}
+
+          {/* Thông báo lỗi */}
+          {errorMessage && (
+            <div className="alert alert-error mb-4">
+              <Icon name="alert" className="mt-0.5" />
+              {errorMessage}
+            </div>
+          )}
+
+          {/* Chuyển đổi giữa 2 tab: Đăng nhập và Đăng ký */}
+          {step !== "confirm_code" && (
+            <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
+              {(
+                [
+                  ["login", "Đăng nhập"],
+                  ["signup", "Đăng ký"],
+                ] as const
+              ).map(([value, label]) => (
+                <button
+                  key={value}
+                  onClick={() => {
+                    setStep(value);
+                    setErrorMessage(null);
+                  }}
+                  className={`cursor-pointer rounded-md py-2 text-sm font-medium transition ${
+                    step === value ? "bg-surface text-ink shadow-sm" : "text-ink-2 hover:text-ink"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+
+          {/* FORM 1 & 2: ĐĂNG NHẬP / ĐĂNG KÝ (cùng trường email + mật khẩu) */}
+          {step !== "confirm_code" && (
+            <form
+              onSubmit={step === "login" ? handleEmailLogin : handleEmailSignUp}
+              className="space-y-4"
+            >
+              <div>
+                <label className="label" htmlFor="login-email">
+                  Địa chỉ Email
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="field py-2.5"
+                />
+              </div>
+
+              <div>
+                <label className="label" htmlFor="login-password">
+                  Mật khẩu
+                </label>
+                <input
+                  id="login-password"
+                  type="password"
+                  required
+                  minLength={step === "signup" ? 8 : undefined}
+                  autoComplete={step === "signup" ? "new-password" : "current-password"}
+                  placeholder={
+                    step === "signup" ? "Tối thiểu 8 ký tự, có số và ký tự đặc biệt" : "••••••••"
+                  }
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="field py-2.5"
+                />
+              </div>
+
+              <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
+                {isLoading && <Icon name="loader" />}
+                {step === "login"
+                  ? isLoading
+                    ? "Đang xử lý..."
+                    : "Đăng nhập"
+                  : isLoading
+                    ? "Đang gửi mã..."
+                    : "Tạo tài khoản"}
+              </button>
+            </form>
+          )}
+
+          {/* FORM 3: NHẬP MÃ XÁC NHẬN OTP */}
+          {step === "confirm_code" && (
+            <form onSubmit={handleConfirmOtp} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="login-otp">
+                  Mã 6 chữ số gửi tới {email}
+                </label>
+                <input
+                  id="login-otp"
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  className="field py-3 text-center font-mono text-lg tracking-[0.5em]"
+                />
+              </div>
+
+              <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
+                {isLoading && <Icon name="loader" />}
+                {isLoading ? "Đang xác thực..." : "Xác nhận kích hoạt tài khoản"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setStep("login")}
+                className="btn btn-ghost w-full"
+              >
+                <Icon name="arrowLeft" /> Quay lại Đăng nhập
+              </button>
+            </form>
+          )}
+
+          {/* ĐƯỜNG KẺ NGĂN CÁCH VÀ NÚT ĐĂNG NHẬP GOOGLE */}
+          {step !== "confirm_code" && (
+            <>
+              <div className="my-6 flex items-center gap-3 text-xs text-ink-3">
+                <span className="h-px flex-1 bg-line" />
+                HOẶC
+                <span className="h-px flex-1 bg-line" />
+              </div>
+              <button
+                type="button"
+                onClick={handleGoogleLogin}
+                disabled={isLoading}
+                className="btn btn-secondary w-full py-2.5"
+              >
+                {/* Logo Google đơn sắc */}
+                <svg className="h-4 w-4" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z" />
+                  <path d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z" />
+                  <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
+                  <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
+                </svg>
+                Tiếp tục với Google
+              </button>
+              <p className="mt-3 text-center text-xs text-ink-3">
+                Hệ thống tự động gộp tài khoản nếu cùng địa chỉ email.
+              </p>
+            </>
+          )}
+        </div>
+      </main>
     </div>
   );
 }

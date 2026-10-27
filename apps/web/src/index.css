@@ -1,1 +1,186 @@
 @import "tailwindcss";
+
+/*
+ * GIAO DIỆN ĐƠN SẮC, NỀN TỐI, GÓC VUÔNG (phong cách vibe.j2team.org):
+ * - Xoá toàn bộ bảng màu mặc định của Tailwind (blue-*, red-*, green-*…) để class có màu không còn
+ *   sinh CSS. Chỉ dùng các token xám bên dưới + black/white.
+ * - Xoá thang bo góc (rounded-sm … rounded-3xl) để mọi khung đều vuông; chỉ còn rounded-full cho
+ *   avatar, chấm tròn, công tắc.
+ */
+@theme {
+  --color-*: initial;
+  --color-black: #000;
+  --color-white: #fff;
+
+  --radius-*: initial;
+
+  --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-display: "Anybody", "Be Vietnam Pro", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+/* Thang xám: canvas (nền trang) → surface (thẻ) → muted (nền phụ) ; ink (chữ/nút chính) → ink-3 (chữ mờ) */
+:root {
+  --canvas: #0d0d0d;
+  --surface: #151515;
+  --muted: #1f1f1f;
+  --line: #2a2a2a;
+  --line-strong: #444444;
+  --ink: #efefef;
+  --ink-2: #a6a6a6;
+  --ink-3: #6b6b6b;
+  --inverse: #0d0d0d;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-inverse: var(--inverse);
+}
+
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--line);
+  }
+
+  html {
+    background: var(--canvas);
+    color: var(--ink);
+    -webkit-font-smoothing: antialiased;
+  }
+
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    letter-spacing: -0.01em;
+  }
+
+  ::selection {
+    background: var(--ink);
+    color: var(--inverse);
+  }
+
+  :focus-visible {
+    outline: 1px solid var(--ink);
+    outline-offset: 2px;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--canvas);
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--line-strong);
+    border: 3px solid var(--canvas);
+  }
+}
+
+@layer components {
+  /* Nút: .btn + một biến thể (btn-primary / btn-secondary / btn-ghost / btn-danger) */
+  .btn {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 border border-transparent px-4 py-2 text-sm font-semibold whitespace-nowrap transition select-none disabled:cursor-not-allowed disabled:opacity-40;
+  }
+  .btn-sm {
+    @apply px-2.5 py-1.5 text-xs;
+  }
+  .btn-primary {
+    @apply border-ink bg-ink text-inverse hover:bg-transparent hover:text-ink;
+  }
+  /* Nút viền: di chuột thì viền sáng lên như vibe (màu cam được thay bằng trắng) */
+  .btn-secondary {
+    @apply border-line-strong bg-surface text-ink hover:border-ink;
+  }
+  .btn-ghost {
+    @apply text-ink-2 hover:bg-muted hover:text-ink;
+  }
+  /* Hành động nguy hiểm: viền đậm, di chuột thì đảo màu thay cho màu đỏ */
+  .btn-danger {
+    @apply border-ink bg-transparent text-ink hover:bg-ink hover:text-inverse;
+  }
+  .icon-btn {
+    @apply inline-flex h-8 w-8 cursor-pointer items-center justify-center border border-transparent text-ink-2 transition hover:border-line-strong hover:bg-muted hover:text-ink disabled:cursor-not-allowed disabled:opacity-30;
+  }
+
+  .field {
+    @apply w-full border border-line-strong bg-canvas px-3 py-2 text-sm text-ink transition placeholder:text-ink-3 focus:border-ink focus:outline-none disabled:cursor-not-allowed disabled:bg-muted disabled:text-ink-3;
+  }
+  .label {
+    @apply mb-1.5 block font-display text-[11px] font-semibold tracking-[0.12em] text-ink-2 uppercase;
+  }
+
+  .card {
+    @apply border border-line bg-surface;
+  }
+
+  /* Nhãn vuông chữ nhỏ in hoa, kiểu "chip" danh mục của vibe */
+  .badge {
+    @apply inline-flex items-center gap-1 border border-line-strong px-1.5 py-0.5 font-display text-[10px] font-semibold tracking-wider whitespace-nowrap text-ink-2 uppercase;
+  }
+  .badge-solid {
+    @apply border-ink bg-ink text-inverse;
+  }
+
+  /* Nhãn nghiêng kiểu "VOL.01 / 2026" */
+  .tag-tilt {
+    @apply inline-block -rotate-3 bg-ink px-2.5 py-1 font-display text-[11px] font-bold tracking-wider text-inverse uppercase;
+  }
+
+  /* Tiêu đề mục có tiền tố "//" */
+  .section-title {
+    @apply flex items-center gap-2 font-display text-lg font-bold text-ink;
+  }
+  .section-title::before {
+    content: "//";
+    @apply font-mono text-sm font-medium text-ink-3;
+  }
+
+  /* Đường kẻ chấm ngăn cách */
+  .dotted-rule {
+    @apply h-px w-full;
+    background-image: radial-gradient(var(--line-strong) 1px, transparent 1px);
+    background-size: 8px 2px;
+  }
+
+  /* Hộp thông báo: lỗi dùng viền đậm + vạch trái, thành công/thông tin dùng nền xám */
+  .alert {
+    @apply flex items-start gap-2.5 border border-line border-l-2 border-l-ink-3 bg-muted px-3.5 py-3 text-sm text-ink;
+  }
+  .alert-error {
+    @apply border-ink border-l-ink bg-surface font-medium;
+  }
+
+  .table-head {
+    @apply border-b border-line bg-muted/60 font-display text-[11px] font-semibold tracking-[0.1em] text-ink-3 uppercase;
+  }
+
+  .code-block {
+    @apply overflow-x-auto border border-line bg-black p-4 font-mono text-[13px] leading-relaxed text-ink;
+  }
+
+  /* Nền lưới chấm mờ, dùng cho vùng nội dung và trang lỗi */
+  .dot-grid {
+    background-image: radial-gradient(
+      color-mix(in oklab, var(--ink) 7%, transparent) 1px,
+      transparent 1px
+    );
+    background-size: 22px 22px;
+  }
+
+  /* Vạch chéo cho thanh tiến trình (cảnh báo/lỗi) — giống thanh "Mục tiêu star" của vibe */
+  .stripes {
+    background-image: repeating-linear-gradient(-45deg, var(--ink) 0 4px, transparent 4px 8px);
+  }
+}

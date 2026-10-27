@@ -1,0 +1,32 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "shr_k3n9x2",
+        "nodeId": "fil_report00000000000001",
+        "fileName": "Báo cáo giữa kỳ.pdf",
+        "link": "http://localhost:5173/s/shr_k3n9x2",
+        "expiresAt": "2026-11-03T03:00:00.000Z",
+        "maxDownloads": 5,
+        "downloadCount": 2,
+        "hasPassword": true,
+        "revoked": false,
+        "createdAt": "2026-10-27T03:00:00.000Z"
+      },
+      {
+        "id": "shr_p7q1m8",
+        "nodeId": "fil_logo0000000000000001",
+        "fileName": "logo.png",
+        "link": "http://localhost:5173/s/shr_p7q1m8",
+        "expiresAt": null,
+        "maxDownloads": null,
+        "downloadCount": 41,
+        "hasPassword": false,
+        "revoked": false,
+        "createdAt": "2026-10-21T08:30:00.000Z"
+      }
+    ],
+    "nextCursor": null
+  }
+}

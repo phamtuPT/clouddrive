@@ -6,6 +6,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
 // Import hàm định dạng ngày tháng và dung lượng byte
 import { formatDate, formatBytes } from "../../lib/format";
+import { Icon, nodeIcon } from "../../components/Icon";
+import { EmptyState, PageHeader, StatusLine, Toast } from "../../components/ui";
 
 /**
  * Trang quản lý Thùng rác ("Thùng rác") - Phụ trách: Lợi (T09w)
@@ -86,84 +88,84 @@ export function TrashPage() {
   return (
     <div>
       {/* Thông báo Toast dạng popup nổi */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-xs text-white shadow-xl">
-          {toastMessage}
-        </div>
-      )}
+      <Toast message={toastMessage} />
 
       {/* Tiêu đề trang */}
-      <div className="mb-6 border-b pb-4">
-        <h2 className="text-xl font-bold text-gray-800">Thùng rác</h2>
-        <p className="text-xs text-gray-500 mt-1">
-          Các tệp và thư mục trong thùng rác sẽ tự động bị xoá vĩnh viễn sau 30 ngày. Dung lượng
-          trong thùng rác vẫn được tính vào tổng hạn mức quota.
-        </p>
-      </div>
+      <PageHeader
+        title="Thùng rác"
+        description="Các tệp và thư mục trong thùng rác sẽ tự động bị xoá vĩnh viễn sau 30 ngày. Dung lượng trong thùng rác vẫn được tính vào tổng hạn mức quota."
+      />
 
       {/* Trạng thái tải dữ liệu */}
-      {isLoading && <p className="py-8 text-center text-sm text-gray-500">Đang tải thùng rác...</p>}
-      {error && <p className="py-8 text-center text-sm text-red-600">Lỗi: {error.message}</p>}
+      <StatusLine loading={isLoading && "Đang tải thùng rác..."} error={error} />
 
       {/* Khi thùng rác rỗng */}
       {trashItems?.items && trashItems.items.length === 0 && (
-        <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
-          <div className="text-4xl mb-2">🗑️</div>
-          <p className="text-sm font-medium text-gray-600">Thùng rác hiện đang trống</p>
-          <p className="text-xs text-gray-400 mt-1">
-            Khi bạn xoá tệp hoặc thư mục, chúng sẽ tạm thời lưu ở đây
-          </p>
-        </div>
+        <EmptyState
+          icon="trash"
+          title="Thùng rác hiện đang trống"
+          hint="Khi bạn xoá tệp hoặc thư mục, chúng sẽ tạm thời lưu ở đây"
+        />
       )}
 
       {/* Danh sách các mục trong thùng rác */}
       {trashItems?.items && trashItems.items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full text-left text-xs">
-            <thead className="border-b bg-gray-50 text-gray-500 font-medium">
+        <div className="card overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="table-head">
               <tr>
-                <th className="py-3 px-4">Tên</th>
-                <th className="py-3 px-4">Dung lượng</th>
-                <th className="py-3 px-4">Thời điểm xoá</th>
-                <th className="py-3 px-4 text-right">Thao tác</th>
+                <th className="px-4 py-3">Tên</th>
+                <th className="px-4 py-3">Dung lượng</th>
+                <th className="px-4 py-3">Thời điểm xoá</th>
+                <th className="px-4 py-3">Xoá hẳn vào</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {trashItems.items.map((item) => (
-                <tr key={item.id} className="hover:bg-gray-50 transition">
+                <tr key={item.id} className="transition hover:bg-muted/50">
                   {/* Tên và biểu tượng */}
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-2">
-                      <span className="text-base">{item.type === "folder" ? "📁" : "📄"}</span>
-                      <span className="font-medium text-gray-800">{item.name}</span>
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-dashed border-line-strong text-ink-3">
+                        <Icon name={nodeIcon(item)} />
+                      </span>
+                      <span className="font-medium text-ink-2">{item.name}</span>
                     </div>
                   </td>
 
                   {/* Kích thước */}
-                  <td className="py-3 px-4 text-gray-500">
+                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
                     {item.sizeBytes !== undefined ? formatBytes(item.sizeBytes) : "—"}
                   </td>
 
                   {/* Thời điểm đưa vào thùng rác */}
-                  <td className="py-3 px-4 text-gray-500">{formatDate(item.trashedAt)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                    {formatDate(item.trashedAt)}
+                  </td>
+
+                  {/* Thời điểm bị dọn vĩnh viễn */}
+                  <td className="px-4 py-3 whitespace-nowrap text-ink-3 tabular-nums">
+                    {formatDate(item.purgeAfter)}
+                  </td>
 
                   {/* Các nút Khôi phục và Xoá vĩnh viễn */}
-                  <td className="py-3 px-4 text-right">
-                    <div className="flex items-center justify-end gap-2">
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-1.5">
                       {/* Nút Khôi phục */}
                       <button
                         onClick={() => handleRestore(item.id, item.name)}
-                        className="rounded-lg bg-blue-50 px-3 py-1.5 text-xs font-medium text-blue-700 hover:bg-blue-100 transition cursor-pointer"
+                        className="btn btn-secondary btn-sm"
                       >
-                        Khôi phục ↺
+                        <Icon name="restore" size={14} /> Khôi phục
                       </button>
 
                       {/* Nút Xoá vĩnh viễn */}
                       <button
                         onClick={() => handlePurge(item.id, item.name)}
-                        className="rounded-lg bg-red-50 px-3 py-1.5 text-xs font-medium text-red-600 hover:bg-red-100 transition cursor-pointer"
+                        className="btn btn-danger btn-sm"
                       >
-                        Xoá vĩnh viễn ✕
+                        <Icon name="trash" size={14} /> Xoá vĩnh viễn
                       </button>
                     </div>
                   </td>

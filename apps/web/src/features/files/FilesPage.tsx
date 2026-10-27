@@ -18,8 +18,9 @@ import { UploadModal } from "../upload/UploadModal";
 import { ShareModal } from "../shares/ShareModal";
 // Import Modal xem trước ảnh/PDF
 import { PreviewModal } from "./PreviewModal";
-// Import nút Cài đặt hệ thống (Settings gear icon)
-import { SettingsDropdown } from "../../components/SettingsDropdown";
+// Import bộ icon đơn sắc và các thành phần giao diện dùng chung
+import { Icon, nodeIcon } from "../../components/Icon";
+import { EmptyState, StatusLine, Toast } from "../../components/ui";
 
 // Kiểu chế độ xem: danh sách (list) hoặc lưới (grid)
 type ViewMode = "list" | "grid";
@@ -44,6 +45,8 @@ export function FilesPage() {
   const [sortField, setSortField] = useState<SortField>("name");
   // Trạng thái hướng sắp xếp (mặc định tăng dần)
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
+  // Từ khoá lọc theo tên trong thư mục hiện tại
+  const [query, setQuery] = useState("");
 
   // Trạng thái mở/đóng modal tải lên tệp
   const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
@@ -177,116 +180,117 @@ export function FilesPage() {
   };
 
   // Sắp xếp các mục ở phía Client (Theo yêu cầu mục 4.1: Thư mục luôn xếp trước tệp, rồi sắp theo tiêu chí)
-  const sortedItems = [...(listData?.items ?? [])].sort((a, b) => {
-    // Thư mục luôn đứng trước tệp
-    if (a.type !== b.type) {
-      return a.type === "folder" ? -1 : 1;
-    }
-    // So sánh theo tiêu chí được chọn
-    let cmp = 0;
-    if (sortField === "name") {
-      cmp = a.name.localeCompare(b.name, "vi", { sensitivity: "base" });
-    } else if (sortField === "date") {
-      cmp = new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
-    } else if (sortField === "size") {
-      cmp = (a.sizeBytes ?? 0) - (b.sizeBytes ?? 0);
-    }
-    // Đảo ngược nếu chọn giảm dần
-    return sortOrder === "asc" ? cmp : -cmp;
-  });
+  const keyword = query.trim().toLocaleLowerCase("vi");
+  const sortedItems = (listData?.items ?? [])
+    .filter((node) => !keyword || node.name.toLocaleLowerCase("vi").includes(keyword))
+    .sort((a, b) => {
+      // Thư mục luôn đứng trước tệp
+      if (a.type !== b.type) {
+        return a.type === "folder" ? -1 : 1;
+      }
+      // So sánh theo tiêu chí được chọn
+      let cmp = 0;
+      if (sortField === "name") {
+        cmp = a.name.localeCompare(b.name, "vi", { sensitivity: "base" });
+      } else if (sortField === "date") {
+        cmp = new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
+      } else if (sortField === "size") {
+        cmp = (a.sizeBytes ?? 0) - (b.sizeBytes ?? 0);
+      }
+      // Đảo ngược nếu chọn giảm dần
+      return sortOrder === "asc" ? cmp : -cmp;
+    });
+
+  // Nhãn chế độ lưu trữ: đang chuyển kho / công khai (nền đặc) / riêng tư (viền)
+  const visibilityBadge = (node: Node) =>
+    node.moving ? (
+      <span className="badge animate-pulse">
+        <Icon name="loader" size={11} /> Đang chuyển
+      </span>
+    ) : node.visibility === "public" ? (
+      <span className="badge badge-solid">
+        <Icon name="globe" size={11} /> Công khai
+      </span>
+    ) : node.type === "file" ? (
+      <span className="badge">
+        <Icon name="lock" size={11} /> Riêng tư
+      </span>
+    ) : (
+      <span className="text-ink-3">—</span>
+    );
 
   return (
     <div className="relative">
       {/* Thông báo Toast dạng popup nổi */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-lg text-white shadow-xl">
-          {toastMessage}
-        </div>
-      )}
+      <Toast message={toastMessage} />
 
-      {/* Thanh công cụ trên cùng */}
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 border-b pb-4">
-        {/* Đường dẫn Breadcrumb */}
-        <div className="flex items-center gap-1.5 text-sm">
-          <Link to="/" className="font-semibold text-gray-700 hover:text-blue-600">
+      {/* Thanh tiêu đề: đường dẫn Breadcrumb và các nút hành động chính */}
+      <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-dashed border-line-strong pb-6">
+        <nav className="flex min-w-0 flex-wrap items-center gap-1 font-display text-3xl font-extrabold tracking-tight md:text-4xl">
+          <Link to="/" className={id ? "text-ink-3 transition hover:text-ink" : "text-ink"}>
             Drive của tôi
           </Link>
           {detailData?.breadcrumb?.map((crumb) => (
-            <span key={crumb.id} className="flex items-center gap-1.5 text-gray-400">
-              <span>/</span>
+            <span key={crumb.id} className="flex min-w-0 items-center gap-1">
+              <Icon name="chevronRight" size={20} className="text-ink-3" />
               {crumb.id === id ? (
-                <span className="font-semibold text-gray-800">{crumb.name}</span>
+                <span className="truncate text-ink">{crumb.name}</span>
               ) : (
-                <Link to={`/folders/${crumb.id}`} className="hover:text-blue-600 text-gray-600">
+                <Link
+                  to={`/folders/${crumb.id}`}
+                  className="truncate text-ink-3 transition hover:text-ink"
+                >
                   {crumb.name}
                 </Link>
               )}
             </span>
           ))}
-        </div>
+        </nav>
 
-        {/* Các nút hành động chính */}
         <div className="flex items-center gap-2">
           {/* Nút Tạo thư mục mới */}
-          <button
-            onClick={handleCreateFolder}
-            className="flex items-center gap-1.5 rounded-lg border border-gray-300 bg-white px-3 py-1.5 text-lg font-medium text-gray-700 hover:bg-gray-50 transition cursor-pointer"
-          >
-            📁 Thư mục mới
+          <button onClick={handleCreateFolder} className="btn btn-secondary">
+            <Icon name="folderPlus" /> Thư mục mới
           </button>
 
           {/* Nút Tải tệp lên */}
-          <button
-            onClick={() => setIsUploadModalOpen(true)}
-            className="flex items-center gap-1.5 rounded-lg bg-blue-600 px-3.5 py-1.5 text-lg font-medium text-white hover:bg-blue-700 transition cursor-pointer"
-          >
-            ⬆ Tải lên tệp
+          <button onClick={() => setIsUploadModalOpen(true)} className="btn btn-primary">
+            <Icon name="upload" /> Tải lên tệp
           </button>
-
-          {/* Chuyển đổi chế độ Lưới / Danh sách */}
-          <div className="ml-2 flex rounded-lg border border-gray-300 bg-white p-0.5">
-            <button
-              onClick={() => setViewMode("list")}
-              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${
-                viewMode === "list"
-                  ? "bg-gray-200 text-gray-800 font-semibold"
-                  : "text-gray-500 hover:text-gray-800"
-              }`}
-              title="Xem dạng danh sách"
-            >
-              ☰
-            </button>
-            <button
-              onClick={() => setViewMode("grid")}
-              className={`rounded px-2.5 py-1 text-lg cursor-pointer ${
-                viewMode === "grid"
-                  ? "bg-gray-200 text-gray-800 font-semibold"
-                  : "text-gray-500 hover:text-gray-800"
-              }`}
-              title="Xem dạng lưới"
-            >
-              ⊞
-            </button>
-          </div>
-
-          {/* Nút Cài đặt icon bánh răng thay thế chữ 'settings' (khoanh vàng) */}
-          <div className="ml-1">
-            <SettingsDropdown />
-          </div>
         </div>
       </div>
 
-      {/* Thanh bộ lọc sắp xếp */}
-      <div className="mb-4 flex items-center justify-between text-lg text-gray-500">
-        <span className="font-medium">
-          {sortedItems.length} mục {id ? "trong thư mục này" : ""}
-        </span>
+      {/* Thanh bộ lọc: số mục, sắp xếp và chế độ xem */}
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <div className="relative w-full max-w-xs">
+            <Icon
+              name="search"
+              className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3"
+            />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Lọc theo tên..."
+              aria-label="Lọc theo tên"
+              className="field py-1.5 pl-9"
+            />
+          </div>
+          <span className="whitespace-nowrap">
+            <span className="font-semibold text-ink">{sortedItems.length}</span> mục
+            {id ? " trong thư mục này" : ""}
+          </span>
+        </div>
         <div className="flex items-center gap-2">
-          <span>Sắp xếp theo:</span>
+          <label htmlFor="sort-field" className="text-ink-3">
+            Sắp xếp
+          </label>
           <select
+            id="sort-field"
             value={sortField}
             onChange={(e) => setSortField(e.target.value as SortField)}
-            className="rounded border border-gray-300 bg-white px-2 py-1 text-lg text-gray-700 cursor-pointer"
+            className="field w-auto cursor-pointer py-1.5"
           >
             <option value="name">Tên</option>
             <option value="date">Ngày sửa</option>
@@ -294,106 +298,121 @@ export function FilesPage() {
           </select>
           <button
             onClick={() => setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))}
-            className="rounded border border-gray-300 bg-white px-2 py-1 text-lg text-gray-700 cursor-pointer"
+            className="icon-btn h-[34px] w-[34px] border border-line-strong bg-surface"
+            title={sortOrder === "asc" ? "Tăng dần" : "Giảm dần"}
+            aria-label={sortOrder === "asc" ? "Tăng dần" : "Giảm dần"}
           >
-            {sortOrder === "asc" ? "Tăng dần ↑" : "Giảm dần ↓"}
+            <Icon name={sortOrder === "asc" ? "arrowUp" : "arrowDown"} />
           </button>
+
+          {/* Chuyển đổi chế độ Lưới / Danh sách */}
+          <div className="ml-1 flex rounded-lg border border-line-strong bg-surface p-0.5">
+            {(
+              [
+                ["list", "Xem dạng danh sách"],
+                ["grid", "Xem dạng lưới"],
+              ] as const
+            ).map(([mode, title]) => (
+              <button
+                key={mode}
+                onClick={() => setViewMode(mode)}
+                className={`flex h-7 w-8 cursor-pointer items-center justify-center rounded-md transition ${
+                  viewMode === mode ? "bg-ink text-inverse" : "text-ink-3 hover:text-ink"
+                }`}
+                title={title}
+                aria-label={title}
+                aria-pressed={viewMode === mode}
+              >
+                <Icon name={mode} size={15} />
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
       {/* Khu vực hiển thị nội dung chính */}
-      {isLoading && <p className="py-12 text-center text-sm text-gray-500">Đang tải dữ liệu...</p>}
-      {error && <p className="py-12 text-center text-sm text-red-600">Lỗi: {error.message}</p>}
+      <StatusLine loading={isLoading && "Đang tải dữ liệu..."} error={error} />
 
       {/* Khi danh sách rỗng */}
-      {listData && sortedItems.length === 0 && (
-        <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
-          <div className="text-4xl mb-2">📂</div>
-          <p className="text-sm font-medium text-gray-600">Thư mục này hiện đang trống</p>
-          <p className="text-lg text-gray-400 mt-1">
-            Bấm "Tải lên tệp" hoặc kéo thả tệp vào đây để bắt đầu
-          </p>
-        </div>
+      {listData && sortedItems.length === 0 && keyword && (
+        <EmptyState icon="search" title={`Không có mục nào khớp "${query.trim()}"`} />
+      )}
+      {listData && sortedItems.length === 0 && !keyword && (
+        <EmptyState
+          icon="folder"
+          title="Thư mục này hiện đang trống"
+          hint='Bấm "Tải lên tệp" hoặc kéo thả tệp vào đây để bắt đầu'
+        />
       )}
 
       {/* 1. HIỂN THỊ DẠNG DANH SÁCH (BẢNG) */}
       {listData && sortedItems.length > 0 && viewMode === "list" && (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full text-left text-lg">
-            <thead className="border-b bg-gray-50 text-gray-500 font-medium">
+        <div className="card overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="table-head">
               <tr>
-                <th className="py-3 px-4">Tên</th>
-                <th className="py-3 px-4">Chế độ</th>
-                <th className="py-3 px-4">Dung lượng</th>
-                <th className="py-3 px-4">Ngày cập nhật</th>
-                <th className="py-3 px-4 text-right">Thao tác</th>
+                <th className="px-4 py-3">Tên</th>
+                <th className="px-4 py-3">Chế độ</th>
+                <th className="px-4 py-3">Dung lượng</th>
+                <th className="px-4 py-3">Ngày cập nhật</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {sortedItems.map((node) => (
-                <tr key={node.id} className="hover:bg-blue-50/40 transition">
+                <tr key={node.id} className="transition hover:bg-muted/50">
                   {/* Tên mục */}
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-2.5">
-                      <span className="text-base">{node.type === "folder" ? "📁" : "📄"}</span>
-                      {node.type === "folder" ? (
-                        <button
-                          onClick={() => navigate(`/folders/${node.id}`)}
-                          className="font-medium text-gray-800 hover:text-blue-600 cursor-pointer text-left truncate max-w-xs"
-                        >
-                          {node.name}
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() => setPreviewNode(node)}
-                          className="text-gray-800 hover:text-blue-600 cursor-pointer text-left truncate max-w-xs"
-                        >
-                          {node.name}
-                        </button>
-                      )}
-                    </div>
+                  <td className="px-4 py-2.5">
+                    <button
+                      onClick={() =>
+                        node.type === "folder"
+                          ? navigate(`/folders/${node.id}`)
+                          : setPreviewNode(node)
+                      }
+                      className="flex max-w-xs cursor-pointer items-center gap-3 text-left text-ink"
+                    >
+                      <span
+                        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md ${
+                          node.type === "folder"
+                            ? "bg-ink text-inverse"
+                            : "border border-line text-ink-2"
+                        }`}
+                      >
+                        <Icon name={nodeIcon(node)} size={16} />
+                      </span>
+                      <span
+                        className={`truncate hover:underline ${node.type === "folder" ? "font-medium" : ""}`}
+                      >
+                        {node.name}
+                      </span>
+                    </button>
                   </td>
 
                   {/* Chế độ & Nhãn "Đang chuyển" */}
-                  <td className="py-3 px-4 whitespace-nowrap">
-                    {node.moving ? (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 animate-pulse">
-                        ⏳ Đang chuyển...
-                      </span>
-                    ) : node.visibility === "public" ? (
-                      <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[11px] font-medium text-emerald-700">
-                        🌐 Công khai
-                      </span>
-                    ) : node.type === "file" ? (
-                      <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-medium text-slate-700">
-                        🔒 Riêng tư
-                      </span>
-                    ) : (
-                      "—"
-                    )}
-                  </td>
+                  <td className="px-4 py-2.5 whitespace-nowrap">{visibilityBadge(node)}</td>
 
                   {/* Dung lượng */}
-                  <td className="py-3 px-4 text-gray-500 whitespace-nowrap">
+                  <td className="px-4 py-2.5 whitespace-nowrap text-ink-2 tabular-nums">
                     {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "—"}
                   </td>
 
                   {/* Ngày cập nhật */}
-                  <td className="py-3 px-4 text-gray-500 whitespace-nowrap">
+                  <td className="px-4 py-2.5 whitespace-nowrap text-ink-2 tabular-nums">
                     {formatDate(node.updatedAt)}
                   </td>
 
                   {/* Các nút thao tác */}
-                  <td className="py-3 px-4 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1.5">
+                  <td className="px-4 py-2.5 text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-0.5">
                       {/* Xem trước nếu là tệp */}
                       {node.type === "file" && (
                         <button
                           onClick={() => setPreviewNode(node)}
-                          className="rounded p-1 text-gray-500 hover:bg-gray-100 cursor-pointer"
+                          className="icon-btn"
                           title="Xem trước"
+                          aria-label="Xem trước"
                         >
-                          👁️
+                          <Icon name="eye" />
                         </button>
                       )}
 
@@ -401,10 +420,11 @@ export function FilesPage() {
                       {node.type === "file" && (
                         <button
                           onClick={() => setShareNode(node)}
-                          className="rounded p-1 text-gray-500 hover:bg-gray-100 cursor-pointer"
+                          className="icon-btn"
                           title="Tạo link chia sẻ"
+                          aria-label="Tạo link chia sẻ"
                         >
-                          🔗
+                          <Icon name="link" />
                         </button>
                       )}
 
@@ -412,10 +432,11 @@ export function FilesPage() {
                       {node.visibility === "public" && node.publicUrl && (
                         <button
                           onClick={() => handleCopyPublicLink(node)}
-                          className="rounded p-1 text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                          className="icon-btn"
                           title="Sao chép link R2 vĩnh viễn"
+                          aria-label="Sao chép link R2 vĩnh viễn"
                         >
-                          📋
+                          <Icon name="copy" />
                         </button>
                       )}
 
@@ -432,33 +453,36 @@ export function FilesPage() {
                               newVis: node.visibility === "public" ? "private" : "public",
                             })
                           }
-                          className="rounded p-1 text-gray-500 hover:bg-gray-100 disabled:opacity-30 cursor-pointer"
+                          className="icon-btn"
                           title={
                             node.sizeBytes && node.sizeBytes > VISIBILITY_MOVE_LIMIT
                               ? "Tệp > 200 MB không hỗ trợ chuyển kho"
                               : "Đổi công khai ↔ riêng tư"
                           }
+                          aria-label="Đổi công khai ↔ riêng tư"
                         >
-                          🔄
+                          <Icon name="swap" />
                         </button>
                       )}
 
                       {/* Đổi tên */}
                       <button
                         onClick={() => handleRename(node)}
-                        className="rounded p-1 text-gray-500 hover:bg-gray-100 cursor-pointer"
+                        className="icon-btn"
                         title="Đổi tên"
+                        aria-label="Đổi tên"
                       >
-                        ✏️
+                        <Icon name="pencil" />
                       </button>
 
                       {/* Xoá vào thùng rác */}
                       <button
                         onClick={() => handleDelete(node)}
-                        className="rounded p-1 text-red-500 hover:bg-red-50 cursor-pointer"
+                        className="icon-btn hover:bg-ink hover:text-inverse"
                         title="Xoá vào thùng rác"
+                        aria-label="Xoá vào thùng rác"
                       >
-                        🗑️
+                        <Icon name="trash" />
                       </button>
                     </div>
                   </td>
@@ -471,72 +495,71 @@ export function FilesPage() {
 
       {/* 2. HIỂN THỊ DẠNG LƯỚI (GRID) */}
       {listData && sortedItems.length > 0 && viewMode === "grid" && (
-        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
           {sortedItems.map((node) => (
             <div
               key={node.id}
-              className="group relative flex flex-col justify-between rounded-xl border border-gray-200 bg-white p-3 hover:shadow-md hover:border-blue-300 transition"
+              className="group card flex flex-col overflow-hidden transition hover:border-ink"
             >
               {/* Vùng xem trước hoặc Icon */}
-              <div
+              <button
                 onClick={() =>
                   node.type === "folder" ? navigate(`/folders/${node.id}`) : setPreviewNode(node)
                 }
-                className="flex h-28 w-full items-center justify-center rounded-lg bg-gray-50 cursor-pointer overflow-hidden"
+                className="flex h-28 w-full cursor-pointer items-center justify-center overflow-hidden border-b border-line bg-muted/60 text-ink-2"
               >
                 {node.thumbnailUrl ? (
                   <img
                     src={node.thumbnailUrl}
                     alt={node.name}
-                    className="h-full w-full object-cover group-hover:scale-105 transition duration-200"
+                    className="h-full w-full object-cover grayscale transition duration-200 group-hover:scale-105"
                   />
                 ) : (
-                  <span className="text-4xl">{node.type === "folder" ? "📁" : "📄"}</span>
+                  <Icon name={nodeIcon(node)} size={36} strokeWidth={1.25} />
                 )}
-              </div>
+              </button>
 
               {/* Tên và thông tin */}
-              <div className="mt-2.5">
-                <p className="truncate text-lg font-medium text-gray-800" title={node.name}>
+              <div className="flex flex-1 flex-col px-3 pt-2.5 pb-2">
+                <p className="truncate text-sm font-medium text-ink" title={node.name}>
                   {node.name}
                 </p>
-                <div className="mt-1 flex items-center justify-between text-[11px] text-gray-400">
+                <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-3">
                   <span>
                     {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "Thư mục"}
                   </span>
-                  {node.moving ? (
-                    <span className="text-amber-600 font-medium animate-pulse">Đang chuyển</span>
-                  ) : node.visibility === "public" ? (
-                    <span className="text-emerald-600">Công khai</span>
-                  ) : null}
+                  {(node.moving || node.visibility === "public") && visibilityBadge(node)}
                 </div>
-              </div>
 
-              {/* Thanh thao tác nhanh khi di chuột qua */}
-              <div className="mt-2 flex justify-end gap-1 border-t pt-2 text-lg">
-                {node.type === "file" && (
+                {/* Thanh thao tác nhanh */}
+                <div className="mt-2 flex justify-end gap-0.5 border-t border-line pt-1.5">
+                  {node.type === "file" && (
+                    <button
+                      onClick={() => setShareNode(node)}
+                      className="icon-btn h-7 w-7"
+                      title="Chia sẻ"
+                      aria-label="Chia sẻ"
+                    >
+                      <Icon name="link" size={14} />
+                    </button>
+                  )}
                   <button
-                    onClick={() => setShareNode(node)}
-                    className="text-gray-400 hover:text-blue-600 cursor-pointer p-0.5"
-                    title="Chia sẻ"
+                    onClick={() => handleRename(node)}
+                    className="icon-btn h-7 w-7"
+                    title="Đổi tên"
+                    aria-label="Đổi tên"
                   >
-                    🔗
+                    <Icon name="pencil" size={14} />
                   </button>
-                )}
-                <button
-                  onClick={() => handleRename(node)}
-                  className="text-gray-400 hover:text-blue-600 cursor-pointer p-0.5"
-                  title="Đổi tên"
-                >
-                  ✏️
-                </button>
-                <button
-                  onClick={() => handleDelete(node)}
-                  className="text-gray-400 hover:text-red-600 cursor-pointer p-0.5"
-                  title="Xoá"
-                >
-                  🗑️
-                </button>
+                  <button
+                    onClick={() => handleDelete(node)}
+                    className="icon-btn h-7 w-7 hover:bg-ink hover:text-inverse"
+                    title="Xoá"
+                    aria-label="Xoá"
+                  >
+                    <Icon name="trash" size={14} />
+                  </button>
+                </div>
               </div>
             </div>
           ))}

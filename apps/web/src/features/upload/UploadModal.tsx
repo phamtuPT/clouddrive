@@ -6,6 +6,8 @@ import { useUpload } from "./useUpload";
 import { formatBytes } from "../../lib/format";
 // Import kiểu phạm vi hiển thị
 import type { UploadVisibility } from "clouddrive-sdk/upload";
+import { Icon, nodeIcon } from "../../components/Icon";
+import { Modal } from "../../components/ui";
 
 // Kiểu thuộc tính đầu vào của hộp thoại tải lên
 export type UploadModalProps = {
@@ -68,168 +70,156 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
   };
 
   return (
-    // Lớp phủ nền mờ cố định toàn màn hình
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-      {/* Khung nội dung chính của Modal */}
-      <div className="w-full max-w-2xl rounded-2xl bg-white p-8 shadow-2xl">
-        {/* Tiêu đề và nút đóng */}
-        <div className="mb-5 flex items-center justify-between border-b pb-4">
-          <h3 className="text-2xl font-bold text-gray-800">Tải tệp lên CloudDrive</h3>
-          <button
-            onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 text-2xl font-bold cursor-pointer"
-          >
-            ✕
-          </button>
-        </div>
-
-        {/* Lựa chọn chế độ lưu trữ: Công khai (R2) hoặc Riêng tư (S3) */}
-        <div className="mb-5">
-          <label className="mb-2 block text-base font-semibold text-gray-700">
-            Chế độ lưu trữ:
-          </label>
-          <div className="grid grid-cols-2 gap-4">
+    <Modal
+      title="Tải tệp lên CloudDrive"
+      icon="upload"
+      size="lg"
+      onClose={onClose}
+      footer={
+        <button onClick={onClose} className="btn btn-secondary">
+          Đóng
+        </button>
+      }
+    >
+      {/* Lựa chọn chế độ lưu trữ: Công khai (R2) hoặc Riêng tư (S3) */}
+      <div className="mb-5">
+        <span className="label">Chế độ lưu trữ</span>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {(
+            [
+              {
+                value: "private",
+                icon: "lock",
+                title: "Riêng tư · Amazon S3",
+                hint: "Mã hoá bảo mật, chỉ bạn hoặc người có link chia sẻ mới tải được.",
+              },
+              {
+                value: "public",
+                icon: "globe",
+                title: "Công khai · Cloudflare R2",
+                hint: "Không tốn phí băng thông, có URL tĩnh vĩnh viễn để nhúng web, blog.",
+              },
+            ] as const
+          ).map((opt) => (
             <button
+              key={opt.value}
               type="button"
-              onClick={() => setVisibility("private")}
-              className={`rounded-xl border p-4 text-left transition cursor-pointer ${
-                visibility === "private"
-                  ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
-                  : "border-gray-200 hover:bg-gray-50"
+              onClick={() => setVisibility(opt.value)}
+              aria-pressed={visibility === opt.value}
+              className={`relative cursor-pointer rounded-xl border p-4 text-left transition ${
+                visibility === opt.value
+                  ? "border-ink bg-surface ring-1 ring-ink"
+                  : "border-line hover:border-line-strong hover:bg-muted/50"
               }`}
             >
-              <div className="font-semibold text-base">🔒 Riêng tư (Amazon S3)</div>
-              <div className="text-sm text-gray-500 mt-1">
-                Mã hoá bảo mật, chỉ bạn hoặc người có link chia sẻ mới tải được.
+              <div className="flex items-center gap-2 text-sm font-semibold text-ink">
+                <Icon name={opt.icon} /> {opt.title}
+                {visibility === opt.value && (
+                  <span className="ml-auto flex h-5 w-5 items-center justify-center bg-ink text-inverse">
+                    <Icon name="check" size={12} strokeWidth={2.5} />
+                  </span>
+                )}
               </div>
+              <div className="mt-1.5 text-xs leading-relaxed text-ink-2">{opt.hint}</div>
             </button>
-            <button
-              type="button"
-              onClick={() => setVisibility("public")}
-              className={`rounded-xl border p-4 text-left transition cursor-pointer ${
-                visibility === "public"
-                  ? "border-blue-600 bg-blue-50 text-blue-900 ring-2 ring-blue-500/20"
-                  : "border-gray-200 hover:bg-gray-50"
-              }`}
-            >
-              <div className="font-semibold text-base">🌐 Công khai (Cloudflare R2)</div>
-              <div className="text-sm text-gray-500 mt-1">
-                Không tốn phí băng thông, có URL tĩnh vĩnh viễn để nhúng web, blog.
-              </div>
-            </button>
-          </div>
-        </div>
-
-        {/* Khu vực kéo thả tệp (Dropzone) */}
-        <div
-          onDragOver={onDragOver}
-          onDragLeave={onDragLeave}
-          onDrop={onDrop}
-          onClick={() => fileInputRef.current?.click()}
-          className={`flex flex-col items-center justify-center rounded-2xl border-2 border-dashed p-10 text-center cursor-pointer transition ${
-            isDragging
-              ? "border-blue-500 bg-blue-50"
-              : "border-gray-300 hover:border-gray-400 bg-gray-50"
-          }`}
-        >
-          {/* Thẻ input chọn tệp được ẩn đi */}
-          <input
-            ref={fileInputRef}
-            type="file"
-            multiple
-            className="hidden"
-            onChange={(e) => handleFiles(e.target.files)}
-          />
-          <div className="mb-3 text-5xl">📤</div>
-          <p className="text-base font-medium text-gray-700">
-            Kéo thả tệp vào đây, hoặc{" "}
-            <span className="text-blue-600 underline font-semibold">chọn từ máy tính</span>
-          </p>
-          <p className="mt-1.5 text-sm text-gray-400">
-            Hỗ trợ tải tệp đơn hoặc tệp lớn tới 1 GB (tự động chia mảnh 10 MB)
-          </p>
-        </div>
-
-        {/* Danh sách các tệp đang hoặc đã tải lên */}
-        {items.length > 0 && (
-          <div className="mt-5 max-h-60 overflow-y-auto space-y-2.5 border-t pt-4">
-            <h4 className="text-sm font-semibold uppercase tracking-wider text-gray-500 mb-2">
-              Danh sách tải lên ({items.length})
-            </h4>
-            {items.map((item) => (
-              <div
-                key={item.id}
-                className="flex items-center justify-between rounded-xl border border-gray-100 bg-gray-50 p-3.5 text-sm"
-              >
-                <div className="flex-1 pr-3">
-                  <div className="flex justify-between font-medium text-gray-700">
-                    <span className="truncate max-w-[280px]">{item.name}</span>
-                    <span className="text-gray-400">{formatBytes(item.size)}</span>
-                  </div>
-                  {/* Thanh tiến trình % */}
-                  <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-gray-200">
-                    <div
-                      className={`h-full transition-all duration-200 ${
-                        item.status === "completed"
-                          ? "bg-green-500"
-                          : item.status === "error" || item.status === "cancelled"
-                            ? "bg-red-400"
-                            : "bg-blue-600"
-                      }`}
-                      style={{ width: `${item.progress}%` }}
-                    />
-                  </div>
-                  {/* Thông báo trạng thái hoặc lỗi */}
-                  <div className="mt-1.5 flex justify-between text-xs">
-                    <span
-                      className={
-                        item.status === "completed"
-                          ? "text-green-600 font-medium"
-                          : item.status === "error"
-                            ? "text-red-500"
-                            : "text-gray-500"
-                      }
-                    >
-                      {item.status === "uploading" && `Đang tải... ${item.progress}%`}
-                      {item.status === "completed" && "✓ Hoàn thành"}
-                      {item.status === "error" && `Lỗi: ${item.errorMessage}`}
-                      {item.status === "cancelled" && "Đã huỷ"}
-                    </span>
-                  </div>
-                </div>
-                {/* Nút huỷ hoặc xoá */}
-                <div>
-                  {item.status === "uploading" ? (
-                    <button
-                      onClick={() => cancelUpload(item.id)}
-                      className="text-red-500 hover:text-red-700 px-2 py-1 text-sm font-medium cursor-pointer"
-                    >
-                      Huỷ
-                    </button>
-                  ) : (
-                    <button
-                      onClick={() => removeItem(item.id)}
-                      className="text-gray-400 hover:text-gray-600 px-2 py-1 text-sm cursor-pointer"
-                    >
-                      ✕
-                    </button>
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Nút đóng hộp thoại ở chân modal */}
-        <div className="mt-6 flex justify-end">
-          <button
-            onClick={onClose}
-            className="rounded-lg bg-gray-100 px-5 py-2.5 text-base font-semibold text-gray-700 hover:bg-gray-200 transition cursor-pointer"
-          >
-            Đóng
-          </button>
+          ))}
         </div>
       </div>
-    </div>
+
+      {/* Khu vực kéo thả tệp (Dropzone) */}
+      <div
+        onDragOver={onDragOver}
+        onDragLeave={onDragLeave}
+        onDrop={onDrop}
+        onClick={() => fileInputRef.current?.click()}
+        className={`flex cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed p-10 text-center transition ${
+          isDragging ? "border-ink bg-muted" : "border-line-strong hover:border-ink"
+        }`}
+      >
+        {/* Thẻ input chọn tệp được ẩn đi */}
+        <input
+          ref={fileInputRef}
+          type="file"
+          multiple
+          className="hidden"
+          onChange={(e) => handleFiles(e.target.files)}
+        />
+        <div className="mb-3 flex h-12 w-12 items-center justify-center bg-ink text-inverse">
+          <Icon name="upload" size={20} />
+        </div>
+        <p className="text-sm font-medium text-ink">
+          Kéo thả tệp vào đây, hoặc{" "}
+          <span className="font-semibold underline underline-offset-2">chọn từ máy tính</span>
+        </p>
+        <p className="mt-1.5 text-xs text-ink-3">
+          Hỗ trợ tải tệp đơn hoặc tệp lớn tới 1 GB (tự động chia mảnh 10 MB)
+        </p>
+      </div>
+
+      {/* Danh sách các tệp đang hoặc đã tải lên */}
+      {items.length > 0 && (
+        <div className="mt-5 space-y-2 border-t border-line pt-4">
+          <h4 className="label">Danh sách tải lên ({items.length})</h4>
+          {items.map((item) => (
+            <div
+              key={item.id}
+              className="flex items-center gap-3 rounded-lg border border-line p-3 text-sm"
+            >
+              <Icon name={nodeIcon({ type: "file", name: item.name })} className="text-ink-2" />
+              <div className="min-w-0 flex-1">
+                <div className="flex justify-between gap-3 font-medium text-ink">
+                  <span className="truncate">{item.name}</span>
+                  <span className="shrink-0 font-normal text-ink-3">{formatBytes(item.size)}</span>
+                </div>
+                {/* Thanh tiến trình %: lỗi/huỷ hiển thị vạch chéo */}
+                <div className="mt-2 h-1.5 w-full overflow-hidden bg-muted">
+                  <div
+                    className={`h-full transition-all duration-200 ${
+                      item.status === "error" || item.status === "cancelled" ? "stripes" : "bg-ink"
+                    }`}
+                    style={{ width: `${item.status === "error" ? 100 : item.progress}%` }}
+                  />
+                </div>
+                {/* Thông báo trạng thái hoặc lỗi */}
+                <div
+                  className={`mt-1.5 flex items-center gap-1 text-xs ${
+                    item.status === "completed" || item.status === "error"
+                      ? "font-medium text-ink"
+                      : "text-ink-3"
+                  }`}
+                >
+                  {item.status === "uploading" && `Đang tải... ${item.progress}%`}
+                  {item.status === "completed" && (
+                    <>
+                      <Icon name="check" size={12} /> Hoàn thành
+                    </>
+                  )}
+                  {item.status === "error" && (
+                    <>
+                      <Icon name="alert" size={12} /> Lỗi: {item.errorMessage}
+                    </>
+                  )}
+                  {item.status === "cancelled" && "Đã huỷ"}
+                </div>
+              </div>
+              {/* Nút huỷ hoặc xoá */}
+              {item.status === "uploading" ? (
+                <button onClick={() => cancelUpload(item.id)} className="btn btn-danger btn-sm">
+                  Huỷ
+                </button>
+              ) : (
+                <button
+                  onClick={() => removeItem(item.id)}
+                  className="icon-btn"
+                  aria-label="Xoá khỏi danh sách"
+                >
+                  <Icon name="x" />
+                </button>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </Modal>
   );
 }
