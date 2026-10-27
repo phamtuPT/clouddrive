@@ -1,0 +1,105 @@
+# Các bước deploy dùng chung cho dev và prod (T08), được deploy-dev.yml và deploy-prod.yml gọi:
+# build → terraform apply → build web theo output → S3 → làm mới CloudFront.
+#
+# Cần cấu hình một lần (docs/bootstrap.md):
+#   Settings → Secrets and variables → Actions
+#     Variables: AWS_DEPLOY_ROLE_ARN, BUDGET_EMAIL, ALERT_EMAIL (tuỳ chọn, mặc định dùng BUDGET_EMAIL)
+#     Secrets:   GOOGLE_CLIENT_SECRET, CLOUDFLARE_API_TOKEN, R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY
+#   Settings → Environments: "dev", "prod" (GitHub tự tạo khi chạy lần đầu)
+name: Deploy (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      environment:
+        description: dev hoặc prod
+        type: string
+        required: true
+      budget:
+        description: Tạo AWS Budget (tính cả account nên chỉ bật ở một môi trường)
+        type: boolean
+        default: false
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      TF_DIR: infra/envs/${{ inputs.environment }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+
+      - name: Build Lambda và định nghĩa API Gateway
+        run: |
+          pnpm --filter "./services/**" build
+          pnpm build:apigw
+
+      # Terraform chỉ gắn layer khi thư mục nodejs/ đã có (services/workers/layers/sharp/README.md)
+      - name: Cài sharp cho Lambda layer (Linux arm64)
+        run: npm install --prefix services/workers/layers/sharp/nodejs --os=linux --cpu=arm64 --libc=glibc sharp@0.35.5
+
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          aws-region: ap-southeast-1
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_wrapper: false
+
+      - name: terraform apply
+        working-directory: ${{ env.TF_DIR }}
+        env:
+          TF_VAR_google_client_secret: ${{ secrets.GOOGLE_CLIENT_SECRET }}
+          TF_VAR_budget_email: ${{ inputs.budget && vars.BUDGET_EMAIL || '' }}
+          TF_VAR_alert_email: ${{ vars.ALERT_EMAIL || vars.BUDGET_EMAIL }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          TF_VAR_r2_access_key_id: ${{ secrets.R2_ACCESS_KEY_ID }}
+          TF_VAR_r2_secret_access_key: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          terraform init -backend-config=backend.hcl -input=false
+          terraform apply -auto-approve -input=false
+          terraform output -json > "$RUNNER_TEMP/tf.json"
+
+      - name: Build web theo output Terraform
+        run: |
+          out() { jq -r ".$1.value" "$RUNNER_TEMP/tf.json"; }
+          export VITE_API_URL="$(out api_base_url)/v1"
+          export VITE_COGNITO_USER_POOL_ID="$(out cognito_user_pool_id)"
+          export VITE_COGNITO_CLIENT_ID="$(out cognito_client_id)"
+          export VITE_COGNITO_DOMAIN="$(out cognito_domain)"
+          export VITE_REDIRECT_URL="$(out web_url)/"
+          pnpm --filter clouddrive-sdk build
+          pnpm --filter @clouddrive/web build
+
+      - name: Đẩy web lên S3 và làm mới CloudFront
+        run: |
+          BUCKET=$(jq -r .web_bucket.value "$RUNNER_TEMP/tf.json")
+          DIST_ID=$(jq -r .cloudfront_distribution_id.value "$RUNNER_TEMP/tf.json")
+          # Tệp có hash trong tên: cache lâu; index.html: luôn kiểm tra lại
+          aws s3 sync apps/web/dist "s3://$BUCKET" --delete --exclude index.html \
+            --cache-control "public,max-age=31536000,immutable"
+          aws s3 cp apps/web/dist/index.html "s3://$BUCKET/index.html" --cache-control "no-cache"
+          # Rỗng khi chưa bật CloudFront (web_cdn_enabled = false)
+          if [ -n "$DIST_ID" ]; then
+            aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths /index.html
+          fi
+
+      - name: Tóm tắt
+        run: |
+          {
+            echo "### ${{ inputs.environment }} đã cập nhật"
+            echo "- Web: $(jq -r .web_url.value "$RUNNER_TEMP/tf.json")"
+            echo "- API: $(jq -r .api_base_url.value "$RUNNER_TEMP/tf.json")/v1"
+            echo "- Dashboard: $(jq -r .dashboard_url.value "$RUNNER_TEMP/tf.json")"
+          } >> "$GITHUB_STEP_SUMMARY"

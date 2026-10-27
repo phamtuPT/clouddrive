@@ -127,4 +127,9 @@ Cần `google_redirect_uri` từ bước 4.
   ```
 
 - **Prod (tuần 3):** làm lại bước 4 trong `infra/envs/prod`; thêm redirect URI của prod vào OAuth client Google.
+  Deploy bằng GitHub Actions: Actions → **Deploy prod** → Run workflow trên `main`, gõ `prod` để xác nhận.
+  Tuỳ chọn: bật **Required reviewers** cho Environment `prod` để job chờ duyệt (chỉ có với repo public hoặc
+  gói Enterprise).
+  Lưu ý: khi CloudFront chưa được AWS mở, đặt `web_cdn_enabled = false` trong `infra/envs/prod/terraform.tfvars`.
+- **PR:** CI chạy `terraform plan` cho dev (chỉ đọc) và in kết quả ở trang tóm tắt của job.
 - **Sau khi nộp bài:** `terraform destroy` trong `infra/envs/dev` và `infra/envs/prod` để không phát sinh chi phí.
