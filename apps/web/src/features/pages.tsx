@@ -1,3 +1,5 @@
+import { Icon } from "../components/Icon";
+
 // Xuất khẩu trang Đã chia sẻ từ thư mục shares
 export { SharedPage } from "./shares/SharedPage";
 
@@ -19,17 +21,14 @@ export { PublicSharePage } from "./public-share/PublicSharePage";
 // Component thông báo khi người dùng truy cập vào đường dẫn không tồn tại (Lỗi 404)
 export function NotFoundPage() {
   return (
-    <div className="flex min-h-[60vh] flex-col items-center justify-center p-8 text-center">
-      <div className="text-6xl mb-4">🔍</div>
-      <h2 className="text-xl font-bold text-gray-800">Không tìm thấy trang (404)</h2>
-      <p className="mt-2 text-lg text-gray-500 max-w-sm">
+    <div className="dot-grid flex min-h-screen flex-col items-center justify-center bg-canvas p-8 text-center">
+      <p className="font-mono text-[120px] leading-none font-bold tracking-tighter text-ink">404</p>
+      <h2 className="mt-4 text-xl font-semibold text-ink">Không tìm thấy trang</h2>
+      <p className="mt-2 max-w-sm text-sm text-ink-2">
         Đường dẫn bạn yêu cầu không tồn tại hoặc đã được chuyển sang vị trí khác.
       </p>
-      <a
-        href="/"
-        className="mt-6 rounded-lg bg-blue-600 px-4 py-2 text-lg font-semibold text-white hover:bg-blue-700 transition"
-      >
-        Về trang chủ Drive của tôi
+      <a href="/" className="btn btn-primary mt-6">
+        <Icon name="arrowLeft" /> Về Drive của tôi
       </a>
     </div>
   );

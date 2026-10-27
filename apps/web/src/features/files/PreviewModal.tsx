@@ -6,6 +6,7 @@ import type { Node } from "@clouddrive/contracts";
 import { formatBytes, formatDate } from "../../lib/format";
 // Import client gọi API và unwrap
 import { api, unwrap } from "../../api/client";
+import { Icon, nodeIcon } from "../../components/Icon";
 
 // Kiểu thuộc tính đầu vào của Modal Xem Trước
 export type PreviewModalProps = {
@@ -65,17 +66,19 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
 
   return (
     // Lớp phủ nền mờ cố định
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]">
       {/* Khung nội dung chính của Modal với kích thước lớn */}
-      <div className="flex h-[85vh] w-full max-w-4xl flex-col rounded-xl bg-white shadow-2xl overflow-hidden">
+      <div className="flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
         {/* Thanh tiêu đề Modal */}
-        <div className="flex items-center justify-between border-b px-5 py-3">
-          <div className="flex items-center gap-2 truncate">
-            <span className="text-xl">{isImage ? "🖼️" : isPdf ? "📕" : "📄"}</span>
-            <span className="font-semibold text-gray-800 truncate">{node.name}</span>
-            <span className="text-lg text-gray-400">({formatBytes(node.sizeBytes ?? 0)})</span>
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <Icon name={nodeIcon(node)} size={18} />
+            <span className="truncate font-semibold text-ink">{node.name}</span>
+            <span className="text-sm whitespace-nowrap text-ink-3">
+              {formatBytes(node.sizeBytes ?? 0)}
+            </span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-2">
             {/* Nút tải xuống tệp */}
             {fileUrl && (
               <a
@@ -83,27 +86,29 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
                 download={node.name}
                 target="_blank"
                 rel="noreferrer"
-                className="rounded-lg bg-blue-50 px-3 py-1.5 text-lg font-medium text-blue-700 hover:bg-blue-100 transition"
+                className="btn btn-secondary btn-sm"
               >
-                Tải về ⬇
+                <Icon name="download" size={14} /> Tải về
               </a>
             )}
             {/* Nút đóng modal */}
-            <button
-              onClick={onClose}
-              className="text-gray-400 hover:text-gray-600 text-xl font-bold cursor-pointer"
-            >
-              ✕
+            <button onClick={onClose} className="icon-btn" aria-label="Đóng">
+              <Icon name="x" />
             </button>
           </div>
         </div>
 
         {/* Khu vực hiển thị nội dung xem trước */}
-        <div className="flex-1 overflow-auto bg-gray-100 p-4 flex items-center justify-center">
+        <div className="flex flex-1 items-center justify-center overflow-auto bg-muted p-4">
           {isLoading ? (
-            <p className="text-sm text-gray-500">Đang tải bản xem trước...</p>
+            <p className="flex items-center gap-2 text-sm text-ink-3">
+              <Icon name="loader" /> Đang tải bản xem trước...
+            </p>
           ) : errorMsg ? (
-            <p className="text-sm text-red-500">{errorMsg}</p>
+            <div className="alert alert-error">
+              <Icon name="alert" className="mt-0.5" />
+              {errorMsg}
+            </div>
           ) : isImage && fileUrl ? (
             // Hiển thị ảnh
             <img
@@ -116,25 +121,23 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
             <iframe
               src={fileUrl}
               title={node.name}
-              className="h-full w-full rounded border bg-white"
+              className="h-full w-full rounded border border-line bg-white"
             />
           ) : (
             // Trường hợp tệp không hỗ trợ xem trực tiếp
-            <div className="text-center p-8">
-              <div className="text-5xl mb-3">📁</div>
-              <p className="text-sm font-medium text-gray-700">
+            <div className="p-8 text-center">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center border border-line-strong bg-surface text-ink-2">
+                <Icon name="file" size={24} />
+              </div>
+              <p className="text-sm font-medium text-ink">
                 Định dạng tệp này không hỗ trợ xem trước trên trình duyệt
               </p>
-              <p className="text-lg text-gray-400 mt-1">
+              <p className="mt-1 text-sm text-ink-3">
                 Vui lòng tải tệp về máy tính để mở bằng ứng dụng tương ứng
               </p>
               {fileUrl && (
-                <a
-                  href={fileUrl}
-                  download={node.name}
-                  className="mt-4 inline-block rounded-lg bg-blue-600 px-4 py-2 text-lg font-medium text-white hover:bg-blue-700 transition"
-                >
-                  Tải xuống ngay
+                <a href={fileUrl} download={node.name} className="btn btn-primary mt-5">
+                  <Icon name="download" /> Tải xuống ngay
                 </a>
               )}
             </div>
@@ -142,8 +145,11 @@ export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
         </div>
 
         {/* Thanh chân trang hiển thị metadata của tệp */}
-        <div className="border-t bg-gray-50 px-5 py-2.5 text-lg text-gray-500 flex justify-between">
-          <span>Chế độ: {node.visibility === "public" ? "🌐 Công khai" : "🔒 Riêng tư"}</span>
+        <div className="flex justify-between gap-4 border-t border-line px-5 py-2.5 text-xs text-ink-2">
+          <span className="flex items-center gap-1.5">
+            <Icon name={node.visibility === "public" ? "globe" : "lock"} size={13} />
+            {node.visibility === "public" ? "Công khai" : "Riêng tư"}
+          </span>
           <span>Cập nhật lần cuối: {formatDate(node.updatedAt)}</span>
         </div>
       </div>

@@ -14,6 +14,12 @@ variable "protect_data" {
   default     = false
 }
 
+variable "web_cdn_enabled" {
+  description = "false khi account chưa được AWS cho tạo CloudFront; web khi đó chạy ở localhost"
+  type        = bool
+  default     = true
+}
+
 variable "extra_callback_urls" {
   description = "URL đăng nhập thêm ngoài CloudFront, ví dụ http://localhost:5173/ cho dev"
   type        = list(string)
@@ -51,6 +57,12 @@ variable "r2_secret_access_key" {
 
 variable "budget_email" {
   description = "Để trống thì không tạo budget (budget tính cả tài khoản, chỉ cần ở một môi trường)"
+  type        = string
+  default     = ""
+}
+
+variable "alert_email" {
+  description = "Email nhận cảnh báo CloudWatch; để trống thì dùng budget_email"
   type        = string
   default     = ""
 }

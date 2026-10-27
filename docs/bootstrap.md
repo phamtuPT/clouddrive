@@ -52,6 +52,9 @@ Ghi lại hai output:
 | `deploy_role_arn` | GitHub → Settings → Secrets and variables → Actions → **Variables** → `AWS_DEPLOY_ROLE_ARN` |
 
 Thêm luôn GitHub variable `BUDGET_EMAIL` = email nhận cảnh báo chi phí (ngưỡng 10 USD).
+Cảnh báo CloudWatch (lỗi Lambda, throttle, API 5xx, DLQ) gửi qua SNS tới `ALERT_EMAIL`; không đặt thì dùng
+`BUDGET_EMAIL`. Sau lần apply đầu, AWS gửi email **"AWS Notification - Subscription Confirmation"** — bấm
+**Confirm subscription** thì mới nhận được cảnh báo. Dashboard: output `dashboard_url`.
 
 `infra/bootstrap/terraform.tfstate` nằm trên máy bạn và **không commit** (đã có trong `.gitignore`).
 Đừng xoá file này: nếu mất, phải import lại bằng tay.
@@ -124,4 +127,9 @@ Cần `google_redirect_uri` từ bước 4.
   ```
 
 - **Prod (tuần 3):** làm lại bước 4 trong `infra/envs/prod`; thêm redirect URI của prod vào OAuth client Google.
+  Deploy bằng GitHub Actions: Actions → **Deploy prod** → Run workflow trên `main`, gõ `prod` để xác nhận.
+  Tuỳ chọn: bật **Required reviewers** cho Environment `prod` để job chờ duyệt (chỉ có với repo public hoặc
+  gói Enterprise).
+  Lưu ý: khi CloudFront chưa được AWS mở, đặt `web_cdn_enabled = false` trong `infra/envs/prod/terraform.tfvars`.
+- **PR:** CI chạy `terraform plan` cho dev (chỉ đọc) và in kết quả ở trang tóm tắt của job.
 - **Sau khi nộp bài:** `terraform destroy` trong `infra/envs/dev` và `infra/envs/prod` để không phát sinh chi phí.

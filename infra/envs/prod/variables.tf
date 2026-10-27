@@ -12,6 +12,11 @@ variable "protect_data" {
   default = false
 }
 
+variable "web_cdn_enabled" {
+  type    = bool
+  default = true
+}
+
 variable "extra_callback_urls" {
   type    = list(string)
   default = []
@@ -54,4 +59,10 @@ variable "r2_secret_access_key" {
   type        = string
   default     = ""
   sensitive   = true
+}
+
+variable "alert_email" {
+  description = "Đặt qua TF_VAR_alert_email (GitHub variable ALERT_EMAIL); để trống thì dùng budget_email"
+  type        = string
+  default     = ""
 }

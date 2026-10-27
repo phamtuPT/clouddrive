@@ -1,0 +1,40 @@
+# Deploy môi trường prod (T08, T18). Bước duyệt = chỉ chạy tay (Actions → Deploy prod → Run workflow,
+# chỉ người có quyền ghi repo mới bấm được) + gõ "prod" để xác nhận + chỉ từ nhánh main.
+# Tuỳ chọn: bật "Required reviewers" cho Environment "prod" để job chờ người khác bấm Approve
+# (GitHub chỉ cho tính năng này với repo public hoặc gói Enterprise).
+name: Deploy prod
+
+on:
+  workflow_dispatch:
+    inputs:
+      confirm:
+        description: Gõ "prod" để xác nhận deploy lên production
+        required: true
+
+concurrency:
+  group: deploy-prod
+  cancel-in-progress: false
+
+permissions:
+  id-token: write # OIDC
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kiểm tra xác nhận và nhánh
+        run: |
+          if [ "${{ inputs.confirm }}" != "prod" ]; then
+            echo "::error::Phải gõ đúng 'prod' để deploy production" && exit 1
+          fi
+          if [ "${{ github.ref }}" != "refs/heads/main" ]; then
+            echo "::error::Chỉ deploy prod từ nhánh main (đang ở ${{ github.ref }})" && exit 1
+          fi
+
+  deploy:
+    needs: guard
+    uses: ./.github/workflows/deploy.yml
+    with:
+      environment: prod
+    secrets: inherit

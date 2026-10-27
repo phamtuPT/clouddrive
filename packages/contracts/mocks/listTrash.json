@@ -1,0 +1,39 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "fil_draft000000000000001",
+        "type": "file",
+        "name": "Bản nháp đề cương.docx",
+        "parentId": null,
+        "status": "ready",
+        "moving": false,
+        "sizeBytes": 184320,
+        "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "visibility": "private",
+        "publicUrl": null,
+        "thumbnailUrl": null,
+        "createdAt": "2026-10-19T09:00:00.000Z",
+        "updatedAt": "2026-10-22T09:00:00.000Z",
+        "trashedAt": "2026-10-25T10:15:00.000Z",
+        "purgeAfter": "2026-11-24T10:15:00.000Z"
+      },
+      {
+        "id": "fld_old00000000000000001",
+        "type": "folder",
+        "name": "ảnh cũ",
+        "parentId": null,
+        "status": "ready",
+        "moving": false,
+        "publicUrl": null,
+        "thumbnailUrl": null,
+        "createdAt": "2026-10-19T09:00:00.000Z",
+        "updatedAt": "2026-10-19T09:00:00.000Z",
+        "trashedAt": "2026-10-26T14:40:00.000Z",
+        "purgeAfter": "2026-11-25T14:40:00.000Z"
+      }
+    ],
+    "nextCursor": null
+  }
+}

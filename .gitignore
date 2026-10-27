@@ -18,6 +18,8 @@ services/workers/layers/sharp/nodejs/
 .env
 .env.*
 !.env.example
+# Cấu hình dev dùng chung, chỉ chứa giá trị VITE_* không bí mật
+!apps/web/.env.development
 *.pem
 *.key
 

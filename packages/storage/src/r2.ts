@@ -72,6 +72,14 @@ export function attachmentDisposition(filename: string): string {
   return `attachment; filename*=UTF-8''${encoded}`;
 }
 
+/** HTML/SVG/JS công khai trên r2.dev có thể bị lợi dụng làm trang lừa đảo → luôn tải về (mục 4.2). */
+export function forcesAttachment(contentType: string): boolean {
+  const type = contentType.split(";")[0]!.trim().toLowerCase();
+  return /^(text\/html|application\/xhtml\+xml|image\/svg\+xml|(text|application)\/(x-)?javascript)$/.test(
+    type,
+  );
+}
+
 const isNotFound = (err: unknown) => {
   const e = err as { name?: string; $metadata?: { httpStatusCode?: number } };
   return e.name === "NotFound" || e.name === "NoSuchKey" || e.$metadata?.httpStatusCode === 404;
@@ -209,7 +217,15 @@ export function createR2Adapter(opts: R2AdapterOptions): StorageAdapter {
       // Upload tự chia multipart khi stream lớn; R2 bắt buộc các phần cùng kích thước nên cố định PART_SIZE.
       await new Upload({
         client,
-        params: { Bucket: bucket, Key: key, Body: body, ContentType: contentType },
+        params: {
+          Bucket: bucket,
+          Key: key,
+          Body: body,
+          ContentType: contentType,
+          // Worker chuyển kho ghi thẳng vào bucket public nên phải tự thêm header này
+          ContentDisposition:
+            location === "r2-public" && forcesAttachment(contentType) ? "attachment" : undefined,
+        },
         partSize: PART_SIZE,
         queueSize: 4,
       }).done();

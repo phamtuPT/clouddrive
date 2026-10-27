@@ -12,7 +12,8 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     getIdToken().then((token) => setState(token ? "in" : "out"));
   }, []);
 
-  if (state === "checking") return <p className="p-8 text-gray-500">Đang kiểm tra đăng nhập…</p>;
+  if (state === "checking")
+    return <p className="p-8 text-sm text-ink-3">Đang kiểm tra đăng nhập…</p>;
   if (state === "out") return <Navigate to="/login" replace />;
   return <>{children}</>;
 }

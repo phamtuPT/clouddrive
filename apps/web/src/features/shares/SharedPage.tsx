@@ -6,6 +6,8 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { api, unwrap } from "../../api/client";
 // Import hàm định dạng ngày tháng
 import { formatDate } from "../../lib/format";
+import { Icon } from "../../components/Icon";
+import { EmptyState, PageHeader, StatusLine, Toast } from "../../components/ui";
 
 /**
  * Trang quản lý các liên kết chia sẻ của người dùng ("Đã chia sẻ") - Phụ trách: Lợi (T09w)
@@ -70,104 +72,100 @@ export function SharedPage() {
   return (
     <div>
       {/* Thông báo Toast dạng popup nổi */}
-      {toastMessage && (
-        <div className="fixed bottom-6 right-6 z-50 rounded-lg bg-gray-900 px-4 py-2.5 text-lg text-white shadow-xl">
-          {toastMessage}
-        </div>
-      )}
+      <Toast message={toastMessage} />
 
       {/* Tiêu đề trang */}
-      <div className="mb-6 border-b pb-4">
-        <h2 className="text-xl font-bold text-gray-800">Các liên kết đã chia sẻ</h2>
-        <p className="text-lg text-gray-500 mt-1">
-          Quản lý toàn bộ liên kết công khai bạn đã tạo, theo dõi số lượt tải và thu hồi quyền truy
-          cập bất kỳ lúc nào.
-        </p>
-      </div>
+      <PageHeader
+        title="Đã chia sẻ"
+        description="Quản lý toàn bộ liên kết bạn đã tạo, theo dõi số lượt tải và thu hồi quyền truy cập bất kỳ lúc nào."
+      />
 
       {/* Trạng thái tải dữ liệu */}
-      {isLoading && (
-        <p className="py-8 text-center text-sm text-gray-500">Đang tải danh sách chia sẻ...</p>
-      )}
-      {error && <p className="py-8 text-center text-sm text-red-600">Lỗi: {error.message}</p>}
+      <StatusLine loading={isLoading && "Đang tải danh sách chia sẻ..."} error={error} />
 
       {/* Khi chưa có link nào */}
       {shares?.items && shares.items.length === 0 && (
-        <div className="rounded-2xl border-2 border-dashed border-gray-200 p-12 text-center">
-          <div className="text-4xl mb-2">🔗</div>
-          <p className="text-sm font-medium text-gray-600">Bạn chưa tạo liên kết chia sẻ nào</p>
-          <p className="text-lg text-gray-400 mt-1">
-            Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ
-          </p>
-        </div>
+        <EmptyState
+          icon="link"
+          title="Bạn chưa tạo liên kết chia sẻ nào"
+          hint='Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ'
+        />
       )}
 
       {/* Danh sách bảng hiển thị các liên kết */}
       {shares?.items && shares.items.length > 0 && (
-        <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm">
-          <table className="w-full text-left text-lg">
-            <thead className="border-b bg-gray-50 text-gray-500 font-medium">
+        <div className="card overflow-x-auto">
+          <table className="w-full text-left text-sm">
+            <thead className="table-head">
               <tr>
-                <th className="py-3 px-4">Mã liên kết</th>
-                <th className="py-3 px-4">Thời hạn</th>
-                <th className="py-3 px-4">Lượt tải</th>
-                <th className="py-3 px-4">Mật khẩu</th>
-                <th className="py-3 px-4">Ngày tạo</th>
-                <th className="py-3 px-4 text-right">Thao tác</th>
+                <th className="px-4 py-3">Tệp / Mã liên kết</th>
+                <th className="px-4 py-3">Thời hạn</th>
+                <th className="px-4 py-3">Lượt tải</th>
+                <th className="px-4 py-3">Bảo vệ</th>
+                <th className="px-4 py-3">Ngày tạo</th>
+                <th className="px-4 py-3 text-right">Thao tác</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-gray-100">
+            <tbody className="divide-y divide-line">
               {shares.items.map((share) => (
-                <tr key={share.id} className="hover:bg-gray-50 transition">
-                  {/* Mã link và nút copy */}
-                  <td className="py-3 px-4">
-                    <div className="flex items-center gap-2">
-                      <span className="font-mono text-blue-600 font-semibold">{share.id}</span>
-                      <button
-                        onClick={() => handleCopy(share.id)}
-                        className="rounded bg-gray-100 px-2 py-0.5 text-[11px] text-gray-600 hover:bg-gray-200 cursor-pointer"
-                        title="Sao chép link"
-                      >
-                        Sao chép
-                      </button>
+                <tr key={share.id} className="transition hover:bg-muted/50">
+                  {/* Tên tệp, mã link và nút copy */}
+                  <td className="px-4 py-3">
+                    <div className="flex items-center gap-3">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line text-ink-2">
+                        <Icon name="link" />
+                      </span>
+                      <div className="min-w-0">
+                        <p className="truncate font-medium text-ink">{share.fileName}</p>
+                        <p className="font-mono text-xs text-ink-3">{share.id}</p>
+                      </div>
                     </div>
                   </td>
 
                   {/* Thời hạn */}
-                  <td className="py-3 px-4 text-gray-600">
+                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
                     {share.expiresAt ? formatDate(share.expiresAt) : "Vĩnh viễn"}
                   </td>
 
                   {/* Số lượt tải */}
-                  <td className="py-3 px-4 text-gray-600">
-                    <span className="font-semibold text-gray-800">{share.downloadCount}</span>
-                    {share.maxDownloads !== undefined
-                      ? ` / ${share.maxDownloads}`
-                      : " (không giới hạn)"}
+                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                    <span className="font-semibold text-ink">{share.downloadCount}</span>
+                    {share.maxDownloads != null ? ` / ${share.maxDownloads}` : " / ∞"}
                   </td>
 
                   {/* Có mật khẩu không */}
-                  <td className="py-3 px-4">
+                  <td className="px-4 py-3">
                     {share.hasPassword ? (
-                      <span className="rounded bg-amber-100 px-2 py-0.5 text-[10px] font-medium text-amber-800">
-                        Có mật khẩu 🔒
+                      <span className="badge badge-solid">
+                        <Icon name="lock" size={11} /> Mật khẩu
                       </span>
                     ) : (
-                      <span className="text-gray-400">Không</span>
+                      <span className="text-ink-3">Không</span>
                     )}
                   </td>
 
                   {/* Ngày tạo */}
-                  <td className="py-3 px-4 text-gray-500">{formatDate(share.createdAt)}</td>
+                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                    {formatDate(share.createdAt)}
+                  </td>
 
-                  {/* Nút thu hồi */}
-                  <td className="py-3 px-4 text-right">
-                    <button
-                      onClick={() => handleRevoke(share.id)}
-                      className="rounded-lg bg-red-50 px-2.5 py-1 text-lg font-medium text-red-600 hover:bg-red-100 transition cursor-pointer"
-                    >
-                      Thu hồi 🚫
-                    </button>
+                  {/* Nút sao chép và thu hồi */}
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <div className="flex items-center justify-end gap-1.5">
+                      <button
+                        onClick={() => handleCopy(share.id)}
+                        className="btn btn-secondary btn-sm"
+                        title="Sao chép link"
+                      >
+                        <Icon name="copy" size={14} /> Sao chép
+                      </button>
+                      <button
+                        onClick={() => handleRevoke(share.id)}
+                        className="btn btn-danger btn-sm"
+                      >
+                        <Icon name="ban" size={14} /> Thu hồi
+                      </button>
+                    </div>
                   </td>
                 </tr>
               ))}

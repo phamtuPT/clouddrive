@@ -8,6 +8,7 @@ import { useQuery, useMutation } from "@tanstack/react-query";
 import { formatBytes, formatDate } from "../../lib/format";
 // Import địa chỉ base API
 import { config } from "../../config";
+import { Icon, nodeIcon } from "../../components/Icon";
 
 // Kiểu dữ liệu phản hồi từ endpoint công khai GET /v1/public/shares/:id
 type PublicShareMeta = {
@@ -107,31 +108,35 @@ export function PublicSharePage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-100 p-4">
+    <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
       {/* Khung thẻ chính giữa màn hình */}
-      <div className="w-full max-w-md rounded-2xl bg-white p-8 shadow-xl">
+      <div className="card w-full max-w-md p-8 shadow-sm">
         {/* Biểu tượng logo dịch vụ */}
-        <div className="mb-6 text-center">
-          <div className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-2xl bg-blue-50 text-3xl">
-            ☁️
+        <div className="mb-6 flex items-center gap-2.5">
+          <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-ink text-inverse">
+            <Icon name="cloud" size={18} strokeWidth={2} />
           </div>
-          <h1 className="text-xl font-bold text-gray-800">CloudDrive File Share</h1>
-          <p className="text-lg text-gray-400 mt-0.5">Tệp được chia sẻ công khai</p>
+          <div className="leading-tight">
+            <h1 className="text-[15px] font-semibold tracking-tight text-ink">CloudDrive</h1>
+            <p className="text-xs text-ink-3">Tệp được chia sẻ với bạn</p>
+          </div>
         </div>
 
         {/* Trạng thái đang tải dữ liệu */}
         {isLoading && (
-          <div className="py-8 text-center text-sm text-gray-500">
-            Đang kiểm tra thông tin liên kết...
-          </div>
+          <p className="flex items-center justify-center gap-2 py-10 text-sm text-ink-3">
+            <Icon name="loader" /> Đang kiểm tra thông tin liên kết...
+          </p>
         )}
 
         {/* Trạng thái lỗi không tải được link (hết hạn, bị xoá, 404) */}
         {queryError && (
-          <div className="rounded-xl bg-red-50 p-4 text-center">
-            <div className="text-3xl mb-2">🚫</div>
-            <p className="text-sm font-semibold text-red-700">{queryError.message}</p>
-            <p className="mt-1 text-lg text-red-500">
+          <div className="rounded-xl border border-ink p-6 text-center">
+            <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center bg-ink text-inverse">
+              <Icon name="ban" size={20} />
+            </div>
+            <p className="text-sm font-semibold text-ink">{queryError.message}</p>
+            <p className="mt-1 text-sm text-ink-2">
               Vui lòng liên hệ người gửi để nhận liên kết mới.
             </p>
           </div>
@@ -141,44 +146,52 @@ export function PublicSharePage() {
         {shareMeta && (
           <div>
             {/* Thẻ hiển thị thông tin tệp */}
-            <div className="mb-6 rounded-xl border border-gray-100 bg-gray-50 p-4">
+            <div className="mb-6 rounded-xl border border-line bg-muted/50 p-4">
               <div className="flex items-center gap-3">
-                <span className="text-3xl">📄</span>
-                <div className="truncate">
+                <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-ink-2">
+                  <Icon
+                    name={nodeIcon({
+                      type: "file",
+                      name: shareMeta.fileName,
+                      mimeType: shareMeta.mimeType,
+                    })}
+                    size={20}
+                  />
+                </span>
+                <div className="min-w-0">
                   <h3
-                    className="font-semibold text-gray-800 truncate text-sm"
+                    className="truncate text-sm font-semibold text-ink"
                     title={shareMeta.fileName}
                   >
                     {shareMeta.fileName}
                   </h3>
-                  <p className="text-lg text-gray-400 mt-0.5">{formatBytes(shareMeta.sizeBytes)}</p>
+                  <p className="mt-0.5 text-xs text-ink-3">{formatBytes(shareMeta.sizeBytes)}</p>
                 </div>
               </div>
 
               {/* Thông tin thời hạn và lượt tải còn lại */}
-              <div className="mt-4 border-t border-gray-200/60 pt-3 space-y-1 text-lg text-gray-500">
-                {shareMeta.expiresAt && (
-                  <div className="flex justify-between">
-                    <span>Hạn sử dụng:</span>
-                    <span className="font-medium text-gray-700">
-                      {formatDate(shareMeta.expiresAt)}
-                    </span>
-                  </div>
-                )}
-                {shareMeta.remainingDownloads !== null && (
-                  <div className="flex justify-between">
-                    <span>Lượt tải còn lại:</span>
-                    <span className="font-medium text-gray-700">
-                      {shareMeta.remainingDownloads} lượt
-                    </span>
-                  </div>
-                )}
-              </div>
+              {(shareMeta.expiresAt || shareMeta.remainingDownloads !== null) && (
+                <dl className="mt-4 space-y-1.5 border-t border-line pt-3 text-sm">
+                  {shareMeta.expiresAt && (
+                    <div className="flex justify-between">
+                      <dt className="text-ink-3">Hạn sử dụng</dt>
+                      <dd className="font-medium text-ink">{formatDate(shareMeta.expiresAt)}</dd>
+                    </div>
+                  )}
+                  {shareMeta.remainingDownloads !== null && (
+                    <div className="flex justify-between">
+                      <dt className="text-ink-3">Lượt tải còn lại</dt>
+                      <dd className="font-medium text-ink">{shareMeta.remainingDownloads} lượt</dd>
+                    </div>
+                  )}
+                </dl>
+              )}
             </div>
 
             {/* Thông báo lỗi khi nhập sai mật khẩu hoặc bị khoá */}
             {errorMessage && (
-              <div className="mb-4 rounded-lg bg-red-50 p-3 text-lg text-red-600 font-medium">
+              <div className="alert alert-error mb-4">
+                <Icon name="alert" className="mt-0.5" />
                 {errorMessage}
               </div>
             )}
@@ -188,18 +201,19 @@ export function PublicSharePage() {
               {/* Nếu tệp yêu cầu mật khẩu bảo vệ */}
               {shareMeta.requiresPassword && (
                 <div>
-                  <label className="mb-1 block text-lg font-semibold text-gray-700">
-                    Nhập mật khẩu để tải tệp 🔒:
+                  <label className="label flex items-center gap-1.5" htmlFor="share-password">
+                    <Icon name="lock" size={12} /> Mật khẩu để tải tệp
                   </label>
                   <input
+                    id="share-password"
                     type="password"
                     required
                     placeholder="Mật khẩu do người gửi cung cấp"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    className="w-full rounded-lg border border-gray-300 p-2.5 text-lg text-gray-800 focus:border-blue-500 focus:outline-none"
+                    className="field py-2.5"
                   />
-                  <p className="mt-1 text-[11px] text-gray-400">
+                  <p className="mt-1 text-xs text-ink-3">
                     Lưu ý: Nhập sai quá 10 lần liên kết sẽ bị khoá 15 phút.
                   </p>
                 </div>
@@ -209,14 +223,16 @@ export function PublicSharePage() {
               <button
                 type="submit"
                 disabled={downloadMutation.isPending}
-                className="w-full rounded-xl bg-blue-600 py-3 text-sm font-semibold text-white shadow-md hover:bg-blue-700 disabled:opacity-50 transition cursor-pointer"
+                className="btn btn-primary w-full py-2.5"
               >
-                {downloadMutation.isPending ? "Đang xử lý tải xuống..." : "Tải xuống tệp ⬇"}
+                <Icon name={downloadMutation.isPending ? "loader" : "download"} />
+                {downloadMutation.isPending ? "Đang xử lý tải xuống..." : "Tải xuống tệp"}
               </button>
             </form>
           </div>
         )}
       </div>
+      <p className="mt-6 text-xs text-ink-3">Được chia sẻ an toàn qua CloudDrive</p>
     </div>
   );
 }
