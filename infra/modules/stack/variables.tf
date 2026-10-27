@@ -31,6 +31,24 @@ variable "google_client_secret" {
   sensitive = true
 }
 
+variable "cloudflare_account_id" {
+  description = "Để trống thì chưa bật R2 (tệp công khai tạm lưu trên S3)"
+  type        = string
+  default     = ""
+}
+
+variable "r2_access_key_id" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
+
+variable "r2_secret_access_key" {
+  type      = string
+  default   = ""
+  sensitive = true
+}
+
 variable "budget_email" {
   description = "Để trống thì không tạo budget (budget tính cả tài khoản, chỉ cần ở một môi trường)"
   type        = string

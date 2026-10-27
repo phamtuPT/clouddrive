@@ -106,8 +106,17 @@ Cần `google_redirect_uri` từ bước 4.
 
 ## 7. Sau này
 
-- **R2 (T12, tuần 2):** bật R2 trên Cloudflare (cần khai báo phương thức thanh toán), tạo API token,
-  thêm provider `cloudflare` và gọi module `r2` trong `infra/modules/stack`, rồi đổi `r2.enabled = true`.
+- **R2 (T12):** chưa điền `cloudflare_account_id` thì R2 tắt, tệp công khai tạm lưu trên S3. Để bật:
+  1. Cloudflare dashboard → **R2** → bật R2 (cần khai báo phương thức thanh toán; gói miễn phí 10 GB).
+     Ghi lại **Account ID** (cột phải của trang R2).
+  2. **My Profile → API Tokens → Create Token** → mẫu *Custom*, quyền **Account · Workers R2 Storage · Edit**.
+     Token này cho Terraform tạo bucket: GitHub Secret `CLOUDFLARE_API_TOKEN`, trên máy `$env:CLOUDFLARE_API_TOKEN="..."`.
+  3. **R2 → Manage R2 API Tokens → Create API token** → quyền **Object Read & Write**, áp dụng cho mọi bucket.
+     Đây là khoá S3 cho Lambda: GitHub Secrets `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`;
+     trên máy `$env:TF_VAR_r2_access_key_id="..."`, `$env:TF_VAR_r2_secret_access_key="..."`.
+     Terraform lưu cặp khoá này vào SSM `/clouddrive-{env}/r2-credentials`.
+  4. Điền `cloudflare_account_id` trong `infra/envs/dev/terraform.tfvars` (không bí mật), `terraform apply`.
+     Output `r2_public_base_url` là địa chỉ `https://pub-….r2.dev` của bucket công khai.
 - **Message kẹt trong DLQ:** xem log CloudWatch của hàm worker, sửa lỗi, rồi chuyển lại hàng đợi chính:
 
   ```powershell

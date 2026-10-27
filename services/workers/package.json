@@ -9,12 +9,14 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@aws-sdk/lib-dynamodb": "^3.1152.0",
     "@clouddrive/contracts": "workspace:*",
     "@clouddrive/core": "workspace:*",
     "@clouddrive/storage": "workspace:*"
   },
   "devDependencies": {
     "@types/aws-lambda": "^8.10.164",
-    "aws-sdk-client-mock": "^4.1.0"
+    "aws-sdk-client-mock": "^4.1.0",
+    "sharp": "^0.35.5"
   }
 }

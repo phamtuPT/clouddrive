@@ -38,3 +38,8 @@ output "table_name" {
 output "private_bucket" {
   value = module.storage.bucket_name
 }
+
+output "r2_public_base_url" {
+  description = "Rỗng khi chưa bật R2"
+  value       = local.r2_enabled ? module.r2[0].public_base_url : ""
+}

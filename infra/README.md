@@ -35,6 +35,7 @@ Sau khi bật tự deploy, chỉ cần đẩy code lên `main`: `.github/workflo
 | auth       | Cognito User Pool + Hosted UI + Google (khi có client id) + trigger gộp tài khoản                                            |
 | api        | API Gateway REST từ OpenAPI, stage, throttle, Usage Plan 10 rps / 10.000 yêu cầu/tháng                                       |
 | monitoring | Budget 10 USD (khi có email), cảnh báo DLQ                                                                                   |
+| r2         | Khi có `cloudflare_account_id`: R2 `clouddrive-{env}-public` (r2.dev, CORS, huỷ multipart dở) + `-trash`, khoá S3 vào SSM    |
 
 ## Quy tắc
 
