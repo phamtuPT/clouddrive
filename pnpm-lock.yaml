@@ -392,6 +392,12 @@ importers:
 
   services/workers:
     dependencies:
+      '@aws-lambda-powertools/idempotency':
+        specifier: ^2.36.0
+        version: 2.36.0(@aws-sdk/client-dynamodb@3.1152.0)(@aws-sdk/lib-dynamodb@3.1152.0(@aws-sdk/client-dynamodb@3.1152.0))
+      '@aws-sdk/client-dynamodb':
+        specifier: ^3.1152.0
+        version: 3.1152.0
       '@aws-sdk/lib-dynamodb':
         specifier: ^3.1152.0
         version: 3.1152.0(@aws-sdk/client-dynamodb@3.1152.0)
@@ -489,6 +495,29 @@ packages:
 
   '@aws-lambda-powertools/commons@2.36.0':
     resolution: {integrity: sha512-rYkMu22qpi9wVWCcj51qMj2eKIFyxzpG5Rsasckjq6MPNzafLk/0G/VhFUY536gjWsgwVKZDuM3jMOsdVJFChw==}
+
+  '@aws-lambda-powertools/idempotency@2.36.0':
+    resolution: {integrity: sha512-TRL5Jcg+ufrnrAPqWJcsNRbBWTN+TJEXEg11jDD4b2hlVA8Jp3zE09o2p8sl7tmd+qJUMNlWguSyslWP/GYBSg==}
+    peerDependencies:
+      '@aws-sdk/client-dynamodb': '>=3.x'
+      '@aws-sdk/lib-dynamodb': '>=3.x'
+      '@middy/core': 4.x || 5.x || 6.x || 7.x
+      '@redis/client': ^6.3.0
+      '@valkey/valkey-glide': ^2.5.3
+    peerDependenciesMeta:
+      '@aws-sdk/client-dynamodb':
+        optional: true
+      '@aws-sdk/lib-dynamodb':
+        optional: true
+      '@middy/core':
+        optional: true
+      '@redis/client':
+        optional: true
+      '@valkey/valkey-glide':
+        optional: true
+
+  '@aws-lambda-powertools/jmespath@2.36.0':
+    resolution: {integrity: sha512-Zs0gZDamR59Yf5Hf2B3p5QPXeR8/Z7yjSHkU8C3Oc3xpISJIltZCZZ9VLNCzn6EQWegPPnIR/m7oDS+8hmRzsQ==}
 
   '@aws-lambda-powertools/logger@2.36.0':
     resolution: {integrity: sha512-NQrZd6bJNw2CL7DlwU7ta6ktxGIbvyga8znuHRlIAAqRjkpC8pYtfXkYDUEQZGqhTeVS6+tU3YxszHuOB/1nkg==}
@@ -3006,6 +3035,18 @@ snapshots:
   '@aws-lambda-powertools/commons@2.36.0':
     dependencies:
       '@aws/lambda-invoke-store': 0.3.0
+
+  '@aws-lambda-powertools/idempotency@2.36.0(@aws-sdk/client-dynamodb@3.1152.0)(@aws-sdk/lib-dynamodb@3.1152.0(@aws-sdk/client-dynamodb@3.1152.0))':
+    dependencies:
+      '@aws-lambda-powertools/commons': 2.36.0
+      '@aws-lambda-powertools/jmespath': 2.36.0
+    optionalDependencies:
+      '@aws-sdk/client-dynamodb': 3.1152.0
+      '@aws-sdk/lib-dynamodb': 3.1152.0(@aws-sdk/client-dynamodb@3.1152.0)
+
+  '@aws-lambda-powertools/jmespath@2.36.0':
+    dependencies:
+      '@aws-lambda-powertools/commons': 2.36.0
 
   '@aws-lambda-powertools/logger@2.36.0':
     dependencies:
