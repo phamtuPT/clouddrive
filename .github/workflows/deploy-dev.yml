@@ -87,7 +87,10 @@ jobs:
           aws s3 sync apps/web/dist "s3://$BUCKET" --delete --exclude index.html \
             --cache-control "public,max-age=31536000,immutable"
           aws s3 cp apps/web/dist/index.html "s3://$BUCKET/index.html" --cache-control "no-cache"
-          aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths /index.html
+          # Rỗng khi chưa bật CloudFront (web_cdn_enabled = false)
+          if [ -n "$DIST_ID" ]; then
+            aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths /index.html
+          fi
 
       - name: Tóm tắt
         run: |

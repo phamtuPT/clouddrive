@@ -14,6 +14,12 @@ variable "protect_data" {
   default     = false
 }
 
+variable "web_cdn_enabled" {
+  description = "false khi account chưa được AWS cho tạo CloudFront; web khi đó chạy ở localhost"
+  type        = bool
+  default     = true
+}
+
 variable "extra_callback_urls" {
   description = "URL đăng nhập thêm ngoài CloudFront, ví dụ http://localhost:5173/ cho dev"
   type        = list(string)

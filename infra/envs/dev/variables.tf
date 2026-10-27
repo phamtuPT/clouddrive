@@ -12,6 +12,11 @@ variable "protect_data" {
   default = false
 }
 
+variable "web_cdn_enabled" {
+  type    = bool
+  default = true
+}
+
 variable "extra_callback_urls" {
   type    = list(string)
   default = []

@@ -1,4 +1,5 @@
 # Web tĩnh: S3 riêng tư + CloudFront (OAC). SPA: 403/404 → /index.html mã 200.
+# cdn_enabled = false: chưa tạo CloudFront (account chưa được AWS xác minh), web chạy ở fallback_url.
 resource "aws_s3_bucket" "web" {
   bucket        = "${var.name}-web-${var.account_id}"
   force_destroy = var.force_destroy
@@ -31,6 +32,7 @@ data "aws_cloudfront_cache_policy" "optimized" {
 }
 
 resource "aws_cloudfront_distribution" "web" {
+  count               = var.cdn_enabled ? 1 : 0
   enabled             = true
   comment             = "${var.name} web"
   default_root_object = "index.html"
@@ -78,6 +80,7 @@ resource "aws_cloudfront_distribution" "web" {
 }
 
 data "aws_iam_policy_document" "web" {
+  count = var.cdn_enabled ? 1 : 0
   statement {
     actions   = ["s3:GetObject"]
     resources = ["${aws_s3_bucket.web.arn}/*"]
@@ -88,13 +91,14 @@ data "aws_iam_policy_document" "web" {
     condition {
       test     = "StringEquals"
       variable = "AWS:SourceArn"
-      values   = [aws_cloudfront_distribution.web.arn]
+      values   = [aws_cloudfront_distribution.web[0].arn]
     }
   }
 }
 
 resource "aws_s3_bucket_policy" "web" {
+  count      = var.cdn_enabled ? 1 : 0
   bucket     = aws_s3_bucket.web.id
-  policy     = data.aws_iam_policy_document.web.json
+  policy     = data.aws_iam_policy_document.web[0].json
   depends_on = [aws_s3_bucket_public_access_block.web]
 }

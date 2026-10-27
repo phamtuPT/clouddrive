@@ -31,6 +31,7 @@ module "web" {
   name          = local.name
   account_id    = local.account_id
   force_destroy = true
+  cdn_enabled   = var.web_cdn_enabled
 }
 
 module "queues" {
@@ -78,7 +79,7 @@ module "auth" {
   source                  = "../auth"
   name                    = local.name
   domain_prefix           = "${local.name}-${local.account_id}"
-  callback_urls           = concat(["${module.web.url}/"], var.extra_callback_urls)
+  callback_urls           = distinct(concat(["${module.web.url}/"], var.extra_callback_urls))
   presignup_function_arn  = module.compute.function_arns["cognito-presignup"]
   presignup_function_name = module.compute.function_names["cognito-presignup"]
   google_client_id        = var.google_client_id
