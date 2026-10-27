@@ -60,3 +60,9 @@ variable "r2_secret_access_key" {
   default     = ""
   sensitive   = true
 }
+
+variable "alert_email" {
+  description = "Đặt qua TF_VAR_alert_email (GitHub variable ALERT_EMAIL); để trống thì dùng budget_email"
+  type        = string
+  default     = ""
+}

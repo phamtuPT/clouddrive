@@ -97,8 +97,15 @@ module "api" {
 }
 
 module "monitoring" {
-  source       = "../monitoring"
-  name         = local.name
-  budget_email = var.budget_email
-  dlq_names    = module.queues.dlq_names
+  source         = "../monitoring"
+  name           = local.name
+  region         = local.region
+  budget_email   = var.budget_email
+  alert_email    = var.alert_email != "" ? var.alert_email : var.budget_email
+  function_names = module.compute.function_names
+  api_name       = local.name
+  api_stage      = var.env
+  table_name     = module.database.table_name
+  queue_names    = module.queues.queue_names
+  dlq_names      = module.queues.dlq_names
 }

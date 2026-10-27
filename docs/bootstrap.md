@@ -52,6 +52,9 @@ Ghi lại hai output:
 | `deploy_role_arn` | GitHub → Settings → Secrets and variables → Actions → **Variables** → `AWS_DEPLOY_ROLE_ARN` |
 
 Thêm luôn GitHub variable `BUDGET_EMAIL` = email nhận cảnh báo chi phí (ngưỡng 10 USD).
+Cảnh báo CloudWatch (lỗi Lambda, throttle, API 5xx, DLQ) gửi qua SNS tới `ALERT_EMAIL`; không đặt thì dùng
+`BUDGET_EMAIL`. Sau lần apply đầu, AWS gửi email **"AWS Notification - Subscription Confirmation"** — bấm
+**Confirm subscription** thì mới nhận được cảnh báo. Dashboard: output `dashboard_url`.
 
 `infra/bootstrap/terraform.tfstate` nằm trên máy bạn và **không commit** (đã có trong `.gitignore`).
 Đừng xoá file này: nếu mất, phải import lại bằng tay.

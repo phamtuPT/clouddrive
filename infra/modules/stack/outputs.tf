@@ -43,3 +43,7 @@ output "r2_public_base_url" {
   description = "Rỗng khi chưa bật R2"
   value       = local.r2_enabled ? module.r2[0].public_base_url : ""
 }
+
+output "dashboard_url" {
+  value = module.monitoring.dashboard_url
+}

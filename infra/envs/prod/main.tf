@@ -30,6 +30,7 @@ module "stack" {
   google_client_id      = var.google_client_id
   google_client_secret  = var.google_client_secret
   budget_email          = var.budget_email
+  alert_email           = var.alert_email
   cloudflare_account_id = var.cloudflare_account_id
   r2_access_key_id      = var.r2_access_key_id
   r2_secret_access_key  = var.r2_secret_access_key

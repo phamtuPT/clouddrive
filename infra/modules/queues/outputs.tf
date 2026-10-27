@@ -10,3 +10,7 @@ output "queue_arns" {
 output "dlq_names" {
   value = { for k, q in aws_sqs_queue.dlq : k => q.name }
 }
+
+output "queue_names" {
+  value = { for k, q in aws_sqs_queue.main : k => q.name }
+}

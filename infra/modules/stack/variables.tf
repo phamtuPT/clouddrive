@@ -61,6 +61,12 @@ variable "budget_email" {
   default     = ""
 }
 
+variable "alert_email" {
+  description = "Email nhận cảnh báo CloudWatch; để trống thì dùng budget_email"
+  type        = string
+  default     = ""
+}
+
 variable "log_level" {
   type    = string
   default = "INFO"
