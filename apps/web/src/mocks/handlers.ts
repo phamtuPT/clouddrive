@@ -1,7 +1,6 @@
 // Giả lập API bằng MSW, đọc phản hồi mẫu từ packages/contracts/mocks.
 // Hỗ trợ lưu trữ trạng thái vào localStorage để khi người dùng F5 tải lại trang, dữ liệu test không bị mất.
 import getDeveloperUsage from "@clouddrive/contracts/mocks/getDeveloperUsage.json";
-import getNode from "@clouddrive/contracts/mocks/getNode.json";
 import getUsage from "@clouddrive/contracts/mocks/getUsage.json";
 import listApiKeys from "@clouddrive/contracts/mocks/listApiKeys.json";
 import listNodes from "@clouddrive/contracts/mocks/listNodes.json";
