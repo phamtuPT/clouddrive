@@ -1,25 +1,152 @@
 // Bản cài đặt StorageAdapter cho Amazon S3 — Minh (T06).
-import { notImplemented } from "@clouddrive/core";
+import type { Readable } from "node:stream";
+import {
+  AbortMultipartUploadCommand,
+  CompleteMultipartUploadCommand,
+  CopyObjectCommand,
+  CreateMultipartUploadCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListPartsCommand,
+  PutObjectCommand,
+  S3Client,
+  UploadPartCommand,
+} from "@aws-sdk/client-s3";
+import { Upload } from "@aws-sdk/lib-storage";
+import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
+import { env } from "@clouddrive/core";
 import type { StorageAdapter } from "./adapter";
+import type { PartInfo } from "./adapter";
 
 export type S3AdapterOptions = { bucket: string };
 
 export function createS3Adapter(opts: S3AdapterOptions): StorageAdapter {
-  void opts;
+  const client = new S3Client({});
   return {
     location: "s3",
-    presignPut: async () => notImplemented("s3.presignPut"),
-    createMultipart: async () => notImplemented("s3.createMultipart"),
-    presignPart: async () => notImplemented("s3.presignPart"),
-    listParts: async () => notImplemented("s3.listParts"),
-    completeMultipart: async () => notImplemented("s3.completeMultipart"),
-    abortMultipart: async () => notImplemented("s3.abortMultipart"),
-    head: async () => notImplemented("s3.head"),
-    presignGet: async () => notImplemented("s3.presignGet"),
+    presignPut: (key, options) =>
+      getSignedUrl(
+        client,
+        new PutObjectCommand({
+          Bucket: opts.bucket,
+          Key: key,
+          ContentType: options.contentType,
+          ContentDisposition: options.contentDisposition,
+        }),
+        { expiresIn: options.expiresIn, signableHeaders: new Set(["content-type"]) },
+      ),
+    createMultipart: async (key, contentType) => {
+      const { UploadId } = await client.send(
+        new CreateMultipartUploadCommand({
+          Bucket: opts.bucket,
+          Key: key,
+          ContentType: contentType,
+        }),
+      );
+      if (!UploadId) throw new Error(`S3 không trả UploadId cho ${key}`);
+      return UploadId;
+    },
+    presignPart: (key, uploadId, partNumber, expiresIn) =>
+      getSignedUrl(
+        client,
+        new UploadPartCommand({
+          Bucket: opts.bucket,
+          Key: key,
+          UploadId: uploadId,
+          PartNumber: partNumber,
+        }),
+        { expiresIn },
+      ),
+    listParts: async (key, uploadId) => {
+      const parts: PartInfo[] = [];
+      let marker: string | undefined;
+      do {
+        const page = await client.send(
+          new ListPartsCommand({
+            Bucket: opts.bucket,
+            Key: key,
+            UploadId: uploadId,
+            PartNumberMarker: marker,
+          }),
+        );
+        for (const part of page.Parts ?? []) {
+          if (part.PartNumber && part.ETag)
+            parts.push({ partNumber: part.PartNumber, etag: part.ETag, size: part.Size ?? 0 });
+        }
+        marker = page.IsTruncated ? page.NextPartNumberMarker : undefined;
+      } while (marker !== undefined);
+      return parts;
+    },
+    completeMultipart: async (key, uploadId, parts) => {
+      await client.send(
+        new CompleteMultipartUploadCommand({
+          Bucket: opts.bucket,
+          Key: key,
+          UploadId: uploadId,
+          MultipartUpload: {
+            Parts: parts
+              .sort((a, b) => a.partNumber - b.partNumber)
+              .map((part) => ({ PartNumber: part.partNumber, ETag: part.etag })),
+          },
+        }),
+      );
+    },
+    abortMultipart: async (key, uploadId) => {
+      await client.send(
+        new AbortMultipartUploadCommand({ Bucket: opts.bucket, Key: key, UploadId: uploadId }),
+      );
+    },
+    head: async (key) => {
+      try {
+        const result = await client.send(new HeadObjectCommand({ Bucket: opts.bucket, Key: key }));
+        return { size: result.ContentLength ?? 0, contentType: result.ContentType };
+      } catch (error) {
+        const e = error as { name?: string; $metadata?: { httpStatusCode?: number } };
+        if (e.name === "NotFound" || e.name === "NoSuchKey" || e.$metadata?.httpStatusCode === 404)
+          return null;
+        throw error;
+      }
+    },
+    presignGet: (key, options) =>
+      getSignedUrl(
+        client,
+        new GetObjectCommand({
+          Bucket: opts.bucket,
+          Key: key,
+          ResponseContentDisposition: options.downloadName
+            ? `attachment; filename="${options.downloadName.replace(/"/g, "")}"`
+            : undefined,
+        }),
+        { expiresIn: options.expiresIn },
+      ),
     publicUrl: () => null,
-    getStream: async () => notImplemented("s3.getStream"),
-    putStream: async () => notImplemented("s3.putStream"),
-    copyFrom: async () => notImplemented("s3.copyFrom"),
-    delete: async () => notImplemented("s3.delete"),
+    getStream: async (key) => {
+      const result = await client.send(new GetObjectCommand({ Bucket: opts.bucket, Key: key }));
+      if (!result.Body) throw new Error(`S3 trả body rỗng cho ${key}`);
+      return result.Body as Readable;
+    },
+    putStream: async (key, body, contentType) => {
+      await new Upload({
+        client,
+        params: { Bucket: opts.bucket, Key: key, Body: body, ContentType: contentType },
+      }).done();
+    },
+    copyFrom: async (source, destKey) => {
+      const sourceBucket =
+        source.location === "s3"
+          ? opts.bucket
+          : env(source.location === "r2-public" ? "R2_PUBLIC_BUCKET" : "R2_TRASH_BUCKET");
+      await client.send(
+        new CopyObjectCommand({
+          Bucket: opts.bucket,
+          Key: destKey,
+          CopySource: `${sourceBucket}/${source.key}`,
+        }),
+      );
+    },
+    delete: async (key) => {
+      await client.send(new DeleteObjectCommand({ Bucket: opts.bucket, Key: key }));
+    },
   };
 }

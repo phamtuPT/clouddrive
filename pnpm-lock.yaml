@@ -346,6 +346,9 @@ importers:
 
   services/api:
     dependencies:
+      '@aws-sdk/lib-dynamodb':
+        specifier: ^3.1152.0
+        version: 3.1152.0(@aws-sdk/client-dynamodb@3.1152.0)
       '@clouddrive/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
@@ -355,6 +358,9 @@ importers:
       '@clouddrive/storage':
         specifier: workspace:*
         version: link:../../packages/storage
+      bcryptjs:
+        specifier: ^3.0.2
+        version: 3.0.3
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -1797,6 +1803,10 @@ packages:
 
   base64-js@1.5.1:
     resolution: {integrity: sha512-AKpaYlHn8t4SVbOHCy+b5+KKgvR4vrsD8vbvrbiQJps7fKDTkjkDry6ji0rUJjC0kzbNePLwzxq8iypo41qeWA==}
+
+  bcryptjs@3.0.3:
+    resolution: {integrity: sha512-GlF5wPWnSa/X5LKM1o0wz0suXIINz1iHRLvTS+sLyi7XPbe5ycmYI3DlZqVGZZtDgl4DmasFg7gOB3JYbphV5g==}
+    hasBin: true
 
   bowser@2.14.1:
     resolution: {integrity: sha512-tzPjzCxygAKWFOJP011oxFHs57HzIhOEracIgAePE4pqB3LikALKnSzUyU4MGs9/iCEUuHlAJTjTc5M+u7YEGg==}
@@ -4253,6 +4263,8 @@ snapshots:
   balanced-match@4.0.4: {}
 
   base64-js@1.5.1: {}
+
+  bcryptjs@3.0.3: {}
 
   bowser@2.14.1: {}
 
