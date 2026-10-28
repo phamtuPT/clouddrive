@@ -15,7 +15,7 @@ import {
 } from "@aws-sdk/client-s3";
 import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
-import { env } from "@clouddrive/core";
+import { flag } from "@clouddrive/core";
 import type { StorageAdapter } from "./adapter";
 import type { PartInfo } from "./adapter";
 
@@ -133,15 +133,15 @@ export function createS3Adapter(opts: S3AdapterOptions): StorageAdapter {
       }).done();
     },
     copyFrom: async (source, destKey) => {
-      const sourceBucket =
-        source.location === "s3"
-          ? opts.bucket
-          : env(source.location === "r2-public" ? "R2_PUBLIC_BUCKET" : "R2_TRASH_BUCKET");
+      // S3 không đọc được bucket R2: khác nhà cung cấp thì bên gọi phải stream (getStream → putStream).
+      // R2 tắt thì "r2-*" cũng nằm trong bucket S3 này (xem factory.ts).
+      if (source.location !== "s3" && flag("R2_ENABLED"))
+        throw new Error("copyFrom chỉ dùng khi cùng nhà cung cấp; R2 → S3 phải stream");
       await client.send(
         new CopyObjectCommand({
           Bucket: opts.bucket,
           Key: destKey,
-          CopySource: `${sourceBucket}/${source.key}`,
+          CopySource: `${opts.bucket}/${encodeURIComponent(source.key).replace(/%2F/g, "/")}`,
         }),
       );
     },

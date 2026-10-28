@@ -4,9 +4,12 @@ import { z } from "zod";
 import { MAX_FILE_SIZE, PART_SIZE } from "@clouddrive/contracts";
 import {
   AppError,
+  assertFolder,
   createRouter,
+  deleteNode,
   getNode,
   putNode,
+  toNode,
   updateNode,
   reserveQuota,
   releaseReservation,
@@ -37,26 +40,12 @@ const find = async (uid: string, id: string) => {
   return item;
 };
 const expires = () => new Date(Date.now() + 900000).toISOString();
-const nodeView = (item: NodeItem) => ({
-  id: item.id,
-  type: item.type,
-  name: item.name,
-  parentId: item.parentId,
-  status: item.status,
-  moving: item.moving,
-  sizeBytes: item.sizeBytes,
-  mimeType: item.mimeType,
-  visibility: item.visibility,
-  publicUrl: item.publicUrl ?? null,
-  thumbnailUrl: item.thumbnailUrl ?? null,
-  createdAt: item.createdAt,
-  updatedAt: item.updatedAt,
-});
 
 export const handler = createRouter({
   "POST /files/upload-url": async (ctx) => {
     const uid = userId(ctx);
     const body = request.parse(ctx.body);
+    await assertFolder(uid, body.parentId);
     await reserveQuota(uid, body.sizeBytes);
     const id = randomUUID();
     const createdAt = new Date().toISOString();
@@ -146,20 +135,21 @@ export const handler = createRouter({
     const uid = userId(ctx);
     const item = await find(uid, ctx.params.id!);
     if (item.status !== "pending") return null;
-    if (item.uploadId && item.storageKey && item.location)
-      await getAdapter(item.location).abortMultipart(item.storageKey, item.uploadId);
+    if (item.storageKey && item.location) {
+      const adapter = getAdapter(item.location);
+      if (item.uploadId) await adapter.abortMultipart(item.storageKey, item.uploadId);
+      // upload single có thể đã PUT xong đối tượng trước khi bị huỷ
+      else await adapter.delete(item.storageKey);
+    }
+    // Xoá hẳn node (kể cả mục JOB#PENDING trên GSI2) để purge-job không trả quota lần nữa
+    await deleteNode(uid, item.id);
     await releaseReservation(uid, item.reservedBytes ?? item.sizeBytes ?? 0);
-    await updateNode(uid, item.id, {
-      status: "trashed",
-      reservedBytes: 0,
-      updatedAt: new Date().toISOString(),
-    });
     return null;
   },
   "POST /files/{id}/complete": async (ctx) => {
     const uid = userId(ctx);
     const item = await find(uid, ctx.params.id!);
-    if (item.status === "ready") return nodeView(item);
+    if (item.status === "ready") return toNode(item);
     if (!item.storageKey || !item.location)
       throw new AppError("UPLOAD_INCOMPLETE", "Upload thiếu thông tin kho");
     const adapter = getAdapter(item.location);
@@ -190,7 +180,7 @@ export const handler = createRouter({
       GSI2PK: undefined,
       GSI2SK: undefined,
     });
-    return nodeView(ready);
+    return toNode(ready);
   },
   "GET /files/{id}/download-url": async (ctx) => {
     const uid = userId(ctx);
