@@ -56,17 +56,36 @@ function evaluate(expr: string, item: Item, names: Item, values: Item): unknown 
 
 function checkCondition(condition: string | undefined, item: Item | undefined, input: Item) {
   if (!condition) return;
+  // Như DynamoDB thật: ConditionExpression không có phép tính
+  if (/[+]|\s-\s/.test(condition))
+    throw Object.assign(new Error(`Invalid ConditionExpression: ${condition}`), {
+      name: "ValidationException",
+    });
   const names = (input.ExpressionAttributeNames ?? {}) as Item;
   const values = (input.ExpressionAttributeValues ?? {}) as Item;
-  if (condition === "attribute_not_exists(PK)" && item) throw conditionFailed();
-  if (condition === "attribute_exists(PK)" && !item) throw conditionFailed();
-  const gte = /^(#\w+) >= (:\w+)$/.exec(condition);
-  if (gte && !(Number(item?.[String(names[gte[1]!])] ?? -1) >= Number(values[gte[2]!])))
-    throw conditionFailed();
   if (condition.startsWith("revoked = :false")) {
     const max = item?.maxDownloads;
     if (item?.revoked || (typeof max === "number" && Number(item?.downloadCount) >= max))
       throw conditionFailed();
+    return;
+  }
+  const field = (token: string) => (token.startsWith("#") ? String(names[token]) : token);
+  for (const clause of condition.split(" AND ")) {
+    const notExists = /^attribute_not_exists\((\S+)\)$/.exec(clause);
+    const exists = /^attribute_exists\((\S+)\)$/.exec(clause);
+    const compare = /^(\S+) (=|>=) (:\w+)$/.exec(clause);
+    const ok = notExists
+      ? item?.[field(notExists[1]!)] === undefined
+      : exists
+        ? item?.[field(exists[1]!)] !== undefined
+        : compare
+          ? compare[2] === "="
+            ? item?.[field(compare[1]!)] === values[compare[3]!]
+            : Number(item?.[field(compare[1]!)] ?? -1) >= Number(values[compare[3]!])
+          : (() => {
+              throw new Error(`bảng giả chưa hiểu điều kiện: ${clause}`);
+            })();
+    if (!ok) throw conditionFailed();
   }
 }
 
@@ -126,6 +145,7 @@ vi.mock("@clouddrive/core", async (importOriginal) => ({
 
 // ---------- Kho giả: chỉ ghi lại thao tác
 const storageCalls: string[] = [];
+const objects = new Map<string, number>();
 vi.mock("@clouddrive/storage", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@clouddrive/storage")>();
   return {
@@ -134,6 +154,7 @@ vi.mock("@clouddrive/storage", async (importOriginal) => {
       ({
         location,
         presignPut: async (key: string) => `https://put/${key}`,
+        head: async (key: string) => (objects.has(key) ? { size: objects.get(key)! } : null),
         presignGet: async (key: string) => `https://get/${key}`,
         publicUrl: () => null,
         delete: async (key: string) => void storageCalls.push(`delete ${key}`),
@@ -201,6 +222,7 @@ async function readyFile(name: string, parentId: string | null, sizeBytes = 100)
 beforeEach(() => {
   table.clear();
   storageCalls.length = 0;
+  objects.clear();
   ddbMock.reset();
   lambdaMock.reset();
   ddbMock.on(GetCommand).callsFake((input: Item) => ({ Item: table.get(idOf(input.Key as Item)) }));
@@ -278,6 +300,37 @@ describe("transfer", () => {
     expect(storageCalls).toContain(`delete f/${data.fileId}/a.bin`);
     await purgeJob({ now: new Date(Date.now() + 2 * 86400000).toISOString() });
     expect(usage()?.reservedBytes).toBe(0);
+  });
+
+  it("upload → complete: chuyển phần giữ chỗ sang usedBytes", async () => {
+    const { data } = await call(transfer, "POST", "/files/upload-url", {
+      body: { name: "a.txt", sizeBytes: 100, mimeType: "x", parentId: null, visibility: "private" },
+    });
+    objects.set(`f/${data.fileId}/a.txt`, 100);
+    const done = await call(transfer, "POST", "/files/{id}/complete", {
+      params: { id: data.fileId },
+    });
+    expect(done.data.status).toBe("ready");
+    expect(usage()).toMatchObject({ usedBytes: 100, reservedBytes: 0 });
+    expect((await call(trash, "GET", "/me/usage")).data).toMatchObject({ usedBytes: 100 });
+  });
+
+  it("vượt quota → STORAGE_QUOTA_EXCEEDED, không giữ chỗ", async () => {
+    const upload = (sizeBytes: number) =>
+      call(transfer, "POST", "/files/upload-url", {
+        body: { name: "big", sizeBytes, mimeType: "x", parentId: null, visibility: "private" },
+      });
+    table.set(`${keys.userPk(USER)}|${keys.profileSk()}`, {
+      PK: keys.userPk(USER),
+      SK: keys.profileSk(),
+      quotaBytes: 1000,
+      usedBytes: 600,
+      reservedBytes: 300,
+    });
+    expect((await upload(101)).code).toBe("STORAGE_QUOTA_EXCEEDED");
+    expect(usage()?.reservedBytes).toBe(300);
+    expect((await upload(100)).status).toBe(200);
+    expect(usage()?.reservedBytes).toBe(400);
   });
 
   it("không tạo upload trong thư mục không tồn tại", async () => {

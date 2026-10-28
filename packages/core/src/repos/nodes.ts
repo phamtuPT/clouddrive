@@ -231,106 +231,98 @@ export async function deleteNode(userId: string, id: string): Promise<void> {
   await ddb().send(new DeleteCommand({ TableName: table(), Key: itemKey(userId, id) }));
 }
 
-export async function profile(userId: string): Promise<ProfileItem> {
-  const result = await ddb().send(
-    new GetCommand({ TableName: table(), Key: { PK: keys.userPk(userId), SK: keys.profileSk() } }),
-  );
-  return (
-    (result.Item as ProfileItem | undefined) ?? {
-      PK: keys.userPk(userId),
-      SK: keys.profileSk(),
-      quotaBytes: 5 * 1024 ** 3,
-      usedBytes: 0,
-      reservedBytes: 0,
-    }
-  );
-}
+const DEFAULT_QUOTA = 5 * 1024 ** 3;
+const profileKey = (userId: string) => ({ PK: keys.userPk(userId), SK: keys.profileSk() });
+type Counters = Pick<ProfileItem, "usedBytes" | "reservedBytes">;
 
-export async function reserveQuota(userId: string, size: number): Promise<void> {
-  const p = await profile(userId);
-  try {
-    await ddb().send(
-      new UpdateCommand({
-        TableName: table(),
-        Key: { PK: p.PK, SK: p.SK },
-        UpdateExpression:
-          "SET #r = if_not_exists(#r, :zero) + :size, #q = if_not_exists(#q, :quota), #u = if_not_exists(#u, :zero)",
-        ConditionExpression:
-          "if_not_exists(#u, :zero) + if_not_exists(#r, :zero) + :size <= if_not_exists(#q, :quota)",
-        ExpressionAttributeNames: { "#r": "reservedBytes", "#q": "quotaBytes", "#u": "usedBytes" },
-        ExpressionAttributeValues: { ":zero": 0, ":size": size, ":quota": 5 * 1024 ** 3 },
-      }),
-    );
-  } catch (error) {
-    if (isConditionFailed(error)) {
-      throw new AppError("STORAGE_QUOTA_EXCEEDED", "Vượt quá dung lượng lưu trữ");
-    }
-    throw error;
-  }
-}
-
-/** Trừ một bộ đếm của hồ sơ; nếu bộ đếm nhỏ hơn số cần trừ (dữ liệu lệch) thì đưa về 0 thay vì để âm. */
-async function decrementCounter(
+async function readProfile(
   userId: string,
-  field: "reservedBytes" | "usedBytes",
-  size: number,
-): Promise<void> {
-  if (size <= 0) return;
-  const Key = { PK: keys.userPk(userId), SK: keys.profileSk() };
-  try {
-    await ddb().send(
-      new UpdateCommand({
-        TableName: table(),
-        Key,
-        UpdateExpression: "SET #c = #c - :size",
-        ConditionExpression: "#c >= :size",
-        ExpressionAttributeNames: { "#c": field },
-        ExpressionAttributeValues: { ":size": size },
-      }),
-    );
-  } catch (error) {
-    if (!isConditionFailed(error)) throw error;
-    await ddb()
-      .send(
+): Promise<{ stored?: Partial<ProfileItem>; p: ProfileItem }> {
+  const result = await ddb().send(new GetCommand({ TableName: table(), Key: profileKey(userId) }));
+  const stored = result.Item as Partial<ProfileItem> | undefined;
+  return {
+    stored,
+    p: {
+      ...profileKey(userId),
+      quotaBytes: stored?.quotaBytes ?? DEFAULT_QUOTA,
+      usedBytes: stored?.usedBytes ?? 0,
+      reservedBytes: stored?.reservedBytes ?? 0,
+    },
+  };
+}
+
+export async function profile(userId: string): Promise<ProfileItem> {
+  return (await readProfile(userId)).p;
+}
+
+/**
+ * Đổi bộ đếm dung lượng theo kiểu optimistic: đọc → tính → ghi kèm điều kiện "chưa ai đổi".
+ * ConditionExpression của DynamoDB không cho phép phép tính (+, -), nên không thể
+ * kiểm tra "used + reserved + size <= quota" ngay trong lệnh ghi.
+ */
+async function updateCounters(userId: string, change: (p: ProfileItem) => Counters): Promise<void> {
+  for (let attempt = 0; attempt < 5; attempt += 1) {
+    const { stored, p } = await readProfile(userId);
+    const next = change(p);
+    const values: Record<string, unknown> = {
+      ":q": p.quotaBytes,
+      ":u": Math.max(0, next.usedBytes),
+      ":r": Math.max(0, next.reservedBytes),
+    };
+    const unchanged = (["usedBytes", "reservedBytes"] as const).map((field) => {
+      if (stored?.[field] === undefined) return `attribute_not_exists(${field})`;
+      values[`:old_${field}`] = stored[field];
+      return `${field} = :old_${field}`;
+    });
+    try {
+      await ddb().send(
         new UpdateCommand({
           TableName: table(),
-          Key,
-          UpdateExpression: "SET #c = :zero",
-          ConditionExpression: "attribute_exists(PK)",
-          ExpressionAttributeNames: { "#c": field },
-          ExpressionAttributeValues: { ":zero": 0 },
+          Key: profileKey(userId),
+          UpdateExpression:
+            "SET quotaBytes = if_not_exists(quotaBytes, :q), usedBytes = :u, reservedBytes = :r",
+          ConditionExpression: unchanged.join(" AND "),
+          ExpressionAttributeValues: values,
         }),
-      )
-      .catch((err: unknown) => {
-        if (!isConditionFailed(err)) throw err;
-      });
+      );
+      return;
+    } catch (error) {
+      if (!isConditionFailed(error)) throw error;
+      // có request khác vừa đổi hồ sơ: đọc lại và thử lại
+    }
   }
+  throw new Error(`Không cập nhật được dung lượng của ${userId}: quá nhiều ghi đồng thời`);
 }
 
-export function releaseReservation(userId: string, size: number): Promise<void> {
-  return decrementCounter(userId, "reservedBytes", size);
+export function reserveQuota(userId: string, size: number): Promise<void> {
+  return updateCounters(userId, (p) => {
+    if (p.usedBytes + p.reservedBytes + size > p.quotaBytes)
+      throw new AppError("STORAGE_QUOTA_EXCEEDED", "Vượt quá dung lượng lưu trữ");
+    return { usedBytes: p.usedBytes, reservedBytes: p.reservedBytes + size };
+  });
 }
 
-export async function commitReservation(
-  userId: string,
-  reserved: number,
-  actual: number,
-): Promise<void> {
-  const p = await profile(userId);
-  await ddb().send(
-    new UpdateCommand({
-      TableName: table(),
-      Key: { PK: p.PK, SK: p.SK },
-      UpdateExpression: "SET #r = #r - :reserved, #u = #u + :actual",
-      ConditionExpression: "#r >= :reserved AND #u + :actual <= #q",
-      ExpressionAttributeNames: { "#r": "reservedBytes", "#u": "usedBytes", "#q": "quotaBytes" },
-      ExpressionAttributeValues: { ":reserved": reserved, ":actual": actual },
-    }),
-  );
+export async function releaseReservation(userId: string, size: number): Promise<void> {
+  if (size <= 0) return;
+  await updateCounters(userId, (p) => ({
+    usedBytes: p.usedBytes,
+    reservedBytes: p.reservedBytes - size,
+  }));
 }
 
-export function decrementUsed(userId: string, size: number): Promise<void> {
-  return decrementCounter(userId, "usedBytes", size);
+export function commitReservation(userId: string, reserved: number, actual: number): Promise<void> {
+  return updateCounters(userId, (p) => ({
+    usedBytes: p.usedBytes + actual,
+    reservedBytes: p.reservedBytes - reserved,
+  }));
+}
+
+export async function decrementUsed(userId: string, size: number): Promise<void> {
+  if (size <= 0) return;
+  await updateCounters(userId, (p) => ({
+    usedBytes: p.usedBytes - size,
+    reservedBytes: p.reservedBytes,
+  }));
 }
 
 /** Mọi việc của job dọn rác có GSI2SK <= before (đọc hết các trang). */
