@@ -1,6 +1,6 @@
 // fn-shares (M4) — Minh, T09. Route khớp với các operation có x-cd-module: shares trong openapi.yaml.
 import { randomUUID } from "node:crypto";
-import { GetCommand, PutCommand, QueryCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
+import { GetCommand, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
 import {
@@ -8,11 +8,16 @@ import {
   createRouter,
   ddb,
   getNode,
+  isReachable,
+  pageLimit,
+  queryGsi1Page,
   tableName,
+  toNode,
   updateNode,
   keys,
   sendMessage,
   env,
+  type NodeItem,
 } from "@clouddrive/core";
 import { getAdapter } from "@clouddrive/storage";
 
@@ -48,7 +53,8 @@ const shareView = (share: ShareItem) => ({
   id: share.id,
   nodeId: share.nodeId,
   fileName: share.fileName,
-  link: `${env("SHARE_BASE_URL").replace(/\/$/, "")}/s/${share.id}`,
+  // SHARE_BASE_URL đã gồm "/s" (xem packages/contracts/env.md)
+  link: `${env("SHARE_BASE_URL").replace(/\/$/, "")}/${share.id}`,
   expiresAt: share.expiresAt,
   maxDownloads: share.maxDownloads,
   downloadCount: share.downloadCount,
@@ -61,6 +67,13 @@ const getShare = async (id: string) => {
     new GetCommand({ TableName: tableName(), Key: { PK: keys.sharePk(id), SK: keys.metaSk() } }),
   );
   return result.Item as ShareItem | undefined;
+};
+/** Tệp của link vẫn tải được: chưa vào thùng rác (kể cả thư mục cha), không đang chuyển kho. */
+const sharedFile = async (share: ShareItem): Promise<NodeItem> => {
+  const item = await getNode(share.userId, share.nodeId);
+  if (!item || !item.storageKey || !item.location || !(await isReachable(share.userId, item)))
+    throw new AppError("NOT_FOUND", "Tệp không còn khả dụng");
+  return item;
 };
 const assertActive = (share: ShareItem) => {
   if (share.revoked) throw new AppError("SHARE_REVOKED", "Link đã bị thu hồi");
@@ -77,7 +90,8 @@ export const handler = createRouter({
     if (!item || item.type !== "file" || item.status !== "ready")
       throw new AppError("NOT_FOUND", "Không tìm thấy tệp");
     const body = visibility.parse(ctx.body);
-    if (item.visibility === body.visibility) return item;
+    if (item.moving) throw new AppError("NODE_BUSY", "Tệp đang được chuyển kho");
+    if (item.visibility === body.visibility) return toNode(item);
     if (item.sizeBytes && item.sizeBytes > 200 * 1024 * 1024)
       throw new AppError("VISIBILITY_SIZE_LIMIT", "Tệp quá lớn để đổi chế độ");
     const updated = await updateNode(userId, item.id, {
@@ -87,16 +101,22 @@ export const handler = createRouter({
     });
     const from = item.location ?? (item.visibility === "public" ? "r2-public" : "s3");
     const to = body.visibility === "public" ? "r2-public" : "s3";
-    await sendMessage(env("MOVE_QUEUE_URL"), {
-      type: "MOVE_STORAGE",
-      nodeId: item.id,
-      userId,
-      from,
-      to,
-      reason: "VISIBILITY",
-      requestedAt: new Date().toISOString(),
-    });
-    return updated;
+    try {
+      await sendMessage(env("MOVE_QUEUE_URL"), {
+        type: "MOVE_STORAGE",
+        nodeId: item.id,
+        userId,
+        from,
+        to,
+        reason: "VISIBILITY",
+        requestedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      // Không gửi được việc chuyển kho thì trả node về như cũ, tránh kẹt moving = true
+      await updateNode(userId, item.id, { visibility: item.visibility, moving: false });
+      throw error;
+    }
+    return toNode(updated);
   },
   "POST /files/{id}/shares": async (ctx) => {
     const userId = uid(ctx);
@@ -132,19 +152,12 @@ export const handler = createRouter({
   },
   "GET /shares": async (ctx) => {
     const userId = uid(ctx);
-    const result = await ddb().send(
-      new QueryCommand({
-        TableName: tableName(),
-        IndexName: "GSI1",
-        KeyConditionExpression: "GSI1PK = :pk",
-        ExpressionAttributeValues: { ":pk": keys.sharesGsi1Pk(userId) },
-        Limit: Math.min(Number(ctx.query.limit ?? 50), 100),
-      }),
+    const page = await queryGsi1Page<ShareItem>(
+      keys.sharesGsi1Pk(userId),
+      pageLimit(ctx.query.limit),
+      ctx.query.cursor,
     );
-    return {
-      items: ((result.Items as ShareItem[] | undefined) ?? []).map(shareView),
-      nextCursor: null,
-    };
+    return { items: page.items.map(shareView), nextCursor: page.nextCursor };
   },
   "DELETE /shares/{id}": async (ctx) => {
     const userId = uid(ctx);
@@ -164,9 +177,7 @@ export const handler = createRouter({
     const share = await getShare(ctx.params.id!);
     if (!share) throw new AppError("NOT_FOUND", "Không tìm thấy link");
     assertActive(share);
-    const item = await getNode(share.userId, share.nodeId);
-    if (!item || item.status !== "ready" || !item.storageKey)
-      throw new AppError("NOT_FOUND", "Tệp không còn khả dụng");
+    const item = await sharedFile(share);
     return {
       fileName: item.name,
       sizeBytes: item.sizeBytes ?? 0,
@@ -184,10 +195,9 @@ export const handler = createRouter({
     const body = z.object({ password: z.string().optional() }).parse(ctx.body ?? {});
     if (share.lockUntil && Date.parse(share.lockUntil) > Date.now())
       throw new AppError("SHARE_LOCKED", "Link đang bị khoá tạm thời");
-    if (
-      share.passwordHash &&
-      (!body.password || !(await bcrypt.compare(body.password, share.passwordHash)))
-    ) {
+    if (share.passwordHash && !body.password)
+      throw new AppError("SHARE_PASSWORD_REQUIRED", "Link cần mật khẩu");
+    if (share.passwordHash && !(await bcrypt.compare(body.password!, share.passwordHash))) {
       const attempts = (share.failedAttempts ?? 0) + 1;
       await ddb().send(
         new UpdateCommand({
@@ -202,26 +212,31 @@ export const handler = createRouter({
       );
       throw new AppError("SHARE_PASSWORD_INVALID", "Mật khẩu không đúng");
     }
-    const item = await getNode(share.userId, share.nodeId);
-    if (!item?.storageKey || !item.location)
-      throw new AppError("NOT_FOUND", "Tệp không còn khả dụng");
-    const result = await ddb().send(
-      new UpdateCommand({
-        TableName: tableName(),
-        Key: { PK: share.PK, SK: share.SK },
-        UpdateExpression: "SET downloadCount = downloadCount + :one",
-        ConditionExpression:
-          "revoked = :false AND (maxDownloads = :null OR downloadCount < maxDownloads)",
-        ExpressionAttributeValues: { ":one": 1, ":false": false, ":null": null },
-        ReturnValues: "ALL_NEW",
-      }),
-    );
-    void result;
-    const adapter = getAdapter(item.location);
+    const item = await sharedFile(share);
+    if (item.moving) throw new AppError("NODE_BUSY", "Tệp đang được chuyển kho");
+    try {
+      await ddb().send(
+        new UpdateCommand({
+          TableName: tableName(),
+          Key: { PK: share.PK, SK: share.SK },
+          UpdateExpression:
+            "SET downloadCount = downloadCount + :one REMOVE failedAttempts, lockUntil",
+          ConditionExpression:
+            "revoked = :false AND (attribute_not_exists(maxDownloads) OR attribute_type(maxDownloads, :nullType) OR downloadCount < maxDownloads)",
+          ExpressionAttributeValues: { ":one": 1, ":false": false, ":nullType": "NULL" },
+        }),
+      );
+    } catch (error) {
+      // Hai người tải cùng lúc lượt cuối, hoặc link vừa bị thu hồi
+      if ((error as { name?: string }).name === "ConditionalCheckFailedException")
+        throw new AppError("SHARE_EXHAUSTED", "Link đã hết lượt tải");
+      throw error;
+    }
+    const adapter = getAdapter(item.location!);
     return {
       url:
-        adapter.publicUrl(item.storageKey) ??
-        (await adapter.presignGet(item.storageKey, { expiresIn: 300, downloadName: item.name })),
+        adapter.publicUrl(item.storageKey!) ??
+        (await adapter.presignGet(item.storageKey!, { expiresIn: 300, downloadName: item.name })),
       expiresAt: new Date(Date.now() + 300000).toISOString(),
     };
   },

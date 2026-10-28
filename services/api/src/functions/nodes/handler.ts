@@ -3,16 +3,19 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import {
   AppError,
+  assertFolder,
   createRouter,
+  findChildByName,
   getNode,
   listChildren,
+  pageLimit,
   putNode,
+  reply,
+  toNode,
   updateNode,
   keys,
-  nameKey,
   type NodeItem,
 } from "@clouddrive/core";
-import type { Node } from "@clouddrive/contracts";
 
 const folder = z.object({
   name: z.string().trim().min(1).max(255),
@@ -26,30 +29,9 @@ const update = z
   .refine((v) => v.name !== undefined || v.parentId !== undefined);
 const resolve = z.object({ path: z.string().regex(/^\/(?:[^/]+\/?)*$/), create: z.boolean() });
 const now = () => new Date().toISOString();
-const asNode = (item: NodeItem): Node => ({
-  id: item.id,
-  type: item.type,
-  name: item.name,
-  parentId: item.parentId,
-  status: item.status,
-  moving: item.moving,
-  sizeBytes: item.sizeBytes,
-  mimeType: item.mimeType,
-  visibility: item.visibility,
-  publicUrl: item.publicUrl ?? null,
-  thumbnailUrl: item.thumbnailUrl ?? null,
-  createdAt: item.createdAt,
-  updatedAt: item.updatedAt,
-});
 const owned = (ctx: { caller: { userId: string } | null }) => {
   if (!ctx.caller) throw new AppError("UNAUTHORIZED");
   return ctx.caller.userId;
-};
-const checkParent = async (userId: string, parentId: string | null) => {
-  if (!parentId) return;
-  const parent = await getNode(userId, parentId);
-  if (!parent || parent.type !== "folder" || parent.status !== "ready")
-    throw new AppError("NOT_FOUND", "Thư mục cha không tồn tại");
 };
 const node = (userId: string, id: string) =>
   getNode(userId, id).then((value) => {
@@ -57,20 +39,44 @@ const node = (userId: string, id: string) =>
       throw new AppError("NOT_FOUND", "Không tìm thấy node");
     return value;
   });
+/** Trong một thư mục không được có hai thư mục con trùng tên (so theo nameKey). */
+const assertFolderNameFree = async (
+  userId: string,
+  parentId: string | null,
+  name: string,
+  exceptId?: string,
+) => {
+  const existing = await findChildByName(userId, parentId, "folder", name);
+  if (existing && existing.id !== exceptId)
+    throw new AppError("INVALID_MOVE", "Tên thư mục đã tồn tại");
+};
+const newFolder = (userId: string, name: string, parentId: string | null): NodeItem => {
+  const id = randomUUID();
+  const createdAt = now();
+  return {
+    id,
+    type: "folder",
+    name,
+    parentId,
+    status: "ready",
+    moving: false,
+    publicUrl: null,
+    thumbnailUrl: null,
+    createdAt,
+    updatedAt: createdAt,
+    GSI1PK: keys.childrenGsi1Pk(userId, parentId),
+    GSI1SK: keys.childrenGsi1Sk("folder", name, id),
+  };
+};
 
 export const handler = createRouter({
   "GET /nodes": async (ctx) => {
     const userId = owned(ctx);
     const parentId = ctx.query.parentId ?? null;
-    await checkParent(userId, parentId);
-    const page = await listChildren(
-      userId,
-      parentId,
-      Math.min(Number(ctx.query.limit ?? 50), 100),
-      ctx.query.cursor,
-    );
+    await assertFolder(userId, parentId);
+    const page = await listChildren(userId, parentId, pageLimit(ctx.query.limit), ctx.query.cursor);
     return {
-      items: page.items.filter((item) => item.status === "ready").map(asNode),
+      items: page.items.filter((item) => item.status === "ready").map(toNode),
       nextCursor: page.nextCursor,
     };
   },
@@ -84,36 +90,45 @@ export const handler = createRouter({
       breadcrumb.unshift({ id: parent.id, name: parent.name });
       parentId = parent.parentId;
     }
-    return { ...asNode(current), breadcrumb };
+    return { ...toNode(current), breadcrumb };
   },
   "PATCH /nodes/{id}": async (ctx) => {
     const userId = owned(ctx);
     const current = await node(userId, ctx.params.id!);
     const body = update.parse(ctx.body);
+    if (current.moving) throw new AppError("NODE_BUSY", "Tệp đang được chuyển kho");
+    const name = body.name ?? current.name;
+    const parentId = body.parentId === undefined ? current.parentId : body.parentId;
     if (body.parentId !== undefined) {
-      await checkParent(userId, body.parentId);
-      if (body.parentId === current.id)
-        throw new AppError("INVALID_MOVE", "Không thể đưa node vào chính nó");
-      let parentId = body.parentId;
-      for (let i = 0; parentId && i < 100; i += 1) {
-        if (parentId === current.id)
-          throw new AppError("INVALID_MOVE", "Không thể tạo vòng lặp thư mục");
-        parentId = (await getNode(userId, parentId))?.parentId ?? null;
+      await assertFolder(userId, body.parentId);
+      let ancestor = body.parentId;
+      for (let i = 0; ancestor && i < 100; i += 1) {
+        if (ancestor === current.id)
+          throw new AppError("INVALID_MOVE", "Không thể đưa thư mục vào chính nó hoặc thư mục con");
+        ancestor = (await getNode(userId, ancestor))?.parentId ?? null;
       }
     }
+    if (current.type === "folder") await assertFolderNameFree(userId, parentId, name, current.id);
+    // GSI1 phải đi theo tên và thư mục cha, nếu không node vẫn hiện ở chỗ cũ / sai thứ tự
     const result = await updateNode(userId, current.id, {
-      ...(body.name === undefined ? {} : { name: body.name }),
-      ...(body.parentId === undefined ? {} : { parentId: body.parentId }),
-      ...(body.name === undefined && body.parentId === undefined ? {} : { updatedAt: now() }),
+      name,
+      parentId,
+      updatedAt: now(),
+      ...(current.status === "ready"
+        ? {
+            GSI1PK: keys.childrenGsi1Pk(userId, parentId),
+            GSI1SK: keys.childrenGsi1Sk(current.type, name, current.id),
+          }
+        : {}),
     });
-    return asNode(result);
+    return toNode(result);
   },
   "DELETE /nodes/{id}": async (ctx) => {
     const userId = owned(ctx);
     const current = await node(userId, ctx.params.id!);
     const trashedAt = now();
     const purgeAfter = new Date(Date.now() + 30 * 86400000).toISOString();
-    return asNode(
+    return toNode(
       await updateNode(userId, current.id, {
         status: "trashed",
         updatedAt: trashedAt,
@@ -129,61 +144,24 @@ export const handler = createRouter({
   "POST /folders": async (ctx) => {
     const userId = owned(ctx);
     const body = folder.parse(ctx.body);
-    await checkParent(userId, body.parentId);
-    const createdAt = now();
-    const item: NodeItem = {
-      id: randomUUID(),
-      type: "folder",
-      name: body.name,
-      parentId: body.parentId,
-      status: "ready",
-      moving: false,
-      publicUrl: null,
-      thumbnailUrl: null,
-      createdAt,
-      updatedAt: createdAt,
-      GSI1PK: keys.childrenGsi1Pk(userId, body.parentId),
-      GSI1SK: keys.childrenGsi1Sk("folder", body.name, ""),
-    };
-    try {
-      await putNode(userId, item);
-    } catch (error) {
-      if ((error as { name?: string }).name === "ConditionalCheckFailedException")
-        throw new AppError("INVALID_MOVE", "Tên thư mục đã tồn tại");
-      throw error;
-    }
-    return (await import("@clouddrive/core")).reply(asNode(item), 201);
+    await assertFolder(userId, body.parentId);
+    await assertFolderNameFree(userId, body.parentId, body.name);
+    const item = newFolder(userId, body.name, body.parentId);
+    await putNode(userId, item);
+    return reply(toNode(item), 201);
   },
   "POST /folders/resolve": async (ctx) => {
     const userId = owned(ctx);
     const body = resolve.parse(ctx.body);
     let parentId: string | null = null;
     for (const name of body.path.split("/").filter(Boolean)) {
-      const page = await listChildren(userId, parentId, 100);
-      const found = page.items.find(
-        (item) =>
-          item.type === "folder" && item.status === "ready" && nameKey(item.name) === nameKey(name),
-      );
+      const found = await findChildByName(userId, parentId, "folder", name);
       if (found) {
         parentId = found.id;
         continue;
       }
       if (!body.create) return { folderId: null };
-      const createdAt = now();
-      const item: NodeItem = {
-        id: randomUUID(),
-        type: "folder",
-        name,
-        parentId,
-        status: "ready",
-        moving: false,
-        publicUrl: null,
-        thumbnailUrl: null,
-        createdAt,
-        updatedAt: createdAt,
-        GSI1PK: keys.childrenGsi1Pk(userId, parentId),
-        GSI1SK: keys.childrenGsi1Sk("folder", name, randomUUID()),
-      };
+      const item = newFolder(userId, name, parentId);
       await putNode(userId, item);
       parentId = item.id;
     }

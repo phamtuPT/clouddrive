@@ -1,0 +1,404 @@
+// Luồng nghiệp vụ nodes / transfer / shares / trash / purge-job trên một bảng DynamoDB giả trong bộ nhớ.
+import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
+import {
+  DeleteCommand,
+  DynamoDBDocumentClient,
+  GetCommand,
+  PutCommand,
+  QueryCommand,
+  UpdateCommand,
+} from "@aws-sdk/lib-dynamodb";
+import { keys } from "@clouddrive/core";
+import { apiEvent } from "@clouddrive/core/testing";
+import type { StorageAdapter } from "@clouddrive/storage";
+import { mockClient } from "aws-sdk-client-mock";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+// ---------- Bảng giả: hiểu đúng những biểu thức mà repo dùng
+type Item = Record<string, unknown>;
+const table = new Map<string, Item>();
+const idOf = (key: Item) => `${String(key.PK)}|${String(key.SK)}`;
+const conditionFailed = () =>
+  Object.assign(new Error("condition"), { name: "ConditionalCheckFailedException" });
+
+/** Tách theo dấu phẩy ở mức ngoài cùng (bỏ qua dấu phẩy trong if_not_exists(...)). */
+function splitTop(text: string): string[] {
+  const parts: string[] = [];
+  let depth = 0;
+  let current = "";
+  for (const ch of text) {
+    if (ch === "(") depth += 1;
+    if (ch === ")") depth -= 1;
+    if (ch === "," && depth === 0) {
+      parts.push(current.trim());
+      current = "";
+    } else current += ch;
+  }
+  if (current.trim()) parts.push(current.trim());
+  return parts;
+}
+
+function evaluate(expr: string, item: Item, names: Item, values: Item): unknown {
+  const operand = (token: string): unknown => {
+    const ifNotExists = /^if_not_exists\((\S+),\s*(\S+)\)$/.exec(token);
+    if (ifNotExists) return operand(ifNotExists[1]!) ?? (values[ifNotExists[2]!] as unknown);
+    if (token.startsWith(":")) return values[token];
+    return item[token.startsWith("#") ? String(names[token]) : token];
+  };
+  const tokens = expr.match(/if_not_exists\([^)]*\)|[^\s]+/g)!;
+  let result = operand(tokens[0]!);
+  for (let i = 1; i < tokens.length; i += 2) {
+    const right = Number(operand(tokens[i + 1]!) ?? 0);
+    result = tokens[i] === "+" ? Number(result ?? 0) + right : Number(result ?? 0) - right;
+  }
+  return result;
+}
+
+function checkCondition(condition: string | undefined, item: Item | undefined, input: Item) {
+  if (!condition) return;
+  const names = (input.ExpressionAttributeNames ?? {}) as Item;
+  const values = (input.ExpressionAttributeValues ?? {}) as Item;
+  if (condition === "attribute_not_exists(PK)" && item) throw conditionFailed();
+  if (condition === "attribute_exists(PK)" && !item) throw conditionFailed();
+  const gte = /^(#\w+) >= (:\w+)$/.exec(condition);
+  if (gte && !(Number(item?.[String(names[gte[1]!])] ?? -1) >= Number(values[gte[2]!])))
+    throw conditionFailed();
+  if (condition.startsWith("revoked = :false")) {
+    const max = item?.maxDownloads;
+    if (item?.revoked || (typeof max === "number" && Number(item?.downloadCount) >= max))
+      throw conditionFailed();
+  }
+}
+
+function applyUpdate(input: Item): Item {
+  const key = input.Key as Item;
+  const existing = table.get(idOf(key));
+  checkCondition(input.ConditionExpression as string | undefined, existing, input);
+  const names = (input.ExpressionAttributeNames ?? {}) as Item;
+  const values = (input.ExpressionAttributeValues ?? {}) as Item;
+  const item: Item = { ...(existing ?? key) };
+  const expression = String(input.UpdateExpression);
+  const set = /SET (.*?)(?= REMOVE |$)/.exec(expression)?.[1];
+  const remove = /REMOVE (.*)$/.exec(expression)?.[1];
+  for (const clause of set ? splitTop(set) : []) {
+    const [target, expr] = clause.split(/ = (.*)/s) as [string, string];
+    const field = target.startsWith("#") ? String(names[target]) : target;
+    item[field] = evaluate(expr, existing ?? {}, names, values);
+  }
+  for (const target of remove ? splitTop(remove) : [])
+    delete item[target.startsWith("#") ? String(names[target]) : target];
+  table.set(idOf(key), item);
+  return item;
+}
+
+function query(input: Item): Item {
+  const values = input.ExpressionAttributeValues as Item;
+  const index = String(input.IndexName);
+  const condition = String(input.KeyConditionExpression);
+  const sk = `${index}SK`;
+  let items = [...table.values()].filter((item) => item[`${index}PK`] === values[":pk"]);
+  if (condition.includes("begins_with"))
+    items = items.filter((item) => String(item[sk]).startsWith(String(values[":prefix"])));
+  if (condition.includes("<= :before"))
+    items = items.filter((item) => String(item[sk]) <= String(values[":before"]));
+  items.sort((a, b) => String(a[sk]).localeCompare(String(b[sk])));
+  const start = input.ExclusiveStartKey as Item | undefined;
+  if (start) items = items.filter((item) => String(item[sk]) > String(start[sk]));
+  const limit = (input.Limit as number | undefined) ?? items.length;
+  const page = items.slice(0, limit);
+  const last = page.at(-1);
+  return {
+    Items: page,
+    LastEvaluatedKey:
+      items.length > limit && last ? { PK: last.PK, SK: last.SK, [sk]: last[sk] } : undefined,
+  };
+}
+
+const ddbMock = mockClient(DynamoDBDocumentClient);
+const lambdaMock = mockClient(LambdaClient);
+
+// ---------- Hàng đợi giả
+const sentMessages: unknown[] = [];
+vi.mock("@clouddrive/core", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@clouddrive/core")>()),
+  sendMessage: async (_url: string, message: unknown) => void sentMessages.push(message),
+}));
+
+// ---------- Kho giả: chỉ ghi lại thao tác
+const storageCalls: string[] = [];
+vi.mock("@clouddrive/storage", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@clouddrive/storage")>();
+  return {
+    ...actual,
+    getAdapter: (location: string) =>
+      ({
+        location,
+        presignPut: async (key: string) => `https://put/${key}`,
+        presignGet: async (key: string) => `https://get/${key}`,
+        publicUrl: () => null,
+        delete: async (key: string) => void storageCalls.push(`delete ${key}`),
+        abortMultipart: async (key: string) => void storageCalls.push(`abort ${key}`),
+      }) as unknown as StorageAdapter,
+  };
+});
+
+const { handler: nodes } = await import("../src/functions/nodes/handler");
+const { handler: transfer } = await import("../src/functions/transfer/handler");
+const { handler: shares } = await import("../src/functions/shares/handler");
+const { handler: trash } = await import("../src/functions/trash/handler");
+const { handler: purgeJob } = await import("../src/functions/purge-job/handler");
+
+const USER = "u1";
+type Router = (event: ReturnType<typeof apiEvent>) => Promise<{ statusCode: number; body: string }>;
+async function call(
+  router: Router,
+  method: string,
+  path: string,
+  opts: { params?: Record<string, string>; query?: Record<string, string>; body?: unknown } = {},
+) {
+  const res = await router(
+    apiEvent({
+      method,
+      resource: `/v1${path}`,
+      pathParameters: opts.params,
+      query: opts.query,
+      body: opts.body,
+      sub: path.startsWith("/public/") ? undefined : USER,
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data có dạng tuỳ route
+  const parsed = JSON.parse(res.body) as { data?: any; error?: { code: string } };
+  return { status: res.statusCode, data: parsed.data, code: parsed.error?.code };
+}
+const node = (id: string) => table.get(`${keys.userPk(USER)}|${keys.nodeSk(id)}`);
+const usage = () => table.get(`${keys.userPk(USER)}|${keys.profileSk()}`);
+const mkdir = async (name: string, parentId: string | null = null) =>
+  (await call(nodes, "POST", "/folders", { body: { name, parentId } })).data.id as string;
+const children = async (parentId?: string) =>
+  (
+    await call(nodes, "GET", "/nodes", { query: parentId ? { parentId } : undefined })
+  ).data.items.map((n: { name: string }) => n.name);
+/** Tải lên một tệp nhỏ tới khi ready (HEAD giả qua S3 không có: ghi thẳng trạng thái). */
+async function readyFile(name: string, parentId: string | null, sizeBytes = 100) {
+  const { data } = await call(transfer, "POST", "/files/upload-url", {
+    body: { name, sizeBytes, mimeType: "text/plain", parentId, visibility: "private" },
+  });
+  const id = data.fileId as string;
+  applyUpdate({
+    Key: { PK: keys.userPk(USER), SK: keys.nodeSk(id) },
+    UpdateExpression: "SET #s = :ready, #r = :zero REMOVE GSI2PK, GSI2SK",
+    ExpressionAttributeNames: { "#s": "status", "#r": "reservedBytes" },
+    ExpressionAttributeValues: { ":ready": "ready", ":zero": 0 },
+  });
+  applyUpdate({
+    Key: { PK: keys.userPk(USER), SK: keys.profileSk() },
+    UpdateExpression: "SET reservedBytes = reservedBytes - :n, usedBytes = usedBytes + :n",
+    ExpressionAttributeValues: { ":n": sizeBytes },
+  });
+  return id;
+}
+
+beforeEach(() => {
+  table.clear();
+  storageCalls.length = 0;
+  ddbMock.reset();
+  lambdaMock.reset();
+  ddbMock.on(GetCommand).callsFake((input: Item) => ({ Item: table.get(idOf(input.Key as Item)) }));
+  ddbMock.on(PutCommand).callsFake((input: Item) => {
+    const item = input.Item as Item;
+    checkCondition(input.ConditionExpression as string | undefined, table.get(idOf(item)), input);
+    table.set(idOf(item), item);
+    return {};
+  });
+  ddbMock.on(DeleteCommand).callsFake((input: Item) => {
+    table.delete(idOf(input.Key as Item));
+    return {};
+  });
+  ddbMock.on(UpdateCommand).callsFake((input: Item) => ({ Attributes: applyUpdate(input) }));
+  ddbMock.on(QueryCommand).callsFake(query);
+  process.env.TABLE_NAME = "t";
+  process.env.SHARE_BASE_URL = "https://web.example/s";
+  process.env.PURGE_FUNCTION_NAME = "purge";
+});
+
+describe("nodes", () => {
+  it("di chuyển: node rời thư mục cũ và hiện ở thư mục mới", async () => {
+    const a = await mkdir("A");
+    const b = await mkdir("B");
+    const file = await readyFile("x.txt", a);
+    const moved = await call(nodes, "PATCH", "/nodes/{id}", {
+      params: { id: file },
+      body: { parentId: b },
+    });
+    expect(moved.data.parentId).toBe(b);
+    expect(await children(a)).toEqual([]);
+    expect(await children(b)).toEqual(["x.txt"]);
+  });
+
+  it("đổi tên cập nhật khoá sắp xếp", async () => {
+    const id = await mkdir("Zeta");
+    await mkdir("Beta");
+    await call(nodes, "PATCH", "/nodes/{id}", { params: { id }, body: { name: "Alpha" } });
+    expect(await children()).toEqual(["Alpha", "Beta"]);
+  });
+
+  it("không cho thư mục trùng tên (bỏ dấu, không phân biệt hoa thường)", async () => {
+    await mkdir("Đà Nẵng");
+    const dup = await call(nodes, "POST", "/folders", {
+      body: { name: "da nang", parentId: null },
+    });
+    expect(dup.code).toBe("INVALID_MOVE");
+  });
+
+  it("không cho đưa thư mục vào thư mục con của nó", async () => {
+    const a = await mkdir("A");
+    const child = await mkdir("C", a);
+    const res = await call(nodes, "PATCH", "/nodes/{id}", {
+      params: { id: a },
+      body: { parentId: child },
+    });
+    expect(res.code).toBe("INVALID_MOVE");
+  });
+
+  it("cursor / limit sai trả 400", async () => {
+    expect((await call(nodes, "GET", "/nodes", { query: { cursor: "rác" } })).status).toBe(400);
+    expect((await call(nodes, "GET", "/nodes", { query: { limit: "abc" } })).status).toBe(400);
+  });
+});
+
+describe("transfer", () => {
+  it("huỷ upload trả quota đúng một lần, purge-job không trả lại lần nữa", async () => {
+    const { data } = await call(transfer, "POST", "/files/upload-url", {
+      body: { name: "a.bin", sizeBytes: 500, mimeType: "x", parentId: null, visibility: "private" },
+    });
+    expect(usage()?.reservedBytes).toBe(500);
+    await call(transfer, "DELETE", "/files/{id}/upload", { params: { id: data.fileId } });
+    expect(usage()?.reservedBytes).toBe(0);
+    expect(node(data.fileId)).toBeUndefined();
+    expect(storageCalls).toContain(`delete f/${data.fileId}/a.bin`);
+    await purgeJob({ now: new Date(Date.now() + 2 * 86400000).toISOString() });
+    expect(usage()?.reservedBytes).toBe(0);
+  });
+
+  it("không tạo upload trong thư mục không tồn tại", async () => {
+    const res = await call(transfer, "POST", "/files/upload-url", {
+      body: { name: "a", sizeBytes: 1, mimeType: "x", parentId: "nope", visibility: "private" },
+    });
+    expect(res.code).toBe("NOT_FOUND");
+    expect(usage()?.reservedBytes ?? 0).toBe(0);
+  });
+});
+
+describe("shares", () => {
+  it("link có đường dẫn /s/<id>", async () => {
+    const file = await readyFile("x.txt", null);
+    const { data } = await call(shares, "POST", "/files/{id}/shares", {
+      params: { id: file },
+      body: { expiresIn: null },
+    });
+    expect(data.link).toBe(`https://web.example/s/${data.id}`);
+  });
+
+  it("không tải được tệp nằm trong thư mục đã vào thùng rác", async () => {
+    const folder = await mkdir("A");
+    const file = await readyFile("x.txt", folder);
+    const share = await call(shares, "POST", "/files/{id}/shares", {
+      params: { id: file },
+      body: { expiresIn: null },
+    });
+    const download = () =>
+      call(shares, "POST", "/public/shares/{id}/download", { params: { id: share.data.id } });
+    expect((await download()).status).toBe(200);
+    await call(nodes, "DELETE", "/nodes/{id}", { params: { id: folder } });
+    expect((await download()).code).toBe("NOT_FOUND");
+  });
+
+  it("thiếu mật khẩu → SHARE_PASSWORD_REQUIRED, hết lượt → SHARE_EXHAUSTED", async () => {
+    const file = await readyFile("x.txt", null);
+    const share = await call(shares, "POST", "/files/{id}/shares", {
+      params: { id: file },
+      body: { expiresIn: null, maxDownloads: 1 },
+    });
+    const locked = await call(shares, "POST", "/files/{id}/shares", {
+      params: { id: file },
+      body: { expiresIn: null, password: "pw" },
+    });
+    const download = (id: string, body?: unknown) =>
+      call(shares, "POST", "/public/shares/{id}/download", { params: { id }, body });
+    expect((await download(locked.data.id)).code).toBe("SHARE_PASSWORD_REQUIRED");
+    expect((await download(locked.data.id, { password: "pw" })).status).toBe(200);
+    expect((await download(share.data.id)).status).toBe(200);
+    expect((await download(share.data.id)).code).toBe("SHARE_EXHAUSTED");
+  });
+
+  it("đổi chế độ không trả các trường nội bộ", async () => {
+    process.env.MOVE_QUEUE_URL = "q";
+    const file = await readyFile("x.txt", null);
+    const res = await call(shares, "PATCH", "/files/{id}/visibility", {
+      params: { id: file },
+      body: { visibility: "public" },
+    });
+    expect(res.data.moving).toBe(true);
+    expect(sentMessages).toEqual([
+      expect.objectContaining({ type: "MOVE_STORAGE", to: "r2-public" }),
+    ]);
+    expect(res.data).not.toHaveProperty("storageKey");
+    expect(res.data).not.toHaveProperty("PK");
+  });
+});
+
+describe("trash + purge-job", () => {
+  it("xoá vĩnh viễn trả 202 và giao cho purge-job", async () => {
+    const id = await mkdir("A");
+    await call(nodes, "DELETE", "/nodes/{id}", { params: { id } });
+    lambdaMock.on(InvokeCommand).resolves({});
+    const res = await call(trash, "DELETE", "/trash/{id}", { params: { id } });
+    expect(res.status).toBe(202);
+    const sent = lambdaMock.commandCalls(InvokeCommand)[0]!.args[0].input;
+    expect(sent.InvocationType).toBe("Event");
+    expect(JSON.parse(Buffer.from(sent.Payload as Uint8Array).toString())).toEqual({
+      userId: USER,
+      nodeId: id,
+    });
+  });
+
+  it("purge thư mục xoá cả cây con, trả dung lượng và xoá link chia sẻ", async () => {
+    const folder = await mkdir("A");
+    const sub = await mkdir("B", folder);
+    const f1 = await readyFile("1.txt", folder, 100);
+    const f2 = await readyFile("2.txt", sub, 200);
+    await call(shares, "POST", "/files/{id}/shares", {
+      params: { id: f2 },
+      body: { expiresIn: null },
+    });
+    expect(usage()?.usedBytes).toBe(300);
+    await call(nodes, "DELETE", "/nodes/{id}", { params: { id: folder } });
+
+    const { purged } = await purgeJob({ userId: USER, nodeId: folder });
+    expect(purged).toBe(4);
+    expect([folder, sub, f1, f2].map(node)).toEqual([undefined, undefined, undefined, undefined]);
+    expect(usage()?.usedBytes).toBe(0);
+    expect([...table.keys()].filter((k) => k.startsWith("SHARE#"))).toEqual([]);
+    expect(storageCalls).toEqual(
+      expect.arrayContaining([`delete f/${f1}/1.txt`, `delete f/${f2}/2.txt`]),
+    );
+  });
+
+  it("purge theo nodeId bỏ qua mục đã được khôi phục", async () => {
+    const id = await mkdir("A");
+    await call(nodes, "DELETE", "/nodes/{id}", { params: { id } });
+    await call(trash, "POST", "/trash/{id}/restore", { params: { id } });
+    expect(await purgeJob({ userId: USER, nodeId: id })).toEqual({ purged: 0 });
+    expect(node(id)).toBeDefined();
+  });
+
+  it("khôi phục khi thư mục cha đã vào thùng rác thì về gốc, parentId = null", async () => {
+    const parent = await mkdir("P");
+    const file = await readyFile("x.txt", parent);
+    await call(nodes, "DELETE", "/nodes/{id}", { params: { id: file } });
+    await call(nodes, "DELETE", "/nodes/{id}", { params: { id: parent } });
+    const res = await call(trash, "POST", "/trash/{id}/restore", { params: { id: file } });
+    expect(res.data.parentId).toBeNull();
+    expect(await children()).toEqual(["x.txt"]);
+  });
+});

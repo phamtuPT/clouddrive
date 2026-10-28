@@ -5,10 +5,10 @@ import {
   QueryCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { Node } from "@clouddrive/contracts";
+import type { Node, NodeType } from "@clouddrive/contracts";
 import { ddb, tableName } from "../ddb";
 import { AppError } from "../errors";
-import { keys, GSI1, GSI2 } from "../keys";
+import { keys, nameKey, GSI1, GSI2 } from "../keys";
 
 export type NodeItem = Node & {
   PK?: string;
@@ -33,8 +33,12 @@ export type ProfileItem = {
   reservedBytes: number;
 };
 
+export type Page<T> = { items: T[]; nextCursor: string | null };
+
 const table = () => tableName();
 const itemKey = (userId: string, id: string) => ({ PK: keys.userPk(userId), SK: keys.nodeSk(id) });
+const isConditionFailed = (error: unknown) =>
+  (error as { name?: string }).name === "ConditionalCheckFailedException";
 
 export const nodeItem = (userId: string, node: NodeItem) => ({
   ...node,
@@ -42,61 +46,136 @@ export const nodeItem = (userId: string, node: NodeItem) => ({
   SK: keys.nodeSk(node.id),
 });
 
+/** Bỏ các trường nội bộ (PK, storageKey, uploadId...) trước khi trả cho client. */
+export const toNode = (item: NodeItem): Node => ({
+  id: item.id,
+  type: item.type,
+  name: item.name,
+  parentId: item.parentId,
+  status: item.status,
+  moving: item.moving,
+  sizeBytes: item.sizeBytes,
+  mimeType: item.mimeType,
+  visibility: item.visibility,
+  publicUrl: item.publicUrl ?? null,
+  thumbnailUrl: item.thumbnailUrl ?? null,
+  createdAt: item.createdAt,
+  updatedAt: item.updatedAt,
+});
+
+/** `?limit=` của các API danh sách: mặc định 50, tối đa 100. */
+export function pageLimit(raw: string | undefined): number {
+  if (raw === undefined) return 50;
+  const limit = Number(raw);
+  if (!Number.isInteger(limit) || limit < 1)
+    throw new AppError("VALIDATION_ERROR", "limit phải là số nguyên dương");
+  return Math.min(limit, 100);
+}
+
+const encodeCursor = (key: Record<string, unknown> | undefined) =>
+  key ? Buffer.from(JSON.stringify(key)).toString("base64url") : null;
+
+function decodeCursor(cursor: string | undefined): Record<string, unknown> | undefined {
+  if (!cursor) return undefined;
+  try {
+    const key = JSON.parse(Buffer.from(cursor, "base64url").toString()) as unknown;
+    if (key && typeof key === "object" && !Array.isArray(key))
+      return key as Record<string, unknown>;
+  } catch {
+    // rơi xuống lỗi bên dưới
+  }
+  throw new AppError("VALIDATION_ERROR", "cursor không hợp lệ");
+}
+
+/** Một trang của GSI1 theo GSI1PK (dùng cho thư mục con, thùng rác, link chia sẻ). */
+export async function queryGsi1Page<T>(
+  pk: string,
+  limit: number,
+  cursor?: string,
+): Promise<Page<T>> {
+  const result = await ddb().send(
+    new QueryCommand({
+      TableName: table(),
+      IndexName: GSI1,
+      KeyConditionExpression: "GSI1PK = :pk",
+      ExpressionAttributeValues: { ":pk": pk },
+      Limit: limit,
+      ExclusiveStartKey: decodeCursor(cursor),
+    }),
+  );
+  return {
+    items: (result.Items ?? []) as T[],
+    nextCursor: encodeCursor(result.LastEvaluatedKey),
+  };
+}
+
 export async function getNode(userId: string, id: string): Promise<NodeItem | null> {
   const result = await ddb().send(new GetCommand({ TableName: table(), Key: itemKey(userId, id) }));
   return (result.Item as NodeItem | undefined) ?? null;
 }
 
-export async function listChildren(
+export function listChildren(
   userId: string,
   parentId: string | null,
   limit: number,
   cursor?: string,
-): Promise<{ items: NodeItem[]; nextCursor: string | null }> {
-  const result = await ddb().send(
-    new QueryCommand({
-      TableName: table(),
-      IndexName: GSI1,
-      KeyConditionExpression: "GSI1PK = :pk",
-      ExpressionAttributeValues: { ":pk": keys.childrenGsi1Pk(userId, parentId) },
-      Limit: limit,
-      ExclusiveStartKey: cursor
-        ? JSON.parse(Buffer.from(cursor, "base64url").toString())
-        : undefined,
-    }),
-  );
-  const items = (result.Items ?? []) as NodeItem[];
-  return {
-    items,
-    nextCursor: result.LastEvaluatedKey
-      ? Buffer.from(JSON.stringify(result.LastEvaluatedKey)).toString("base64url")
-      : null,
-  };
+): Promise<Page<NodeItem>> {
+  return queryGsi1Page<NodeItem>(keys.childrenGsi1Pk(userId, parentId), limit, cursor);
 }
 
-export async function listTrash(
+export function listTrash(userId: string, limit: number, cursor?: string): Promise<Page<NodeItem>> {
+  return queryGsi1Page<NodeItem>(keys.trashGsi1Pk(userId), limit, cursor);
+}
+
+/** Con trực tiếp có cùng loại và tên (so theo nameKey), không giới hạn 100 mục đầu. */
+export async function findChildByName(
   userId: string,
-  limit: number,
-  cursor?: string,
-): Promise<{ items: NodeItem[]; nextCursor: string | null }> {
-  const result = await ddb().send(
-    new QueryCommand({
-      TableName: table(),
-      IndexName: GSI1,
-      KeyConditionExpression: "GSI1PK = :pk",
-      ExpressionAttributeValues: { ":pk": keys.trashGsi1Pk(userId) },
-      Limit: limit,
-      ExclusiveStartKey: cursor
-        ? JSON.parse(Buffer.from(cursor, "base64url").toString())
-        : undefined,
-    }),
-  );
-  return {
-    items: (result.Items ?? []) as NodeItem[],
-    nextCursor: result.LastEvaluatedKey
-      ? Buffer.from(JSON.stringify(result.LastEvaluatedKey)).toString("base64url")
-      : null,
-  };
+  parentId: string | null,
+  type: NodeType,
+  name: string,
+): Promise<NodeItem | null> {
+  const prefix = keys.childrenGsi1Sk(type, name, "");
+  let startKey: Record<string, unknown> | undefined;
+  do {
+    const result = await ddb().send(
+      new QueryCommand({
+        TableName: table(),
+        IndexName: GSI1,
+        KeyConditionExpression: "GSI1PK = :pk AND begins_with(GSI1SK, :prefix)",
+        ExpressionAttributeValues: {
+          ":pk": keys.childrenGsi1Pk(userId, parentId),
+          ":prefix": prefix,
+        },
+        ExclusiveStartKey: startKey,
+      }),
+    );
+    const found = ((result.Items ?? []) as NodeItem[]).find(
+      (item) => item.status === "ready" && nameKey(item.name) === nameKey(name),
+    );
+    if (found) return found;
+    startKey = result.LastEvaluatedKey;
+  } while (startKey);
+  return null;
+}
+
+/** parentId phải là thư mục đang hoạt động của người dùng (null = gốc). */
+export async function assertFolder(userId: string, parentId: string | null): Promise<void> {
+  if (!parentId) return;
+  const parent = await getNode(userId, parentId);
+  if (!parent || parent.type !== "folder" || parent.status !== "ready")
+    throw new AppError("NOT_FOUND", "Thư mục cha không tồn tại");
+}
+
+/** Node và mọi thư mục tổ tiên đều chưa vào thùng rác. */
+export async function isReachable(userId: string, item: NodeItem): Promise<boolean> {
+  if (item.status !== "ready") return false;
+  let parentId = item.parentId;
+  for (let depth = 0; parentId && depth < 100; depth += 1) {
+    const parent = await getNode(userId, parentId);
+    if (!parent || parent.status !== "ready") return false;
+    parentId = parent.parentId;
+  }
+  return true;
 }
 
 export async function putNode(userId: string, node: NodeItem): Promise<void> {
@@ -139,7 +218,8 @@ export async function updateNode(
       Key: itemKey(userId, id),
       UpdateExpression: expressions.join(" "),
       ExpressionAttributeNames: names,
-      ExpressionAttributeValues: values,
+      // DynamoDB từ chối ExpressionAttributeValues rỗng (khi chỉ có REMOVE)
+      ExpressionAttributeValues: setClauses.length ? values : undefined,
       ReturnValues: "ALL_NEW",
       ConditionExpression: "attribute_exists(PK)",
     }),
@@ -182,24 +262,53 @@ export async function reserveQuota(userId: string, size: number): Promise<void> 
       }),
     );
   } catch (error) {
-    if ((error as { name?: string }).name === "ConditionalCheckFailedException") {
+    if (isConditionFailed(error)) {
       throw new AppError("STORAGE_QUOTA_EXCEEDED", "Vượt quá dung lượng lưu trữ");
     }
     throw error;
   }
 }
 
-export async function releaseReservation(userId: string, size: number): Promise<void> {
-  const p = await profile(userId);
-  await ddb().send(
-    new UpdateCommand({
-      TableName: table(),
-      Key: { PK: p.PK, SK: p.SK },
-      UpdateExpression: "SET #r = #r - :size",
-      ExpressionAttributeNames: { "#r": "reservedBytes" },
-      ExpressionAttributeValues: { ":size": size },
-    }),
-  );
+/** Trừ một bộ đếm của hồ sơ; nếu bộ đếm nhỏ hơn số cần trừ (dữ liệu lệch) thì đưa về 0 thay vì để âm. */
+async function decrementCounter(
+  userId: string,
+  field: "reservedBytes" | "usedBytes",
+  size: number,
+): Promise<void> {
+  if (size <= 0) return;
+  const Key = { PK: keys.userPk(userId), SK: keys.profileSk() };
+  try {
+    await ddb().send(
+      new UpdateCommand({
+        TableName: table(),
+        Key,
+        UpdateExpression: "SET #c = #c - :size",
+        ConditionExpression: "#c >= :size",
+        ExpressionAttributeNames: { "#c": field },
+        ExpressionAttributeValues: { ":size": size },
+      }),
+    );
+  } catch (error) {
+    if (!isConditionFailed(error)) throw error;
+    await ddb()
+      .send(
+        new UpdateCommand({
+          TableName: table(),
+          Key,
+          UpdateExpression: "SET #c = :zero",
+          ConditionExpression: "attribute_exists(PK)",
+          ExpressionAttributeNames: { "#c": field },
+          ExpressionAttributeValues: { ":zero": 0 },
+        }),
+      )
+      .catch((err: unknown) => {
+        if (!isConditionFailed(err)) throw err;
+      });
+  }
+}
+
+export function releaseReservation(userId: string, size: number): Promise<void> {
+  return decrementCounter(userId, "reservedBytes", size);
 }
 
 export async function commitReservation(
@@ -220,30 +329,28 @@ export async function commitReservation(
   );
 }
 
-export async function decrementUsed(userId: string, size: number): Promise<void> {
-  const p = await profile(userId);
-  await ddb().send(
-    new UpdateCommand({
-      TableName: table(),
-      Key: { PK: p.PK, SK: p.SK },
-      UpdateExpression: "SET #u = #u - :size",
-      ConditionExpression: "#u >= :size",
-      ExpressionAttributeNames: { "#u": "usedBytes" },
-      ExpressionAttributeValues: { ":size": size },
-    }),
-  );
+export function decrementUsed(userId: string, size: number): Promise<void> {
+  return decrementCounter(userId, "usedBytes", size);
 }
 
+/** Mọi việc của job dọn rác có GSI2SK <= before (đọc hết các trang). */
 export async function queryJobs(indexPk: string, before: string): Promise<NodeItem[]> {
-  const result = await ddb().send(
-    new QueryCommand({
-      TableName: table(),
-      IndexName: GSI2,
-      KeyConditionExpression: "GSI2PK = :pk AND GSI2SK <= :before",
-      ExpressionAttributeValues: { ":pk": indexPk, ":before": before },
-    }),
-  );
-  return (result.Items ?? []) as NodeItem[];
+  const items: NodeItem[] = [];
+  let startKey: Record<string, unknown> | undefined;
+  do {
+    const result = await ddb().send(
+      new QueryCommand({
+        TableName: table(),
+        IndexName: GSI2,
+        KeyConditionExpression: "GSI2PK = :pk AND GSI2SK <= :before",
+        ExpressionAttributeValues: { ":pk": indexPk, ":before": before },
+        ExclusiveStartKey: startKey,
+      }),
+    );
+    items.push(...((result.Items ?? []) as NodeItem[]));
+    startKey = result.LastEvaluatedKey;
+  } while (startKey);
+  return items;
 }
 
 export { GSI2 };
