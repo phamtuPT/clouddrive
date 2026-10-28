@@ -20,11 +20,14 @@ export const handler = async (event: PurgeEvent = {}): Promise<{ purged: number 
     await deleteNode(userId, item.id);
     purged += 1;
   }
-  const pending = event.nodeId ? [] : await queryJobs("JOB#PENDING", new Date(Date.now() - 86400000).toISOString());
+  const pending = event.nodeId
+    ? []
+    : await queryJobs("JOB#PENDING", new Date(Date.now() - 86400000).toISOString());
   for (const item of pending) {
     const userId = item.PK?.split("#")[1];
     if (!userId) continue;
-    if (item.uploadId && item.storageKey && item.location) await getAdapter(item.location).abortMultipart(item.storageKey, item.uploadId);
+    if (item.uploadId && item.storageKey && item.location)
+      await getAdapter(item.location).abortMultipart(item.storageKey, item.uploadId);
     await releaseReservation(userId, item.reservedBytes ?? item.sizeBytes ?? 0);
     await deleteNode(userId, item.id);
     purged += 1;
