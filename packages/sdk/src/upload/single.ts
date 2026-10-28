@@ -15,6 +15,7 @@ export async function uploadSingle(
   body: Blob, // Dữ liệu tệp cần tải lên
   onProgress?: (p: UploadProgress) => void, // Hàm thông báo tiến độ cho giao diện
   signal?: AbortSignal, // Tín hiệu nhận lệnh huỷ từ người dùng
+  fetchFn: typeof fetch = globalThis.fetch, // Hàm fetch tuỳ biến (nếu dùng trong môi trường Node/test)
 ): Promise<void> {
   // Trả về Promise hoàn thành khi tải lên xong thành công
   // Kiểm tra nếu môi trường hiện tại có đối tượng XMLHttpRequest (thường là trình duyệt web)
@@ -91,8 +92,9 @@ export async function uploadSingle(
     });
   }
 
-  // Trường hợp chạy trên Node.js hoặc môi trường không có XMLHttpRequest (dùng fetch tiêu chuẩn)
-  const res = await fetch(url, {
+  // Trường hợp chạy trên Node.js hoặc môi trường không có XMLHttpRequest (dùng fetch)
+  const actualFetch = fetchFn ?? globalThis.fetch;
+  const res = await actualFetch(url, {
     method: "PUT", // Sử dụng phương thức PUT
     headers, // Gắn các tiêu đề HTTP
     body, // Đưa dữ liệu tệp vào phần thân

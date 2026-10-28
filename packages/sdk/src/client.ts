@@ -64,6 +64,8 @@ export class CloudDrive {
   private readonly http: Http;
   // Lưu lại baseUrl để tạo link chia sẻ
   private readonly baseUrl: string;
+  // Lưu hàm fetch tuỳ biến (nếu có)
+  private readonly fetchFn?: typeof fetch;
 
   /**
    * Hàm khởi tạo đối tượng CloudDrive với API key
@@ -76,6 +78,7 @@ export class CloudDrive {
 
     // Gán đường dẫn API cơ sở
     this.baseUrl = (opts.baseUrl ?? DEFAULT_BASE_URL).replace(/\/$/, "");
+    this.fetchFn = opts.fetch;
 
     // Khởi tạo phương thức gọi HTTP kèm header x-api-key
     this.http = createHttp({
@@ -155,6 +158,7 @@ export class CloudDrive {
       name: opts.name,
       onProgress: (p) => opts.onProgress?.(p.percent),
       signal: opts.signal,
+      fetch: this.fetchFn,
     });
 
     // Chuẩn hoá và trả về kết quả cho developer

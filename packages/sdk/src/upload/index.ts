@@ -66,6 +66,8 @@ export type UploadOptions = {
   resumeFileId?: string;
   /** Callback nhận fileId ngay khi tạo vé thành công (để web kịp lưu vào localStorage) */
   onFileIdCreated?: (fileId: string) => void;
+  /** Hàm fetch tuỳ biến (nếu dùng trong môi trường Node/test) */
+  fetch?: typeof fetch;
 };
 
 /**
@@ -112,6 +114,7 @@ export async function uploadFile<TNode>(
         alreadyUploaded,
         opts.onProgress,
         opts.signal,
+        opts.fetch,
       );
 
       // Sau khi tải đủ các phần, gọi complete để chốt tệp và nhận đối tượng Node hoàn tất
@@ -138,7 +141,7 @@ export async function uploadFile<TNode>(
     // Nếu kích thước tệp <= 100 MB, server sẽ trả về mode "single"
     if (ticket.mode === "single") {
       // Thực hiện tải một lần toàn bộ tệp thẳng lên S3 hoặc R2
-      await uploadSingle(ticket.url, ticket.headers, file, opts.onProgress, opts.signal);
+      await uploadSingle(ticket.url, ticket.headers, file, opts.onProgress, opts.signal, opts.fetch);
       // Gọi complete báo server kiểm tra kích thước thật và hoàn tất tệp
       return await transport.complete(ticket.fileId);
     }
@@ -156,6 +159,7 @@ export async function uploadFile<TNode>(
         new Set<number>(), // Chưa có phần nào tải trước đó
         opts.onProgress,
         opts.signal,
+        opts.fetch,
       );
 
       // Gọi complete để server ghép các mảnh tệp lại và tạo node hoàn chỉnh
