@@ -13,4 +13,3 @@ overrides:
 # Chỉ những gói này được chạy script cài đặt (postinstall)
 allowBuilds:
   esbuild: true
-
