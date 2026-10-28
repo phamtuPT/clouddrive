@@ -15,6 +15,11 @@
     "forceConsistentCasingInFileNames": true,
     "skipLibCheck": true,
     "noEmit": true,
-    "types": []
+    "types": [],
+    "paths": {
+      "@smithy/types": ["./node_modules/.pnpm/@smithy+types@4.19.0/node_modules/@smithy/types"],
+      "@smithy/core": ["./node_modules/.pnpm/@smithy+core@3.36.2/node_modules/@smithy/core"],
+      "@smithy/core/*": ["./node_modules/.pnpm/@smithy+core@3.36.2/node_modules/@smithy/core/*"]
+    }
   }
 }

@@ -6,6 +6,11 @@ packages:
   - tests/e2e
   - infra/scripts
 
+overrides:
+  "@smithy/types": "^4.19.0"
+  "@smithy/core": "^3.36.2"
+
 # Chỉ những gói này được chạy script cài đặt (postinstall)
 allowBuilds:
   esbuild: true
+
