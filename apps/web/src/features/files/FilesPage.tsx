@@ -148,6 +148,29 @@ export function FilesPage() {
     onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
   });
 
+  // 7. Mutation: Di chuyển tệp hoặc thư mục sang thư mục khác (hoặc ra gốc)
+  const moveMutation = useMutation({
+    mutationFn: async ({
+      nodeId,
+      targetFolderId,
+    }: {
+      nodeId: string;
+      targetFolderId: string | null;
+    }) => {
+      return unwrap(
+        api.PATCH("/nodes/{id}", {
+          params: { path: { id: nodeId } },
+          body: { parentId: targetFolderId },
+        }),
+      );
+    },
+    onSuccess: () => {
+      showToast("Đã di chuyển thành công");
+      queryClient.invalidateQueries({ queryKey: ["nodes"] });
+    },
+    onError: (err: Error) => showToast(`Lỗi di chuyển: ${err.message}`),
+  });
+
   // Xử lý tạo thư mục bằng hộp thoại nhắc (prompt)
   const handleCreateFolder = () => {
     const name = window.prompt("Nhập tên thư mục mới:");
@@ -161,6 +184,19 @@ export function FilesPage() {
     const newName = window.prompt("Đổi tên thành:", node.name);
     if (newName && newName.trim() && newName !== node.name) {
       renameMutation.mutate({ nodeId: node.id, newName: newName.trim() });
+    }
+  };
+
+  // Xử lý di chuyển tệp/thư mục
+  const handleMove = (node: Node) => {
+    const target = window.prompt(
+      `Di chuyển "${node.name}".\nNhập ID thư mục đích (để trống nếu muốn chuyển ra Drive gốc):`,
+    );
+    if (target !== null) {
+      moveMutation.mutate({
+        nodeId: node.id,
+        targetFolderId: target.trim() ? target.trim() : null,
+      });
     }
   };
 
@@ -226,25 +262,30 @@ export function FilesPage() {
 
       {/* Thanh tiêu đề: đường dẫn Breadcrumb và các nút hành động chính */}
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-dashed border-line-strong pb-6">
-        <nav className="flex min-w-0 flex-wrap items-center gap-1 font-display text-3xl font-extrabold tracking-tight md:text-4xl">
-          <Link to="/" className={id ? "text-ink-3 transition hover:text-ink" : "text-ink"}>
+        <nav className="flex min-w-0 flex-wrap items-center gap-2 font-display text-2xl font-bold tracking-tight md:text-3xl">
+          <Link
+            to="/"
+            className={id ? "text-ink-3 transition hover:text-ink hover:underline" : "text-ink"}
+          >
             Drive của tôi
           </Link>
           {detailData?.breadcrumb?.map((crumb) => (
-            <span key={crumb.id} className="flex min-w-0 items-center gap-1">
-              <Icon name="chevronRight" size={20} className="text-ink-3" />
-              {crumb.id === id ? (
-                <span className="truncate text-ink">{crumb.name}</span>
-              ) : (
-                <Link
-                  to={`/folders/${crumb.id}`}
-                  className="truncate text-ink-3 transition hover:text-ink"
-                >
-                  {crumb.name}
-                </Link>
-              )}
+            <span key={crumb.id} className="flex min-w-0 items-center gap-2">
+              <Icon name="chevronRight" size={18} className="text-ink-3" />
+              <Link
+                to={`/folders/${crumb.id}`}
+                className="truncate text-ink-3 transition hover:text-ink hover:underline"
+              >
+                {crumb.name}
+              </Link>
             </span>
           ))}
+          {id && (
+            <span className="flex min-w-0 items-center gap-2">
+              <Icon name="chevronRight" size={18} className="text-ink-3" />
+              <span className="truncate text-ink">{detailData?.name ?? "..."}</span>
+            </span>
+          )}
         </nav>
 
         <div className="flex items-center gap-2">
@@ -475,6 +516,16 @@ export function FilesPage() {
                         <Icon name="pencil" />
                       </button>
 
+                      {/* Di chuyển */}
+                      <button
+                        onClick={() => handleMove(node)}
+                        className="icon-btn"
+                        title="Di chuyển sang thư mục khác"
+                        aria-label="Di chuyển"
+                      >
+                        <Icon name="folder" />
+                      </button>
+
                       {/* Xoá vào thùng rác */}
                       <button
                         onClick={() => handleDelete(node)}
@@ -550,6 +601,14 @@ export function FilesPage() {
                     aria-label="Đổi tên"
                   >
                     <Icon name="pencil" size={14} />
+                  </button>
+                  <button
+                    onClick={() => handleMove(node)}
+                    className="icon-btn h-7 w-7"
+                    title="Di chuyển"
+                    aria-label="Di chuyển"
+                  >
+                    <Icon name="folder" size={14} />
                   </button>
                   <button
                     onClick={() => handleDelete(node)}

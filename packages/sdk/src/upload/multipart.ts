@@ -15,6 +15,7 @@ async function uploadPartChunk(
   headers: Record<string, string>, // Header gửi kèm
   chunk: Blob, // Mảnh tệp cắt nhỏ
   signal?: AbortSignal, // Tín hiệu hủy nếu có
+  fetchFn: typeof fetch = globalThis.fetch,
 ): Promise<void> {
   // Kiểm tra nếu chạy trên trình duyệt có XMLHttpRequest
   if (typeof XMLHttpRequest !== "undefined") {
@@ -61,7 +62,8 @@ async function uploadPartChunk(
   }
 
   // Chạy trên môi trường Node.js thì dùng hàm fetch
-  const res = await fetch(url, { method: "PUT", headers, body: chunk, signal });
+  const actualFetch = fetchFn ?? globalThis.fetch;
+  const res = await actualFetch(url, { method: "PUT", headers, body: chunk, signal });
   // Kiểm tra kết quả phản hồi của fetch
   if (!res.ok) {
     throw new Error(`Tải phần thất bại với HTTP ${res.status}`);
@@ -81,6 +83,7 @@ export async function uploadMultipart<TNode>(
   alreadyUploadedPartNumbers: Set<number>, // Tập hợp các phần đã tải lên trước đó (dùng khi tải tiếp)
   onProgress?: (p: UploadProgress) => void, // Hàm báo tiến độ cho giao diện
   signal?: AbortSignal, // Tín hiệu cho phép huỷ
+  fetchFn: typeof fetch = globalThis.fetch,
 ): Promise<void> {
   // Tính tổng dung lượng tệp theo số byte
   const totalBytes = file.size;
@@ -177,7 +180,7 @@ export async function uploadMultipart<TNode>(
 
       try {
         // Thực hiện tải mảnh dữ liệu lên kho S3/R2
-        await uploadPartChunk(currentUrl, headers, chunkBlob, signal);
+        await uploadPartChunk(currentUrl, headers, chunkBlob, signal, fetchFn);
         // Ghi nhận số byte đã tải xong cho phần này
         partLoadedBytes[partNumber] = chunkSize;
         // Cập nhật lại thanh tiến độ
