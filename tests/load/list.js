@@ -7,7 +7,7 @@ import { check, sleep } from "k6";
 // Cấu hình các tham số tải cho bài kiểm thử
 export const options = {
   vus: 100, // Khởi chạy đồng thời 100 người dùng ảo (Virtual Users)
-  duration: "5m", // Duy trì tải liên tục trong vòng 5 phút
+  duration: __ENV.DURATION || "5m", // Duy trì tải liên tục trong vòng 5 phút theo đặc tả T19
   thresholds: {
     // Tiêu chí thành công: tỉ lệ lỗi phải nhỏ hơn 1%
     http_req_failed: ["rate<0.01"],
