@@ -20,6 +20,7 @@ import {
   type NodeItem,
 } from "@clouddrive/core";
 import { getAdapter } from "@clouddrive/storage";
+import { present } from "../../domain/files";
 
 const create = z.object({
   expiresIn: z.enum(["1h", "1d", "7d"]).nullable(),
@@ -87,11 +88,11 @@ export const handler = createRouter({
   "PATCH /files/{id}/visibility": async (ctx) => {
     const userId = uid(ctx);
     const item = await getNode(userId, ctx.params.id!);
-    if (!item || item.type !== "file" || item.status !== "ready")
+    if (!item || item.type !== "file" || !(await isReachable(userId, item)))
       throw new AppError("NOT_FOUND", "Không tìm thấy tệp");
     const body = visibility.parse(ctx.body);
     if (item.moving) throw new AppError("NODE_BUSY", "Tệp đang được chuyển kho");
-    if (item.visibility === body.visibility) return toNode(item);
+    if (item.visibility === body.visibility) return present(item);
     if (item.sizeBytes && item.sizeBytes > 200 * 1024 * 1024)
       throw new AppError("VISIBILITY_SIZE_LIMIT", "Tệp quá lớn để đổi chế độ");
     const updated = await updateNode(userId, item.id, {

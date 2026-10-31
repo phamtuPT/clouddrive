@@ -16,6 +16,7 @@ import {
   keys,
   type NodeItem,
 } from "@clouddrive/core";
+import { filesAt, moveAll, present } from "../../domain/files";
 
 const folder = z.object({
   name: z.string().trim().min(1).max(255),
@@ -76,7 +77,7 @@ export const handler = createRouter({
     await assertFolder(userId, parentId);
     const page = await listChildren(userId, parentId, pageLimit(ctx.query.limit), ctx.query.cursor);
     return {
-      items: page.items.filter((item) => item.status === "ready").map(toNode),
+      items: await Promise.all(page.items.filter((item) => item.status === "ready").map(present)),
       nextCursor: page.nextCursor,
     };
   },
@@ -90,7 +91,7 @@ export const handler = createRouter({
       breadcrumb.unshift({ id: parent.id, name: parent.name });
       parentId = parent.parentId;
     }
-    return { ...toNode(current), breadcrumb };
+    return { ...(await present(current)), breadcrumb };
   },
   "PATCH /nodes/{id}": async (ctx) => {
     const userId = owned(ctx);
@@ -121,25 +122,29 @@ export const handler = createRouter({
           }
         : {}),
     });
-    return toNode(result);
+    return present(result);
   },
   "DELETE /nodes/{id}": async (ctx) => {
     const userId = owned(ctx);
     const current = await node(userId, ctx.params.id!);
+    if (current.moving) throw new AppError("NODE_BUSY", "Tệp đang được chuyển kho");
+    // Duyệt cây trước khi đổi gì: quá lớn hoặc có tệp đang chuyển thì từ chối luôn
+    const publicFiles = await filesAt(userId, current, "r2-public");
     const trashedAt = now();
     const purgeAfter = new Date(Date.now() + 30 * 86400000).toISOString();
-    return toNode(
-      await updateNode(userId, current.id, {
-        status: "trashed",
-        updatedAt: trashedAt,
-        trashedAt,
-        purgeAfter,
-        GSI1PK: keys.trashGsi1Pk(userId),
-        GSI1SK: keys.trashGsi1Sk(trashedAt),
-        GSI2PK: keys.purgeGsi2Pk(),
-        GSI2SK: keys.purgeGsi2Sk(purgeAfter, userId, current.id),
-      }),
-    );
+    const trashed = await updateNode(userId, current.id, {
+      status: "trashed",
+      updatedAt: trashedAt,
+      trashedAt,
+      purgeAfter,
+      GSI1PK: keys.trashGsi1Pk(userId),
+      GSI1SK: keys.trashGsi1Sk(trashedAt),
+      GSI2PK: keys.purgeGsi2Pk(),
+      GSI2SK: keys.purgeGsi2Sk(purgeAfter, userId, current.id),
+    });
+    // Tệp công khai sang bucket trash để link R2 tắt (mục 3.2)
+    await moveAll(userId, publicFiles, "r2-trash", "TRASH");
+    return toNode({ ...trashed, moving: publicFiles.some((f) => f.id === current.id) });
   },
   "POST /folders": async (ctx) => {
     const userId = owned(ctx);

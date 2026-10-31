@@ -9,7 +9,6 @@ import {
   deleteNode,
   getNode,
   putNode,
-  toNode,
   updateNode,
   reserveQuota,
   releaseReservation,
@@ -18,6 +17,7 @@ import {
   type NodeItem,
 } from "@clouddrive/core";
 import { getAdapter, locationFor, objectKeys } from "@clouddrive/storage";
+import { present, requestThumbnail } from "../../domain/files";
 
 const request = z.object({
   name: z.string().trim().min(1).max(255),
@@ -149,7 +149,7 @@ export const handler = createRouter({
   "POST /files/{id}/complete": async (ctx) => {
     const uid = userId(ctx);
     const item = await find(uid, ctx.params.id!);
-    if (item.status === "ready") return toNode(item);
+    if (item.status === "ready") return present(item);
     if (!item.storageKey || !item.location)
       throw new AppError("UPLOAD_INCOMPLETE", "Upload thiếu thông tin kho");
     const adapter = getAdapter(item.location);
@@ -180,7 +180,8 @@ export const handler = createRouter({
       GSI2PK: undefined,
       GSI2SK: undefined,
     });
-    return toNode(ready);
+    await requestThumbnail(uid, ready);
+    return present(ready);
   },
   "GET /files/{id}/download-url": async (ctx) => {
     const uid = userId(ctx);

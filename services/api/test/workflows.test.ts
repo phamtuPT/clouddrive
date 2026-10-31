@@ -156,7 +156,7 @@ vi.mock("@clouddrive/storage", async (importOriginal) => {
         presignPut: async (key: string) => `https://put/${key}`,
         head: async (key: string) => (objects.has(key) ? { size: objects.get(key)! } : null),
         presignGet: async (key: string) => `https://get/${key}`,
-        publicUrl: () => null,
+        publicUrl: (key: string) => (location === "r2-public" ? `https://pub/${key}` : null),
         delete: async (key: string) => void storageCalls.push(`delete ${key}`),
         abortMultipart: async (key: string) => void storageCalls.push(`abort ${key}`),
       }) as unknown as StorageAdapter,
@@ -200,9 +200,14 @@ const children = async (parentId?: string) =>
     await call(nodes, "GET", "/nodes", { query: parentId ? { parentId } : undefined })
   ).data.items.map((n: { name: string }) => n.name);
 /** Tải lên một tệp nhỏ tới khi ready (HEAD giả qua S3 không có: ghi thẳng trạng thái). */
-async function readyFile(name: string, parentId: string | null, sizeBytes = 100) {
+async function readyFile(
+  name: string,
+  parentId: string | null,
+  sizeBytes = 100,
+  visibility: "public" | "private" = "private",
+) {
   const { data } = await call(transfer, "POST", "/files/upload-url", {
-    body: { name, sizeBytes, mimeType: "text/plain", parentId, visibility: "private" },
+    body: { name, sizeBytes, mimeType: "text/plain", parentId, visibility },
   });
   const id = data.fileId as string;
   applyUpdate({
@@ -223,6 +228,7 @@ beforeEach(() => {
   table.clear();
   storageCalls.length = 0;
   objects.clear();
+  sentMessages.length = 0;
   ddbMock.reset();
   lambdaMock.reset();
   ddbMock.on(GetCommand).callsFake((input: Item) => ({ Item: table.get(idOf(input.Key as Item)) }));
@@ -241,6 +247,8 @@ beforeEach(() => {
   process.env.TABLE_NAME = "t";
   process.env.SHARE_BASE_URL = "https://web.example/s";
   process.env.PURGE_FUNCTION_NAME = "purge";
+  process.env.MOVE_QUEUE_URL = "move-queue";
+  process.env.THUMBNAIL_QUEUE_URL = "thumbnail-queue";
 });
 
 describe("nodes", () => {
@@ -385,7 +393,6 @@ describe("shares", () => {
   });
 
   it("đổi chế độ không trả các trường nội bộ", async () => {
-    process.env.MOVE_QUEUE_URL = "q";
     const file = await readyFile("x.txt", null);
     const res = await call(shares, "PATCH", "/files/{id}/visibility", {
       params: { id: file },
@@ -397,6 +404,91 @@ describe("shares", () => {
     ]);
     expect(res.data).not.toHaveProperty("storageKey");
     expect(res.data).not.toHaveProperty("PK");
+  });
+});
+
+describe("worker: thumbnail và chuyển kho", () => {
+  const moves = () =>
+    (sentMessages as { type: string; nodeId: string; from: string; to: string; reason: string }[])
+      .filter((m) => m.type === "MOVE_STORAGE")
+      .map(({ nodeId, from, to, reason }) => ({ nodeId, from, to, reason }));
+
+  it("complete ảnh thì gửi GENERATE_THUMBNAIL; tệp khác thì không", async () => {
+    for (const [name, mimeType] of [
+      ["a.png", "image/png"],
+      ["b.txt", "text/plain"],
+    ]) {
+      const { data } = await call(transfer, "POST", "/files/upload-url", {
+        body: { name, sizeBytes: 10, mimeType, parentId: null, visibility: "private" },
+      });
+      objects.set(`f/${data.fileId}/${name}`, 10);
+      await call(transfer, "POST", "/files/{id}/complete", { params: { id: data.fileId } });
+    }
+    expect(sentMessages).toEqual([
+      expect.objectContaining({ type: "GENERATE_THUMBNAIL", mimeType: "image/png" }),
+    ]);
+  });
+
+  it("tệp công khai có publicUrl, thumbnail đổi thành thumbnailUrl", async () => {
+    const id = await readyFile("pic.png", null, 10, "public");
+    const key = `f/${id}/pic.png`;
+    table.get(`${keys.userPk(USER)}|${keys.nodeSk(id)}`)!.thumbnailKey = `t/${id}.webp`;
+    const { data } = await call(nodes, "GET", "/nodes/{id}", { params: { id } });
+    expect(data.publicUrl).toBe(`https://pub/${key}`);
+    expect(data.thumbnailUrl).toBe(`https://pub/t/${id}.webp`);
+    const priv = await readyFile("p.png", null, 10);
+    table.get(`${keys.userPk(USER)}|${keys.nodeSk(priv)}`)!.thumbnailKey = `t/${priv}.webp`;
+    const res = await call(nodes, "GET", "/nodes/{id}", { params: { id: priv } });
+    expect(res.data.publicUrl).toBeNull();
+    expect(res.data.thumbnailUrl).toBe(`https://get/t/${priv}.webp`);
+  });
+
+  it("xoá thư mục: mọi tệp công khai trong cây sang r2-trash; khôi phục thì về r2-public", async () => {
+    const folder = await mkdir("A");
+    const sub = await mkdir("B", folder);
+    const pub = await readyFile("pub.txt", sub, 10, "public");
+    await readyFile("priv.txt", folder, 10);
+    await call(nodes, "DELETE", "/nodes/{id}", { params: { id: folder } });
+    expect(moves()).toEqual([{ nodeId: pub, from: "r2-public", to: "r2-trash", reason: "TRASH" }]);
+    expect(node(pub)?.moving).toBe(true);
+
+    // Đang chuyển thì không khôi phục được
+    expect(
+      (await call(trash, "POST", "/trash/{id}/restore", { params: { id: folder } })).code,
+    ).toBe("NODE_BUSY");
+    // Worker xong: tệp nằm ở r2-trash
+    Object.assign(node(pub)!, { moving: false, location: "r2-trash" });
+    sentMessages.length = 0;
+    await call(trash, "POST", "/trash/{id}/restore", { params: { id: folder } });
+    expect(moves()).toEqual([
+      { nodeId: pub, from: "r2-trash", to: "r2-public", reason: "RESTORE" },
+    ]);
+  });
+
+  it("xoá tệp công khai đơn lẻ thì trả moving = true", async () => {
+    const id = await readyFile("one.txt", null, 10, "public");
+    const res = await call(nodes, "DELETE", "/nodes/{id}", { params: { id } });
+    expect(res.data).toMatchObject({ status: "trashed", moving: true });
+    expect(moves()).toEqual([{ nodeId: id, from: "r2-public", to: "r2-trash", reason: "TRASH" }]);
+  });
+
+  it("thư mục quá MAX_TREE_NODES → TREE_TOO_LARGE, không đổi gì", async () => {
+    const folder = await mkdir("Big");
+    for (let i = 0; i < 1001; i += 1)
+      table.set(`${keys.userPk(USER)}|${keys.nodeSk(`n${i}`)}`, {
+        PK: keys.userPk(USER),
+        SK: keys.nodeSk(`n${i}`),
+        id: `n${i}`,
+        type: "folder",
+        name: `f${i}`,
+        parentId: folder,
+        status: "ready",
+        GSI1PK: keys.childrenGsi1Pk(USER, folder),
+        GSI1SK: keys.childrenGsi1Sk("folder", `f${String(i).padStart(4, "0")}`, `n${i}`),
+      });
+    const res = await call(nodes, "DELETE", "/nodes/{id}", { params: { id: folder } });
+    expect(res.code).toBe("TREE_TOO_LARGE");
+    expect(node(folder)?.status).toBe("ready");
   });
 });
 

@@ -5,7 +5,7 @@ import {
   QueryCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
-import type { Node, NodeType } from "@clouddrive/contracts";
+import { DEFAULT_QUOTA_BYTES, type Node, type NodeType } from "@clouddrive/contracts";
 import { ddb, tableName } from "../ddb";
 import { AppError } from "../errors";
 import { keys, nameKey, GSI1, GSI2 } from "../keys";
@@ -18,6 +18,8 @@ export type NodeItem = Node & {
   GSI2PK?: string;
   GSI2SK?: string;
   storageKey?: string;
+  /** Do worker thumbnail ghi; API đổi thành thumbnailUrl khi trả cho client. */
+  thumbnailKey?: string;
   location?: "s3" | "r2-public" | "r2-trash";
   uploadId?: string;
   reservedBytes?: number;
@@ -231,7 +233,6 @@ export async function deleteNode(userId: string, id: string): Promise<void> {
   await ddb().send(new DeleteCommand({ TableName: table(), Key: itemKey(userId, id) }));
 }
 
-const DEFAULT_QUOTA = 5 * 1024 ** 3;
 const profileKey = (userId: string) => ({ PK: keys.userPk(userId), SK: keys.profileSk() });
 type Counters = Pick<ProfileItem, "usedBytes" | "reservedBytes">;
 
@@ -244,7 +245,7 @@ async function readProfile(
     stored,
     p: {
       ...profileKey(userId),
-      quotaBytes: stored?.quotaBytes ?? DEFAULT_QUOTA,
+      quotaBytes: stored?.quotaBytes ?? DEFAULT_QUOTA_BYTES,
       usedBytes: stored?.usedBytes ?? 0,
       reservedBytes: stored?.reservedBytes ?? 0,
     },

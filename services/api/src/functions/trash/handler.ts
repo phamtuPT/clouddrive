@@ -15,6 +15,7 @@ import {
   profile,
   type NodeItem,
 } from "@clouddrive/core";
+import { filesAt, moveAll, present } from "../../domain/files";
 import type { PurgeEvent } from "../purge-job/handler";
 
 let lambda: LambdaClient | undefined;
@@ -53,6 +54,7 @@ export const handler = createRouter({
       const existing = await findChildByName(userId, parentId, "folder", item.name);
       if (existing) throw new AppError("INVALID_MOVE", "Đã có thư mục cùng tên ở nơi khôi phục");
     }
+    const trashFiles = await filesAt(userId, { ...item, status: "ready" }, "r2-trash");
     const restored = await updateNode(userId, item.id, {
       status: "ready",
       parentId,
@@ -64,7 +66,9 @@ export const handler = createRouter({
       trashedAt: undefined,
       purgeAfter: undefined,
     });
-    return toNode(restored);
+    // Tệp công khai về lại bucket public để link R2 mở lại
+    await moveAll(userId, trashFiles, "r2-public", "RESTORE");
+    return present({ ...restored, moving: trashFiles.some((f) => f.id === item.id) });
   },
   "DELETE /trash/{id}": async (ctx) => {
     const userId = uid(ctx);
