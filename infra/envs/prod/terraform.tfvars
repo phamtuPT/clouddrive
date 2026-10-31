@@ -3,9 +3,13 @@ env          = "prod"
 aws_region   = "ap-southeast-1"
 protect_data = true
 
-# Điền sau khi tạo OAuth client trên Google Cloud (có thể dùng chung client với dev,
-# nhớ thêm redirect URI của prod vào client đó)
-google_client_id = ""
+# Tạm tắt CloudFront như dev: AWS báo account phải được Support xác minh mới tạo được.
+# Khi AWS duyệt, đổi thành true rồi chạy lại Deploy prod — web sẽ có URL https://dxxxx.cloudfront.net.
+web_cdn_enabled = false
 
-# Điền sau khi bật R2 trên Cloudflare (docs/bootstrap.md, mục R2). Để trống thì chưa dùng R2.
-cloudflare_account_id = ""
+# Dùng chung OAuth client với dev. Sau lần apply đầu, thêm redirect URI của prod
+# (https://<output cognito_domain>/oauth2/idpresponse) vào client đó trên Google Cloud.
+google_client_id = "521326573841-vcq5ut91dlit1c0bripk9fu1jpjv6k4a.apps.googleusercontent.com"
+
+# Cùng tài khoản Cloudflare với dev; Terraform tạo bucket R2 riêng cho prod (clouddrive-prod-*).
+cloudflare_account_id = "0860aee6a38f24effc18f7b440b11242"
