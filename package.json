@@ -14,7 +14,8 @@
     "typecheck": "pnpm -r --parallel typecheck",
     "test": "pnpm -r test",
     "build": "pnpm -r build",
-    "build:apigw": "pnpm --filter @clouddrive/infra-scripts build-apigw"
+    "build:apigw": "pnpm --filter @clouddrive/infra-scripts build-apigw",
+    "smoke:dev": "node scripts/smoke-dev.mjs dev"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
