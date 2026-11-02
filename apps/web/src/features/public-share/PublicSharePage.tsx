@@ -9,6 +9,8 @@ import { formatBytes, formatDate } from "../../lib/format";
 // Import địa chỉ base API
 import { config } from "../../config";
 import { Icon, nodeIcon } from "../../components/Icon";
+import { useI18n } from "../../lib/i18n";
+import { SettingsDropdown } from "../../components/SettingsDropdown";
 
 // Kiểu dữ liệu phản hồi từ endpoint công khai GET /v1/public/shares/:id
 type PublicShareMeta = {
@@ -24,6 +26,7 @@ type PublicShareMeta = {
  * Trang tải tệp công khai cho người nhận liên kết /s/:id (Không yêu cầu đăng nhập) - Phụ trách: Lợi (T09w)
  */
 export function PublicSharePage() {
+  const { lang } = useI18n();
   // Lấy mã chia sẻ shareId từ đường dẫn URL
   const { id } = useParams<{ id: string }>();
 
@@ -47,12 +50,30 @@ export function PublicSharePage() {
       // Nếu server trả về lỗi
       if (!res.ok || json.success === false) {
         const code = json?.error?.code;
-        if (code === "SHARE_EXPIRED") throw new Error("Liên kết chia sẻ này đã hết hạn.");
-        if (code === "SHARE_EXHAUSTED") throw new Error("Liên kết đã hết số lượt tải cho phép.");
+        if (code === "SHARE_EXPIRED")
+          throw new Error(
+            lang === "vi" ? "Liên kết chia sẻ này đã hết hạn." : "This share link has expired.",
+          );
+        if (code === "SHARE_EXHAUSTED")
+          throw new Error(
+            lang === "vi"
+              ? "Liên kết đã hết số lượt tải cho phép."
+              : "This link has reached its download limit.",
+          );
         if (code === "SHARE_REVOKED")
-          throw new Error("Liên kết này đã bị thu hồi hoặc tệp gốc đã bị xoá.");
-        if (res.status === 404) throw new Error("Liên kết chia sẻ không tồn tại.");
-        throw new Error(json?.error?.message || "Không thể tải thông tin liên kết");
+          throw new Error(
+            lang === "vi"
+              ? "Liên kết này đã bị thu hồi hoặc tệp gốc đã bị xoá."
+              : "This link was revoked or original file was deleted.",
+          );
+        if (res.status === 404)
+          throw new Error(
+            lang === "vi" ? "Liên kết chia sẻ không tồn tại." : "Share link does not exist.",
+          );
+        throw new Error(
+          json?.error?.message ||
+            (lang === "vi" ? "Không thể tải thông tin liên kết" : "Failed to load share link info"),
+        );
       }
 
       return json.data;
@@ -78,15 +99,31 @@ export function PublicSharePage() {
       if (!res.ok || json.success === false) {
         const code = json?.error?.code;
         if (code === "SHARE_PASSWORD_INVALID")
-          throw new Error("Mật khẩu không chính xác, vui lòng thử lại.");
+          throw new Error(
+            lang === "vi"
+              ? "Mật khẩu không chính xác, vui lòng thử lại."
+              : "Incorrect password, please try again.",
+          );
         if (code === "SHARE_LOCKED")
           throw new Error(
-            "Bạn đã nhập sai mật khẩu 10 lần. Liên kết đã bị khoá tạm thời trong 15 phút.",
+            lang === "vi"
+              ? "Bạn đã nhập sai mật khẩu 10 lần. Liên kết đã bị khoá tạm thời trong 15 phút."
+              : "Incorrect password entered 10 times. Link locked temporarily for 15 minutes.",
           );
-        if (code === "SHARE_EXHAUSTED") throw new Error("Liên kết vừa hết số lượt tải.");
-        if (code === "SHARE_EXPIRED") throw new Error("Liên kết vừa hết hạn.");
-        if (code === "SHARE_REVOKED") throw new Error("Liên kết đã bị thu hồi.");
-        throw new Error(json?.error?.message || "Không thể tạo liên kết tải xuống");
+        if (code === "SHARE_EXHAUSTED")
+          throw new Error(
+            lang === "vi" ? "Liên kết vừa hết số lượt tải." : "Link just reached download limit.",
+          );
+        if (code === "SHARE_EXPIRED")
+          throw new Error(lang === "vi" ? "Liên kết vừa hết hạn." : "Link just expired.");
+        if (code === "SHARE_REVOKED")
+          throw new Error(lang === "vi" ? "Liên kết đã bị thu hồi." : "Link has been revoked.");
+        throw new Error(
+          json?.error?.message ||
+            (lang === "vi"
+              ? "Không thể tạo liên kết tải xuống"
+              : "Failed to generate download link"),
+        );
       }
 
       // Trả về URL tải xuống đã ký
@@ -108,7 +145,10 @@ export function PublicSharePage() {
   };
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
+    <div className="relative flex min-h-screen flex-col items-center justify-center bg-canvas p-4">
+      <div className="absolute top-4 right-4 z-20">
+        <SettingsDropdown />
+      </div>
       {/* Khung thẻ chính giữa màn hình */}
       <div className="card w-full max-w-md p-8 shadow-sm">
         {/* Biểu tượng logo dịch vụ */}
@@ -118,14 +158,19 @@ export function PublicSharePage() {
           </div>
           <div className="leading-tight">
             <h1 className="text-[15px] font-semibold tracking-tight text-ink">CloudDrive</h1>
-            <p className="text-xs text-ink-3">Tệp được chia sẻ với bạn</p>
+            <p className="text-xs text-ink-3">
+              {lang === "vi" ? "Tệp được chia sẻ với bạn" : "File shared with you"}
+            </p>
           </div>
         </div>
 
         {/* Trạng thái đang tải dữ liệu */}
         {isLoading && (
           <p className="flex items-center justify-center gap-2 py-10 text-sm text-ink-3">
-            <Icon name="loader" /> Đang kiểm tra thông tin liên kết...
+            <Icon name="loader" />{" "}
+            {lang === "vi"
+              ? "Đang kiểm tra thông tin liên kết..."
+              : "Checking share link details..."}
           </p>
         )}
 
@@ -137,7 +182,9 @@ export function PublicSharePage() {
             </div>
             <p className="text-sm font-semibold text-ink">{queryError.message}</p>
             <p className="mt-1 text-sm text-ink-2">
-              Vui lòng liên hệ người gửi để nhận liên kết mới.
+              {lang === "vi"
+                ? "Vui lòng liên hệ người gửi để nhận liên kết mới."
+                : "Please contact the sender for a new link."}
             </p>
           </div>
         )}
@@ -174,14 +221,18 @@ export function PublicSharePage() {
                 <dl className="mt-4 space-y-1.5 border-t border-line pt-3 text-sm">
                   {shareMeta.expiresAt && (
                     <div className="flex justify-between">
-                      <dt className="text-ink-3">Hạn sử dụng</dt>
+                      <dt className="text-ink-3">{lang === "vi" ? "Hạn sử dụng" : "Expires"}</dt>
                       <dd className="font-medium text-ink">{formatDate(shareMeta.expiresAt)}</dd>
                     </div>
                   )}
                   {shareMeta.remainingDownloads !== null && (
                     <div className="flex justify-between">
-                      <dt className="text-ink-3">Lượt tải còn lại</dt>
-                      <dd className="font-medium text-ink">{shareMeta.remainingDownloads} lượt</dd>
+                      <dt className="text-ink-3">
+                        {lang === "vi" ? "Lượt tải còn lại" : "Remaining downloads"}
+                      </dt>
+                      <dd className="font-medium text-ink">
+                        {shareMeta.remainingDownloads} {lang === "vi" ? "lượt" : "downloads"}
+                      </dd>
                     </div>
                   )}
                 </dl>
@@ -202,19 +253,26 @@ export function PublicSharePage() {
               {shareMeta.requiresPassword && (
                 <div>
                   <label className="label flex items-center gap-1.5" htmlFor="share-password">
-                    <Icon name="lock" size={12} /> Mật khẩu để tải tệp
+                    <Icon name="lock" size={12} />{" "}
+                    {lang === "vi" ? "Mật khẩu để tải tệp" : "Password to unlock file"}
                   </label>
                   <input
                     id="share-password"
                     type="password"
                     required
-                    placeholder="Mật khẩu do người gửi cung cấp"
+                    placeholder={
+                      lang === "vi"
+                        ? "Mật khẩu do người gửi cung cấp"
+                        : "Password provided by sender"
+                    }
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="field py-2.5"
                   />
                   <p className="mt-1 text-xs text-ink-3">
-                    Lưu ý: Nhập sai quá 10 lần liên kết sẽ bị khoá 15 phút.
+                    {lang === "vi"
+                      ? "Lưu ý: Nhập sai quá 10 lần liên kết sẽ bị khoá 15 phút."
+                      : "Note: Incorrect password entered 10 times locks the link for 15 minutes."}
                   </p>
                 </div>
               )}
@@ -226,13 +284,21 @@ export function PublicSharePage() {
                 className="btn btn-primary w-full py-2.5"
               >
                 <Icon name={downloadMutation.isPending ? "loader" : "download"} />
-                {downloadMutation.isPending ? "Đang xử lý tải xuống..." : "Tải xuống tệp"}
+                {downloadMutation.isPending
+                  ? lang === "vi"
+                    ? "Đang xử lý tải xuống..."
+                    : "Preparing download..."
+                  : lang === "vi"
+                    ? "Tải xuống tệp"
+                    : "Download File"}
               </button>
             </form>
           </div>
         )}
       </div>
-      <p className="mt-6 text-xs text-ink-3">Được chia sẻ an toàn qua CloudDrive</p>
+      <p className="mt-6 text-xs text-ink-3">
+        {lang === "vi" ? "Được chia sẻ an toàn qua CloudDrive" : "Securely shared via CloudDrive"}
+      </p>
     </div>
   );
 }

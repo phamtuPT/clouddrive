@@ -38,8 +38,14 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  if (state === "checking")
-    return <p className="p-8 text-sm text-ink-3">Đang kiểm tra đăng nhập…</p>;
+  if (state === "checking") {
+    const isEn = typeof window !== "undefined" && localStorage.getItem("cd_lang") === "en";
+    return (
+      <p className="p-8 text-sm text-ink-3">
+        {isEn ? "Checking authentication…" : "Đang kiểm tra đăng nhập…"}
+      </p>
+    );
+  }
   if (state === "out") return <Navigate to="/login" replace state={{ authError }} />;
   return <>{children}</>;
 }

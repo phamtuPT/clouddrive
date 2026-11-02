@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
+import { useI18n } from "../lib/i18n";
 
 /** Thẻ số liệu kiểu dashboard: nhãn + icon phía trên, con số lớn, chú thích nhỏ */
 export function StatCard({
@@ -233,11 +234,15 @@ export function EmptyState({
 
 /** Dòng trạng thái đang tải / lỗi dùng chung */
 export function StatusLine({ loading, error }: { loading?: string | false; error?: Error | null }) {
+  const { lang } = useI18n();
   if (error)
     return (
       <div className="alert alert-error my-6">
         <Icon name="alert" className="mt-0.5" />
-        <span>Lỗi: {error.message}</span>
+        <span>
+          {lang === "vi" ? "Lỗi: " : "Error: "}
+          {error.message}
+        </span>
       </div>
     );
   if (loading)
@@ -314,21 +319,23 @@ export function Modal({
   );
 }
 
-type PromptOptions = {
+export type PromptOptions = {
   title: string;
   label?: string;
   initial?: string;
   confirmLabel?: string;
+  cancelLabel?: string;
   icon?: IconName;
   /** Bôi đen phần tên trước phần mở rộng (đổi tên tệp như Drive) */
   selectStem?: boolean;
   /** Trả về thông báo lỗi khi giá trị không hợp lệ */
   validate?: (value: string) => string | null;
 };
-type ConfirmOptions = {
+export type ConfirmOptions = {
   title: string;
   message: ReactNode;
   confirmLabel?: string;
+  cancelLabel?: string;
   danger?: boolean;
   icon?: IconName;
 };
@@ -381,6 +388,7 @@ function PromptDialog({
   options: PromptOptions;
   onDone: (value: string | null) => void;
 }) {
+  const { t, lang } = useI18n();
   const [value, setValue] = useState(options.initial ?? "");
   const [touched, setTouched] = useState(false);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -394,7 +402,8 @@ function PromptDialog({
   }, [options.selectStem]);
 
   const trimmed = value.trim();
-  const error = !trimmed ? "Tên không được để trống" : (options.validate?.(trimmed) ?? null);
+  const emptyError = lang === "vi" ? "Tên không được để trống" : "Name cannot be empty";
+  const error = !trimmed ? emptyError : (options.validate?.(trimmed) ?? null);
   const submit = () => {
     setTouched(true);
     if (!error) onDone(trimmed);
@@ -409,7 +418,7 @@ function PromptDialog({
       footer={
         <>
           <button type="button" className="btn btn-secondary" onClick={() => onDone(null)}>
-            Huỷ
+            {options.cancelLabel ?? t("common.cancel")}
           </button>
           <button
             type="button"
@@ -417,7 +426,7 @@ function PromptDialog({
             onClick={submit}
             disabled={touched && !!error}
           >
-            {options.confirmLabel ?? "OK"}
+            {options.confirmLabel ?? (lang === "vi" ? "Tạo" : "Confirm")}
           </button>
         </>
       }
@@ -458,6 +467,7 @@ function ConfirmDialog({
   options: ConfirmOptions;
   onDone: (ok: boolean) => void;
 }) {
+  const { t, lang } = useI18n();
   const okRef = useRef<HTMLButtonElement>(null);
   useEffect(() => okRef.current?.focus(), []);
   return (
@@ -469,7 +479,7 @@ function ConfirmDialog({
       footer={
         <>
           <button type="button" className="btn btn-secondary" onClick={() => onDone(false)}>
-            Huỷ
+            {options.cancelLabel ?? t("common.cancel")}
           </button>
           <button
             ref={okRef}
@@ -477,7 +487,14 @@ function ConfirmDialog({
             className={`btn ${options.danger ? "btn-danger" : "btn-primary"}`}
             onClick={() => onDone(true)}
           >
-            {options.confirmLabel ?? "Đồng ý"}
+            {options.confirmLabel ??
+              (options.danger
+                ? lang === "vi"
+                  ? "Xoá"
+                  : "Delete"
+                : lang === "vi"
+                  ? "Đồng ý"
+                  : "OK")}
           </button>
         </>
       }

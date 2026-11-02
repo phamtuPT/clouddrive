@@ -8,6 +8,7 @@ import { formatBytes } from "../../lib/format";
 import type { UploadVisibility } from "clouddrive-sdk/upload";
 import { Icon, nodeIcon } from "../../components/Icon";
 import { Modal } from "../../components/ui";
+import { useI18n } from "../../lib/i18n";
 
 // Kiểu thuộc tính đầu vào của hộp thoại tải lên
 export type UploadModalProps = {
@@ -30,6 +31,7 @@ export function UploadModal({
   initialFiles,
   onInitialFilesTaken,
 }: UploadModalProps) {
+  const { t, lang } = useI18n();
   // Trạng thái chế độ hiển thị mặc định: tệp riêng tư (private)
   const [visibility, setVisibility] = useState<UploadVisibility>("private");
   // Trạng thái đang kéo tệp qua vùng thả (drag over)
@@ -88,33 +90,33 @@ export function UploadModal({
 
   return (
     <Modal
-      title="Tải tệp lên CloudDrive"
+      title={t("upload.title")}
       icon="upload"
       size="lg"
       onClose={onClose}
       footer={
         <button onClick={onClose} className="btn btn-secondary">
-          Đóng
+          {t("common.close")}
         </button>
       }
     >
       {/* Lựa chọn chế độ lưu trữ: Công khai (R2) hoặc Riêng tư (S3) */}
       <div className="mb-5">
-        <span className="label">Chế độ lưu trữ</span>
+        <span className="label">{t("upload.storageMode")}</span>
         <div className="grid gap-3 sm:grid-cols-2">
           {(
             [
               {
                 value: "private",
                 icon: "lock",
-                title: "Riêng tư · Amazon S3",
-                hint: "Mã hoá bảo mật, chỉ bạn hoặc người có link chia sẻ mới tải được.",
+                title: t("upload.privateS3"),
+                hint: t("upload.privateDesc"),
               },
               {
                 value: "public",
                 icon: "globe",
-                title: "Công khai · Cloudflare R2",
-                hint: "Không tốn phí băng thông, có URL tĩnh vĩnh viễn để nhúng web, blog.",
+                title: t("upload.publicR2"),
+                hint: t("upload.publicDesc"),
               },
             ] as const
           ).map((opt) => (
@@ -165,18 +167,26 @@ export function UploadModal({
           <Icon name="upload" size={20} />
         </div>
         <p className="text-sm font-medium text-ink">
-          Kéo thả tệp vào đây, hoặc{" "}
-          <span className="font-semibold underline underline-offset-2">chọn từ máy tính</span>
+          {t("upload.dragDropText")}{" "}
+          <span className="font-semibold underline underline-offset-2">
+            {t("upload.chooseFile")}
+          </span>
         </p>
         <p className="mt-1.5 text-xs text-ink-3">
-          Hỗ trợ tải tệp đơn hoặc tệp lớn tới 1 GB (tự động chia mảnh 10 MB)
+          {lang === "vi"
+            ? "Hỗ trợ tải tệp đơn hoặc tệp lớn tới 1 GB (tự động chia mảnh 10 MB)"
+            : "Supports single or large files up to 1 GB (automatic 10 MB chunking)"}
         </p>
       </div>
 
       {/* Danh sách các tệp đang hoặc đã tải lên */}
       {items.length > 0 && (
         <div className="mt-5 space-y-2 border-t border-line pt-4">
-          <h4 className="label">Danh sách tải lên ({items.length})</h4>
+          <h4 className="label">
+            {lang === "vi"
+              ? `Danh sách tải lên (${items.length})`
+              : `Upload list (${items.length})`}
+          </h4>
           {items.map((item) => (
             <div
               key={item.id}
@@ -207,35 +217,40 @@ export function UploadModal({
                 >
                   {item.status === "uploading" &&
                     (item.resumed
-                      ? `Đang tải tiếp phần còn thiếu... ${item.progress}%`
-                      : `Đang tải... ${item.progress}%`)}
+                      ? lang === "vi"
+                        ? `Đang tải tiếp phần còn thiếu... ${item.progress}%`
+                        : `Resuming missing parts... ${item.progress}%`
+                      : lang === "vi"
+                        ? `Đang tải... ${item.progress}%`
+                        : `Uploading... ${item.progress}%`)}
                   {item.status === "completed" && (
                     <>
-                      <Icon name="check" size={12} /> Hoàn thành
+                      <Icon name="check" size={12} /> {t("upload.completed")}
                     </>
                   )}
                   {item.status === "error" && (
                     <>
-                      <Icon name="alert" size={12} /> Lỗi: {item.errorMessage}
+                      <Icon name="alert" size={12} /> {lang === "vi" ? "Lỗi: " : "Error: "}
+                      {item.errorMessage}
                     </>
                   )}
-                  {item.status === "cancelled" && "Đã huỷ"}
+                  {item.status === "cancelled" && (lang === "vi" ? "Đã huỷ" : "Cancelled")}
                 </div>
               </div>
               {/* Nút huỷ hoặc xoá */}
               {item.status === "uploading" ? (
                 <button onClick={() => cancelUpload(item.id)} className="btn btn-danger btn-sm">
-                  Huỷ
+                  {t("common.cancel")}
                 </button>
               ) : item.status === "error" ? (
                 <button onClick={() => retryUpload(item.id)} className="btn btn-secondary btn-sm">
-                  Thử lại
+                  {t("common.retry")}
                 </button>
               ) : (
                 <button
                   onClick={() => removeItem(item.id)}
                   className="icon-btn"
-                  aria-label="Xoá khỏi danh sách"
+                  aria-label={lang === "vi" ? "Xoá khỏi danh sách" : "Remove from list"}
                 >
                   <Icon name="x" />
                 </button>

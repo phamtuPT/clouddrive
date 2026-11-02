@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import { config } from "../config";
 import { Icon } from "./Icon";
 import { Modal } from "./ui";
+import { useI18n } from "../lib/i18n";
 
 type AvatarType = AvatarUploadRequest["mimeType"];
 const AVATAR_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/webp"];
@@ -26,6 +27,7 @@ async function uploadAvatar(file: File): Promise<string> {
  * Hồ sơ lấy từ GET /me (DynamoDB); "Chỉnh sửa hồ sơ" đổi tên và tải ảnh đại diện lên S3.
  */
 export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: ["profile"], queryFn: () => unwrap(api.GET("/me")) });
   // Chưa tải xong thì hiện khung trống, không hiện tên giả
@@ -119,11 +121,11 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
     setFormError(null);
 
     if (!AVATAR_TYPES.includes(file.type)) {
-      setFormError("Vui lòng chọn ảnh JPG, PNG hoặc WebP.");
+      setFormError(t("profile.avatarTypeErr"));
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
-      setFormError("Ảnh đại diện không được vượt quá 2MB!");
+      setFormError(t("profile.avatarSizeErr"));
       return;
     }
     setPendingFile(file);
@@ -227,7 +229,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 }}
                 className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-muted hover:text-ink"
               >
-                <Icon name="pencil" size={14} /> Chỉnh sửa hồ sơ
+                <Icon name="pencil" size={14} /> {t("nav.editProfile")}
               </button>
               {/* Cổng developer (tài liệu, API, SDK); quản lý API key vẫn ở /developer, cổng có nút dẫn về */}
               <a
@@ -235,7 +237,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 onClick={() => setMenuOpen(false)}
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-muted hover:text-ink"
               >
-                <Icon name="code" size={14} /> Developer
+                <Icon name="code" size={14} /> {t("nav.developer")}
               </a>
               <button
                 type="button"
@@ -245,7 +247,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 }}
                 className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-ink hover:text-inverse"
               >
-                <Icon name="logout" size={14} /> Đăng xuất
+                <Icon name="logout" size={14} /> {t("nav.signOut")}
               </button>
             </div>
           </div>
@@ -255,12 +257,12 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
       {/* 2. MODAL CHỈNH SỬA HỒ SƠ TÀI KHOẢN */}
       {isOpen && (
         <Modal
-          title="Hồ sơ tài khoản"
+          title={t("profile.title")}
           onClose={() => setIsOpen(false)}
           footer={
             <>
               <button type="button" onClick={() => setIsOpen(false)} className="btn btn-secondary">
-                Hủy
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
@@ -268,7 +270,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 className="btn btn-primary"
                 disabled={save.isPending}
               >
-                {save.isPending ? "Đang lưu…" : "Lưu thay đổi"}
+                {save.isPending ? t("common.saving") : t("common.save")}
               </button>
             </>
           }
@@ -281,7 +283,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                   {tempAvatar ? (
                     <img
                       src={tempAvatar}
-                      alt="Xem trước ảnh đại diện"
+                      alt={t("profile.changeAvatar")}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -294,7 +296,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                   onClick={() => fileInputRef.current?.click()}
                   className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/50 text-xs font-medium text-white opacity-0 transition group-hover/avatar:opacity-100"
                 >
-                  Đổi ảnh
+                  {t("profile.changeAvatar")}
                 </button>
               </div>
 
@@ -312,7 +314,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                   onClick={() => fileInputRef.current?.click()}
                   className="btn btn-secondary btn-sm"
                 >
-                  <Icon name="camera" size={14} /> Tải ảnh mới
+                  <Icon name="camera" size={14} /> {t("profile.uploadNewAvatar")}
                 </button>
                 {tempAvatar && (
                   <button
@@ -320,17 +322,17 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                     onClick={handleRemoveAvatar}
                     className="btn btn-danger btn-sm"
                   >
-                    Xoá ảnh
+                    {t("profile.removeAvatar")}
                   </button>
                 )}
               </div>
-              <p className="text-center text-xs text-ink-3">Hỗ trợ JPG, PNG, WebP (Tối đa 2MB)</p>
+              <p className="text-center text-xs text-ink-3">{t("profile.avatarHint")}</p>
             </div>
 
             {/* Vùng Chỉnh sửa Tên hiển thị */}
             <div>
               <label className="label" htmlFor="profile-name">
-                Tên hiển thị *
+                {t("profile.displayName")} *
               </label>
               <input
                 id="profile-name"
@@ -338,7 +340,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 required
                 value={tempName}
                 onChange={(e) => setTempName(e.target.value)}
-                placeholder="Nhập họ và tên..."
+                placeholder={t("profile.namePlaceholder")}
                 className="field"
               />
             </div>
@@ -346,7 +348,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
             {/* Email (Chỉ đọc) */}
             <div>
               <label className="label" htmlFor="profile-email">
-                Địa chỉ Email
+                {t("profile.emailAddress")}
               </label>
               <input
                 id="profile-email"
@@ -366,7 +368,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
             {/* Thông báo thành công */}
             {saveSuccess && (
               <div className="alert">
-                <Icon name="check" className="mt-0.5" /> Đã lưu thay đổi thông tin thành công!
+                <Icon name="check" className="mt-0.5" /> {t("profile.saveSuccess")}
               </div>
             )}
           </form>

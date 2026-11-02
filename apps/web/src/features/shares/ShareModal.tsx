@@ -6,6 +6,7 @@ import { api, unwrap } from "../../api/client";
 import type { Node, ShareExpiresIn } from "@clouddrive/contracts";
 import { Icon } from "../../components/Icon";
 import { Modal } from "../../components/ui";
+import { useI18n } from "../../lib/i18n";
 
 // Kiểu thuộc tính đầu vào của Modal Chia sẻ
 export type ShareModalProps = {
@@ -18,6 +19,7 @@ export type ShareModalProps = {
  * Hộp thoại tạo liên kết chia sẻ tệp có thời hạn, mật khẩu và giới hạn số lượt tải (Tính năng F9 - T09w)
  */
 export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
+  const { t, lang } = useI18n();
   // Trạng thái thời hạn của link: mặc định 7 ngày ("7d")
   const [expiresIn, setExpiresIn] = useState<ShareExpiresIn>("7d");
   // Trạng thái mật khẩu bảo vệ tuỳ chọn
@@ -62,7 +64,10 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
       const fullLink = `${window.location.origin}/s/${shareData.id}`;
       setCreatedLink(fullLink);
     } catch (err: unknown) {
-      setErrorMsg((err as Error)?.message || "Không thể tạo liên kết chia sẻ");
+      setErrorMsg(
+        (err as Error)?.message ||
+          (lang === "vi" ? "Không thể tạo liên kết chia sẻ" : "Failed to create share link"),
+      );
     } finally {
       setIsSubmitting(false);
     }
@@ -88,18 +93,18 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
 
   return (
     <Modal
-      title={`Chia sẻ "${node.name}"`}
+      title={`${t("common.share")} "${node.name}"`}
       icon="link"
       onClose={handleClose}
       footer={
         createdLink ? (
           <button type="button" onClick={handleClose} className="btn btn-primary">
-            Xong
+            {lang === "vi" ? "Xong" : "Done"}
           </button>
         ) : (
           <>
             <button type="button" onClick={handleClose} className="btn btn-secondary">
-              Huỷ
+              {t("common.cancel")}
             </button>
             <button
               type="submit"
@@ -107,7 +112,7 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
               disabled={isSubmitting}
               className="btn btn-primary"
             >
-              {isSubmitting ? "Đang tạo..." : "Tạo liên kết"}
+              {isSubmitting ? t("common.loading") : t("share.createLink")}
             </button>
           </>
         )
@@ -127,14 +132,15 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
           <div className="alert">
             <Icon name="check" className="mt-0.5" />
             <span>
-              Đã tạo liên kết chia sẻ thành công! Bất kỳ ai có liên kết này đều có thể truy cập mà
-              không cần đăng nhập.
+              {lang === "vi"
+                ? "Đã tạo liên kết chia sẻ thành công! Bất kỳ ai có liên kết này đều có thể truy cập mà không cần đăng nhập."
+                : "Share link created successfully! Anyone with this link can access the file without signing in."}
             </span>
           </div>
 
           <div>
             <label className="label" htmlFor="share-link">
-              Liên kết chia sẻ
+              {lang === "vi" ? "Liên kết chia sẻ" : "Share link"}
             </label>
             <div className="flex gap-2">
               <input
@@ -146,7 +152,7 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
               />
               <button type="button" onClick={copyToClipboard} className="btn btn-primary">
                 <Icon name={copied ? "check" : "copy"} />
-                {copied ? "Đã chép" : "Sao chép"}
+                {copied ? t("common.copied") : t("common.copy")}
               </button>
             </div>
           </div>
@@ -157,7 +163,7 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
           {/* Chọn thời hạn của link */}
           <div>
             <label className="label" htmlFor="share-expires">
-              Thời hạn liên kết
+              {t("share.duration")}
             </label>
             <select
               id="share-expires"
@@ -167,48 +173,53 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
               }
               className="field cursor-pointer"
             >
-              <option value="1h">1 giờ</option>
-              <option value="1d">1 ngày</option>
-              <option value="7d">7 ngày (Mặc định)</option>
-              <option value="null">Không giới hạn thời gian (Vĩnh viễn)</option>
+              <option value="1h">{t("share.hour1")}</option>
+              <option value="1d">{t("share.day1")}</option>
+              <option value="7d">
+                {t("share.day7")} ({lang === "vi" ? "Mặc định" : "Default"})
+              </option>
+              <option value="null">{t("share.unlimited")}</option>
             </select>
           </div>
 
           {/* Đặt mật khẩu bảo vệ (tuỳ chọn) */}
           <div>
             <label className="label" htmlFor="share-password">
-              Mật khẩu bảo vệ (tuỳ chọn)
+              {t("share.passwordProtection")}
             </label>
             <input
               id="share-password"
               type="password"
-              placeholder="Để trống nếu không cần mật khẩu"
+              placeholder={t("share.passwordPlaceholder")}
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               className="field"
             />
             <p className="mt-1 text-xs text-ink-3">
-              Nếu đặt mật khẩu, người nhận phải nhập đúng mới được tải tệp. Sai 10 lần link sẽ bị
-              khoá 15 phút.
+              {lang === "vi"
+                ? "Nếu đặt mật khẩu, người nhận phải nhập đúng mới được tải tệp. Sai 10 lần link sẽ bị khoá 15 phút."
+                : "If password is set, recipients must enter it to download. Locked for 15 minutes after 10 failed attempts."}
             </p>
           </div>
 
           {/* Giới hạn số lượt tải (tuỳ chọn) */}
           <div>
             <label className="label" htmlFor="share-max">
-              Giới hạn số lượt tải (tuỳ chọn)
+              {t("share.maxDownloads")}
             </label>
             <input
               id="share-max"
               type="number"
               min="1"
-              placeholder="Ví dụ: 1 hoặc 5 lượt"
+              placeholder={lang === "vi" ? "Ví dụ: 1 hoặc 5 lượt" : "E.g. 1 or 5 downloads"}
               value={maxDownloads}
               onChange={(e) => setMaxDownloads(e.target.value)}
               className="field"
             />
             <p className="mt-1 text-xs text-ink-3">
-              Sau khi đủ số lượt tải quy định, link sẽ tự động hết hiệu lực.
+              {lang === "vi"
+                ? "Sau khi đủ số lượt tải quy định, link sẽ tự động hết hiệu lực."
+                : "Link automatically expires after reaching the download limit."}
             </p>
           </div>
         </form>

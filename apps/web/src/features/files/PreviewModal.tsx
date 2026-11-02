@@ -4,6 +4,7 @@ import { formatBytes, formatDate } from "../../lib/format";
 import { api, unwrap } from "../../api/client";
 import { Icon, nodeIcon } from "../../components/Icon";
 import { DocxView, SheetView, officeOnlineUrl } from "./DocumentViews";
+import { useI18n } from "../../lib/i18n";
 
 /** Loại tệp xem được trên trình duyệt và giới hạn dung lượng để xem (quá giới hạn thì chỉ cho tải về) */
 type PreviewKind = "image" | "pdf" | "video" | "audio" | "text" | "docx" | "sheet" | "office";
@@ -77,6 +78,7 @@ export function PreviewModal({
   onDownload,
   onClose,
 }: PreviewModalProps) {
+  const { t, lang } = useI18n();
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
   // Word / bảng tính: tải trọn tệp rồi dựng trên trình duyệt
@@ -119,7 +121,12 @@ export function PreviewModal({
         if (cancelled) return;
         if (kind === "text" || kind === "docx" || kind === "sheet") {
           const res = await fetch(url);
-          if (!res.ok) throw new Error(`Máy chủ lưu trữ trả về lỗi ${res.status}`);
+          if (!res.ok)
+            throw new Error(
+              lang === "vi"
+                ? `Máy chủ lưu trữ trả về lỗi ${res.status}`
+                : `Storage server returned error ${res.status}`,
+            );
           if (kind === "text") {
             const body = await res.text();
             if (!cancelled) setText(body);
@@ -130,7 +137,13 @@ export function PreviewModal({
         }
         if (!cancelled) setFileUrl(url);
       } catch (err) {
-        if (!cancelled) setErrorMsg((err as Error)?.message || "Không thể tải nội dung xem trước");
+        if (!cancelled)
+          setErrorMsg(
+            (err as Error)?.message ||
+              (lang === "vi"
+                ? "Không thể tải nội dung xem trước"
+                : "Failed to load preview content"),
+          );
       } finally {
         if (!cancelled) setIsLoading(false);
       }
@@ -138,7 +151,7 @@ export function PreviewModal({
     return () => {
       cancelled = true;
     };
-  }, [node, viewable, kind]);
+  }, [node, viewable, kind, lang]);
 
   // Phím tắt: Esc đóng, ← → chuyển tệp
   useEffect(() => {
@@ -169,7 +182,10 @@ export function PreviewModal({
         ).url;
       setOfficeUrl(officeOnlineUrl(url));
     } catch (err) {
-      setErrorMsg((err as Error)?.message || "Không lấy được link tệp");
+      setErrorMsg(
+        (err as Error)?.message ||
+          (lang === "vi" ? "Không lấy được link tệp" : "Failed to obtain file link"),
+      );
     }
   };
   const canUseOffice =
@@ -180,10 +196,13 @@ export function PreviewModal({
   const officeButton = canUseOffice && (
     <div className="mt-4">
       <button type="button" onClick={openInOffice} className="btn btn-secondary">
-        <Icon name="eye" /> Xem bằng Microsoft Office Online
+        <Icon name="eye" />{" "}
+        {lang === "vi" ? "Xem bằng Microsoft Office Online" : "View with Microsoft Office Online"}
       </button>
       <p className="mt-2 text-xs text-ink-3">
-        Tệp sẽ được gửi tới máy chủ Microsoft để hiển thị (link tạm 5 phút).
+        {lang === "vi"
+          ? "Tệp sẽ được gửi tới máy chủ Microsoft để hiển thị (link tạm 5 phút)."
+          : "File will be sent to Microsoft servers for rendering (temporary 5-min link)."}
       </p>
     </div>
   );
@@ -197,31 +216,48 @@ export function PreviewModal({
       <p className="mt-1 text-sm text-ink-3">{hint}</p>
       {node.status === "ready" && !node.moving && (
         <button type="button" onClick={() => onDownload(node)} className="btn btn-primary mt-5">
-          <Icon name="download" /> Tải xuống
+          <Icon name="download" /> {t("common.download")}
         </button>
       )}
       {extra}
     </div>
   );
 
+  const kindLabel = kind ? KIND_LABEL[kind] : "";
+
   let body;
-  if (node.moving) body = notice("Tệp đang được chuyển kho", "Vui lòng thử lại sau ít phút");
+  if (node.moving)
+    body = notice(
+      lang === "vi" ? "Tệp đang được chuyển kho" : "File is moving storage",
+      lang === "vi" ? "Vui lòng thử lại sau ít phút" : "Please try again in a few minutes",
+    );
   else if (node.status !== "ready")
-    body = notice("Tệp chưa sẵn sàng", "Tệp đang được tải lên hoặc xử lý");
+    body = notice(
+      lang === "vi" ? "Tệp chưa sẵn sàng" : "File is not ready",
+      lang === "vi" ? "Tệp đang được tải lên hoặc xử lý" : "File is uploading or being processed",
+    );
   else if (!kind)
     body = notice(
-      "Định dạng này không xem trước được trên trình duyệt",
-      "Tải tệp về máy để mở bằng ứng dụng tương ứng",
+      lang === "vi"
+        ? "Định dạng này không xem trước được trên trình duyệt"
+        : "Cannot preview this file format in browser",
+      lang === "vi"
+        ? "Tải tệp về máy để mở bằng ứng dụng tương ứng"
+        : "Download file to open with an appropriate app",
     );
   else if (tooLarge)
     body = notice(
-      `Tệp quá lớn để xem trước (${formatBytes(size)})`,
-      `Chỉ xem trước ${KIND_LABEL[kind]} đến ${formatBytes(PREVIEW_LIMITS[kind])} để giữ tốc độ; hãy tải tệp về máy.`,
+      lang === "vi"
+        ? `Tệp quá lớn để xem trước (${formatBytes(size)})`
+        : `File is too large to preview (${formatBytes(size)})`,
+      lang === "vi"
+        ? `Chỉ xem trước ${kindLabel} đến ${formatBytes(PREVIEW_LIMITS[kind])} để giữ tốc độ; hãy tải tệp về máy.`
+        : `Preview limited to ${formatBytes(PREVIEW_LIMITS[kind])} for performance; please download the file.`,
     );
   else if (isLoading)
     body = (
       <p className="flex items-center gap-2 text-sm text-ink-3">
-        <Icon name="loader" /> Đang tải bản xem trước...
+        <Icon name="loader" /> {lang === "vi" ? "Đang tải bản xem trước..." : "Loading preview..."}
       </p>
     );
   else if (officeUrl)
@@ -232,11 +268,20 @@ export function PreviewModal({
         className="h-full w-full border border-line bg-white"
       />
     );
-  else if (errorMsg) body = notice("Không tải được bản xem trước", errorMsg, officeButton);
+  else if (errorMsg)
+    body = notice(
+      lang === "vi" ? "Không tải được bản xem trước" : "Failed to load preview",
+      errorMsg,
+      officeButton,
+    );
   else if (kind === "office")
     body = notice(
-      "Định dạng này không dựng được ngay trên trình duyệt",
-      "Tải tệp về máy, hoặc xem nhanh bằng Office Online",
+      lang === "vi"
+        ? "Định dạng này không dựng được ngay trên trình duyệt"
+        : "This format cannot be rendered directly in browser",
+      lang === "vi"
+        ? "Tải tệp về máy, hoặc xem nhanh bằng Office Online"
+        : "Download the file or view quickly with Office Online",
       officeButton,
     );
   else if (blob && kind === "docx") body = <DocxView blob={blob} onError={setErrorMsg} />;
@@ -248,7 +293,13 @@ export function PreviewModal({
         src={fileUrl}
         alt={node.name}
         className="max-h-full max-w-full object-contain shadow-sm"
-        onError={() => setErrorMsg("Không tải được ảnh (link đã hết hạn hoặc tệp hỏng)")}
+        onError={() =>
+          setErrorMsg(
+            lang === "vi"
+              ? "Không tải được ảnh (link đã hết hạn hoặc tệp hỏng)"
+              : "Failed to load image (link expired or corrupted)",
+          )
+        }
       />
     );
   else if (fileUrl && kind === "pdf")
@@ -282,8 +333,16 @@ export function PreviewModal({
         type="button"
         onClick={() => onNavigate?.(target)}
         className={`absolute top-1/2 ${dir === "prev" ? "left-3" : "right-3"} z-10 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center border border-line-strong bg-surface/90 text-ink transition hover:bg-ink hover:text-inverse`}
-        title={`${dir === "prev" ? "Tệp trước (←)" : "Tệp sau (→)"}: ${target.name}`}
-        aria-label={dir === "prev" ? "Tệp trước" : "Tệp sau"}
+        title={`${dir === "prev" ? (lang === "vi" ? "Tệp trước (←)" : "Previous file (←)") : lang === "vi" ? "Tệp sau (→)" : "Next file (→)"}: ${target.name}`}
+        aria-label={
+          dir === "prev"
+            ? lang === "vi"
+              ? "Tệp trước"
+              : "Previous"
+            : lang === "vi"
+              ? "Tệp sau"
+              : "Next"
+        }
       >
         <Icon name={dir === "prev" ? "chevronLeft" : "chevronRight"} size={20} />
       </button>
@@ -297,7 +356,7 @@ export function PreviewModal({
       <div
         role="dialog"
         aria-modal="true"
-        aria-label={`Xem trước ${node.name}`}
+        aria-label={`${lang === "vi" ? "Xem trước" : "Preview"} ${node.name}`}
         className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden border border-line bg-surface shadow-2xl"
       >
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
@@ -318,8 +377,8 @@ export function PreviewModal({
                 type="button"
                 onClick={() => onDownload(node)}
                 className="icon-btn"
-                title="Tải xuống"
-                aria-label="Tải xuống"
+                title={t("common.download")}
+                aria-label={t("common.download")}
               >
                 <Icon name="download" />
               </button>
@@ -328,8 +387,8 @@ export function PreviewModal({
               type="button"
               onClick={onClose}
               className="icon-btn"
-              title="Đóng (Esc)"
-              aria-label="Đóng"
+              title={lang === "vi" ? "Đóng (Esc)" : "Close (Esc)"}
+              aria-label={t("common.close")}
             >
               <Icon name="x" />
             </button>
@@ -345,12 +404,14 @@ export function PreviewModal({
         <div className="flex justify-between gap-4 border-t border-line px-5 py-2.5 text-xs text-ink-2">
           <span
             className="flex items-center gap-1.5"
-            title={node.visibility === "public" ? "Công khai" : "Riêng tư"}
+            title={node.visibility === "public" ? t("files.publicBadge") : t("files.privateBadge")}
           >
             <Icon name={node.visibility === "public" ? "globe" : "lock"} size={13} />
             {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : ""}
           </span>
-          <span>Cập nhật lần cuối: {formatDate(node.updatedAt)}</span>
+          <span>
+            {lang === "vi" ? "Cập nhật lần cuối" : "Last updated"}: {formatDate(node.updatedAt)}
+          </span>
         </div>
       </div>
     </div>

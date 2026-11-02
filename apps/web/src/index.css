@@ -33,7 +33,9 @@
 }
 
 /* Thang xám: canvas (nền trang) → surface (thẻ) → muted (nền phụ) ; ink (chữ/nút chính) → ink-3 (chữ mờ) */
-:root {
+:root,
+:root[data-theme="dark"],
+html.dark {
   --canvas: #0d0d0d;
   --surface: #151515;
   --muted: #1f1f1f;
@@ -44,6 +46,20 @@
   --ink-3: #6b6b6b;
   --inverse: #0d0d0d;
   color-scheme: dark;
+}
+
+:root[data-theme="light"],
+html.light {
+  --canvas: #f6f7f9;
+  --surface: #ffffff;
+  --muted: #f0f1f4;
+  --line: #e2e4e9;
+  --line-strong: #b2b6bf;
+  --ink: #111827;
+  --ink-2: #4b5563;
+  --ink-3: #8a909d;
+  --inverse: #ffffff;
+  color-scheme: light;
 }
 
 @theme inline {
@@ -175,7 +191,7 @@
   }
 
   .code-block {
-    @apply overflow-x-auto border border-line bg-black p-4 font-mono text-[13px] leading-relaxed text-ink;
+    @apply overflow-x-auto border border-line bg-black p-4 font-mono text-[13px] leading-relaxed text-[#efefef];
   }
 
   /* Nền lưới chấm mờ, dùng cho vùng nội dung và trang lỗi */

@@ -4,6 +4,7 @@ import type { Node } from "@clouddrive/contracts";
 import { api, unwrap } from "../../api/client";
 import { Icon } from "../../components/Icon";
 import { Modal, StatusLine } from "../../components/ui";
+import { useI18n } from "../../lib/i18n";
 
 /**
  * Chọn thư mục đích để di chuyển một hoặc nhiều mục (thay cho việc nhập ID thư mục).
@@ -18,6 +19,7 @@ export function MoveModal({
   onClose: () => void;
   onMove: (targetFolderId: string | null) => void;
 }) {
+  const { t, lang } = useI18n();
   const [folderId, setFolderId] = useState<string | null>(nodes[0]?.parentId ?? null);
   const movingIds = new Set(nodes.map((n) => n.id));
 
@@ -35,10 +37,16 @@ export function MoveModal({
   // Không cho chọn chính các thư mục đang được di chuyển (sẽ tạo vòng lặp)
   const folders = (data?.items ?? [])
     .filter((n) => n.type === "folder" && !movingIds.has(n.id))
-    .sort((a, b) => a.name.localeCompare(b.name, "vi", { sensitivity: "base" }));
+    .sort((a, b) => a.name.localeCompare(b.name, lang, { sensitivity: "base" }));
   const alreadyHere = nodes.every((n) => (n.parentId ?? null) === folderId);
   const title =
-    nodes.length === 1 ? `Di chuyển "${nodes[0]!.name}"` : `Di chuyển ${nodes.length} mục`;
+    nodes.length === 1
+      ? lang === "vi"
+        ? `Di chuyển "${nodes[0]!.name}"`
+        : `Move "${nodes[0]!.name}"`
+      : lang === "vi"
+        ? `Di chuyển ${nodes.length} mục`
+        : `Move ${nodes.length} items`;
 
   return (
     <Modal
@@ -48,16 +56,22 @@ export function MoveModal({
       footer={
         <>
           <button type="button" onClick={onClose} className="btn btn-secondary">
-            Hủy
+            {t("common.cancel")}
           </button>
           <button
             type="button"
             disabled={alreadyHere}
             onClick={() => onMove(folderId)}
             className="btn btn-primary"
-            title={alreadyHere ? "Các mục đã nằm trong thư mục này" : undefined}
+            title={
+              alreadyHere
+                ? lang === "vi"
+                  ? "Các mục đã nằm trong thư mục này"
+                  : "Items are already in this folder"
+                : undefined
+            }
           >
-            Di chuyển vào đây
+            {lang === "vi" ? "Di chuyển vào đây" : "Move here"}
           </button>
         </>
       }
@@ -68,7 +82,7 @@ export function MoveModal({
           onClick={() => setFolderId(null)}
           className={`cursor-pointer hover:underline ${folderId ? "text-ink-3" : "font-semibold text-ink"}`}
         >
-          Drive của tôi
+          {t("nav.myDrive")}
         </button>
         {folderId &&
           [
@@ -90,7 +104,10 @@ export function MoveModal({
           ))}
       </nav>
 
-      <StatusLine loading={isLoading && "Đang tải thư mục..."} error={error} />
+      <StatusLine
+        loading={isLoading && (lang === "vi" ? "Đang tải thư mục..." : "Loading folders...")}
+        error={error}
+      />
       <ul className="max-h-72 divide-y divide-line overflow-y-auto border border-line">
         {folders.map((folder) => (
           <li key={folder.id}>
@@ -106,7 +123,9 @@ export function MoveModal({
           </li>
         ))}
         {data && folders.length === 0 && (
-          <li className="px-3 py-6 text-center text-sm text-ink-3">Không có thư mục con</li>
+          <li className="px-3 py-6 text-center text-sm text-ink-3">
+            {lang === "vi" ? "Không có thư mục con" : "No subfolders"}
+          </li>
         )}
       </ul>
     </Modal>

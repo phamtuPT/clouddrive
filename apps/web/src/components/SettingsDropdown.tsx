@@ -1,56 +1,51 @@
 import { useState, useEffect, useRef } from "react";
 import { Icon } from "./Icon";
 import { Modal } from "./ui";
+import { useI18n, type Language } from "../lib/i18n";
+import { useTheme, type Theme } from "../lib/theme";
 
-// Khóa lưu cài đặt vào LocalStorage (giao diện cố định nền tối nên không còn khoá theme)
-const LANG_KEY = "cd_lang";
 const NOTIF_KEY = "cd_notifications";
-
-type Language = "vi" | "en";
 
 const LANGS: { value: Language; label: string; code: string }[] = [
   { value: "vi", label: "Tiếng Việt", code: "VI" },
   { value: "en", label: "English", code: "EN" },
 ];
 
-const SHORTCUTS: [string, string][] = [
-  ["Đóng cửa sổ / modal", "Esc"],
-  ["Làm mới danh sách tệp", "F5"],
-  ["Kéo thả để tải tệp", "Kéo tệp vào Drive"],
-];
-
 /**
  * Nút icon bánh răng và dropdown menu cài đặt.
- * Hỗ trợ chọn Ngôn ngữ và các tùy chọn phụ trợ (Thông báo, Phím tắt).
+ * Hỗ trợ chọn Ngôn ngữ (VI/EN), Chủ đề giao diện (Tối/Sáng), và các tùy chọn phụ trợ.
  */
 export function SettingsDropdown() {
   const [isOpen, setIsOpen] = useState(false);
   const [showShortcutsModal, setShowShortcutsModal] = useState(false);
 
-  // Trạng thái Ngôn ngữ
-  const [lang, setLang] = useState<Language>(() => {
-    return (localStorage.getItem(LANG_KEY) as Language) || "vi";
-  });
+  // Hook quản lý Ngôn ngữ & Đa ngôn ngữ (i18n)
+  const { lang, setLang, t } = useI18n();
 
-  // Trạng thái Thông báo
+  // Hook quản lý Chủ đề giao diện (Theme)
+  const { theme, setTheme } = useTheme();
+
+  // Trạng thái Thông báo tải lên
   const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(() => {
-    const val = localStorage.getItem(NOTIF_KEY);
-    return val !== null ? val === "true" : true;
+    try {
+      const val = localStorage.getItem(NOTIF_KEY);
+      return val !== null ? val === "true" : true;
+    } catch {
+      return true;
+    }
   });
 
   const dropdownRef = useRef<HTMLDivElement>(null);
-
-  // Xử lý lưu ngôn ngữ
-  const handleLangChange = (newLang: Language) => {
-    setLang(newLang);
-    localStorage.setItem(LANG_KEY, newLang);
-  };
 
   // Xử lý chuyển đổi thông báo
   const handleToggleNotification = () => {
     const nextVal = !notificationsEnabled;
     setNotificationsEnabled(nextVal);
-    localStorage.setItem(NOTIF_KEY, String(nextVal));
+    try {
+      localStorage.setItem(NOTIF_KEY, String(nextVal));
+    } catch {
+      // bỏ qua
+    }
   };
 
   // Đóng dropdown khi click bên ngoài hoặc bấm phím Escape
@@ -74,14 +69,28 @@ export function SettingsDropdown() {
     };
   }, [isOpen]);
 
+  const THEMES: { value: Theme; label: string; icon: "moon" | "sun" }[] = [
+    { value: "dark", label: t("settings.themeDark"), icon: "moon" },
+    { value: "light", label: t("settings.themeLight"), icon: "sun" },
+  ];
+
+  const SHORTCUTS: [string, string][] = [
+    [t("settings.shortcutClose"), "Esc"],
+    [t("settings.shortcutRefresh"), "F5"],
+    [t("settings.shortcutDragDrop"), lang === "vi" ? "Kéo tệp vào Drive" : "Drag files to Drive"],
+    [t("settings.shortcutMultiSelect"), "Ctrl / ⌘ + Click"],
+  ];
+
   return (
     <div className="relative inline-block text-left" ref={dropdownRef}>
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`icon-btn h-9 w-9 border ${isOpen ? "border-ink bg-muted text-ink" : "border-line-strong bg-surface"}`}
-        title="Cài đặt hệ thống"
-        aria-label="Cài đặt hệ thống"
+        className={`icon-btn h-9 w-9 border ${
+          isOpen ? "border-ink bg-muted text-ink" : "border-line-strong bg-surface"
+        }`}
+        title={t("settings.triggerTitle")}
+        aria-label={t("settings.triggerTitle")}
         aria-expanded={isOpen}
       >
         <Icon
@@ -97,24 +106,24 @@ export function SettingsDropdown() {
           {/* Header dropdown */}
           <div className="mb-4 flex items-center justify-between border-b border-line pb-3">
             <h4 className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <Icon name="settings" /> Cài đặt ứng dụng
+              <Icon name="settings" /> {t("settings.title")}
             </h4>
             <span className="badge">v0.1.0</span>
           </div>
 
-          <div className="space-y-5 text-sm">
+          <div className="space-y-4 text-sm">
             {/* 1. Ngôn ngữ (Language) */}
             <div>
-              <span className="label">Ngôn ngữ</span>
+              <span className="label">{t("settings.language")}</span>
               <div className="grid grid-cols-2 gap-2">
                 {LANGS.map((l) => (
                   <button
                     key={l.value}
                     type="button"
-                    onClick={() => handleLangChange(l.value)}
+                    onClick={() => setLang(l.value)}
                     className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
                       lang === l.value
-                        ? "border-ink font-semibold text-ink"
+                        ? "border-ink font-semibold text-ink bg-muted/60"
                         : "border-line text-ink-2 hover:bg-muted"
                     }`}
                   >
@@ -128,13 +137,36 @@ export function SettingsDropdown() {
               </div>
             </div>
 
-            {/* 2. Tùy chọn phụ trợ khác */}
-            <div className="space-y-2 border-t border-line pt-4">
+            {/* 2. Chủ đề giao diện (Theme: Nền tối / Nền sáng) */}
+            <div className="border-t border-line pt-3">
+              <span className="label">{t("settings.theme")}</span>
+              <div className="grid grid-cols-2 gap-2">
+                {THEMES.map((th) => (
+                  <button
+                    key={th.value}
+                    type="button"
+                    onClick={() => setTheme(th.value)}
+                    className={`flex cursor-pointer items-center gap-2 rounded-lg border px-2.5 py-2 text-left text-xs transition ${
+                      theme === th.value
+                        ? "border-ink font-semibold text-ink bg-muted/60"
+                        : "border-line text-ink-2 hover:bg-muted"
+                    }`}
+                  >
+                    <Icon name={th.icon} size={14} />
+                    {th.label}
+                    {theme === th.value && <Icon name="check" size={14} className="ml-auto" />}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            {/* 3. Tùy chọn phụ trợ khác */}
+            <div className="space-y-2 border-t border-line pt-3">
               {/* Toggle thông báo */}
-              <div className="flex items-center justify-between gap-3 px-1">
+              <div className="flex items-center justify-between gap-3 px-1 py-1">
                 <div>
-                  <p className="text-sm font-medium text-ink">Thông báo tải lên</p>
-                  <p className="text-xs text-ink-3">Báo chuông khi tệp tải xong</p>
+                  <p className="text-sm font-medium text-ink">{t("settings.notifications")}</p>
+                  <p className="text-xs text-ink-3">{t("settings.notificationsDesc")}</p>
                 </div>
                 <button
                   type="button"
@@ -162,7 +194,7 @@ export function SettingsDropdown() {
                 }}
                 className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-1 py-2 text-left text-sm text-ink hover:bg-muted"
               >
-                <Icon name="keyboard" /> Bảng phím tắt thao tác
+                <Icon name="keyboard" /> {t("settings.shortcuts")}
                 <Icon name="chevronRight" className="ml-auto text-ink-3" />
               </button>
             </div>
@@ -173,7 +205,7 @@ export function SettingsDropdown() {
       {/* MODAL PHÍM TẮT NHANH */}
       {showShortcutsModal && (
         <Modal
-          title="Phím tắt CloudDrive"
+          title={t("settings.shortcutsTitle")}
           icon="keyboard"
           size="sm"
           onClose={() => setShowShortcutsModal(false)}
@@ -183,7 +215,7 @@ export function SettingsDropdown() {
               onClick={() => setShowShortcutsModal(false)}
               className="btn btn-primary w-full"
             >
-              Đã hiểu
+              {t("common.understood")}
             </button>
           }
         >

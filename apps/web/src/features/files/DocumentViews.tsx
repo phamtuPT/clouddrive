@@ -2,6 +2,7 @@
 // bảng tính (.xlsx, .csv, .tsv) bằng read-excel-file. Thư viện chỉ được tải khi mở loại tệp tương ứng.
 import { useEffect, useRef, useState } from "react";
 import { Icon } from "../../components/Icon";
+import { useI18n } from "../../lib/i18n";
 
 /** Bảng quá lớn thì chỉ hiện phần đầu để trình duyệt không treo */
 const MAX_ROWS = 1000;
@@ -18,6 +19,7 @@ const Loading = ({ text }: { text: string }) => (
 
 /** Word .docx: dựng lại trang tài liệu bằng HTML (giữ định dạng, bảng, ảnh nhúng). */
 export function DocxView({ blob, onError }: { blob: Blob; onError: (message: string) => void }) {
+  const { lang } = useI18n();
   const container = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
 
@@ -37,17 +39,23 @@ export function DocxView({ blob, onError }: { blob: Blob; onError: (message: str
         });
         if (!cancelled) setReady(true);
       } catch (err) {
-        if (!cancelled) onError((err as Error)?.message || "Không đọc được tài liệu Word");
+        if (!cancelled)
+          onError(
+            (err as Error)?.message ||
+              (lang === "vi" ? "Không đọc được tài liệu Word" : "Failed to read Word document"),
+          );
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [blob, onError]);
+  }, [blob, onError, lang]);
 
   return (
     <div className="h-full w-full overflow-auto">
-      {!ready && <Loading text="Đang dựng tài liệu..." />}
+      {!ready && (
+        <Loading text={lang === "vi" ? "Đang dựng tài liệu..." : "Rendering document..."} />
+      )}
       {/* docx-preview vẽ các trang nền trắng như Word */}
       <div ref={container} className="docx-host" />
     </div>
@@ -104,6 +112,7 @@ export function SheetView({
   name: string;
   onError: (message: string) => void;
 }) {
+  const { lang } = useI18n();
   const [sheets, setSheets] = useState<SheetTab[] | null>(null);
   const [active, setActive] = useState(0);
 
@@ -126,15 +135,20 @@ export function SheetView({
         }
         if (!cancelled) setSheets(tabs);
       } catch (err) {
-        if (!cancelled) onError((err as Error)?.message || "Không đọc được bảng tính");
+        if (!cancelled)
+          onError(
+            (err as Error)?.message ||
+              (lang === "vi" ? "Không đọc được bảng tính" : "Failed to read spreadsheet"),
+          );
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [blob, name, onError]);
+  }, [blob, name, onError, lang]);
 
-  if (!sheets) return <Loading text="Đang đọc bảng tính..." />;
+  if (!sheets)
+    return <Loading text={lang === "vi" ? "Đang đọc bảng tính..." : "Reading spreadsheet..."} />;
   const sheet = sheets[active] ?? { name: "", rows: [] };
   const rows = sheet.rows.slice(0, MAX_ROWS);
   const width = Math.min(MAX_COLS, Math.max(0, ...rows.map((r) => r.length)));
@@ -149,7 +163,9 @@ export function SheetView({
     <div className="flex h-full w-full flex-col border border-line bg-surface">
       <div className="min-h-0 flex-1 overflow-auto">
         {rows.length === 0 ? (
-          <p className="p-6 text-sm text-ink-3">Sheet này trống</p>
+          <p className="p-6 text-sm text-ink-3">
+            {lang === "vi" ? "Sheet này trống" : "This sheet is empty"}
+          </p>
         ) : (
           <table className="border-collapse text-xs text-ink tabular-nums">
             <thead className="sticky top-0 z-10 bg-muted">

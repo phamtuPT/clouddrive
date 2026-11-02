@@ -1,7 +1,23 @@
-import { extLabel, fileKind, KIND_META, KIND_TEXT } from "../lib/fileTypes";
+import { extLabel, fileKind, KIND_META, KIND_TEXT, type FileKind } from "../lib/fileTypes";
 import { Icon } from "./Icon";
+import { useI18n } from "../lib/i18n";
 
 type NodeLike = { type: string; name: string; mimeType?: string };
+
+const KIND_LABELS: Record<FileKind, { vi: string; en: string }> = {
+  folder: { vi: "Thư mục", en: "Folder" },
+  image: { vi: "Ảnh", en: "Image" },
+  pdf: { vi: "PDF", en: "PDF" },
+  word: { vi: "Tài liệu Word", en: "Word Document" },
+  sheet: { vi: "Bảng tính", en: "Spreadsheet" },
+  slides: { vi: "Bản trình chiếu", en: "Presentation" },
+  text: { vi: "Văn bản", en: "Text Document" },
+  code: { vi: "Mã nguồn", en: "Source Code" },
+  archive: { vi: "Tệp nén", en: "Archive" },
+  video: { vi: "Video", en: "Video" },
+  audio: { vi: "Âm thanh", en: "Audio" },
+  other: { vi: "Tệp", en: "File" },
+};
 
 /** Icon nhỏ tô màu theo loại tệp (danh sách, đầu thẻ) */
 export function FileTypeIcon({ node, size = 16 }: { node: NodeLike; size?: number }) {
@@ -14,11 +30,13 @@ export function FileTypeIcon({ node, size = 16 }: { node: NodeLike; size?: numbe
  * để nhận ra loại tệp ngay trong chế độ lưới như Google Drive.
  */
 export function FileTypeArt({ node }: { node: NodeLike }) {
+  const { lang } = useI18n();
   const kind = fileKind(node);
   const meta = KIND_META[kind];
+  const label = KIND_LABELS[kind]?.[lang] ?? meta.label;
   const ext = extLabel(node.name);
   return (
-    <div className="flex flex-col items-center gap-2.5" title={meta.label}>
+    <div className="flex flex-col items-center gap-2.5" title={label}>
       <Icon name={meta.icon} size={44} strokeWidth={1.1} className={KIND_TEXT[kind]} />
       {ext && (
         <span

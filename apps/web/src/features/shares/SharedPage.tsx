@@ -8,11 +8,13 @@ import { api, unwrap } from "../../api/client";
 import { formatDate } from "../../lib/format";
 import { Icon } from "../../components/Icon";
 import { EmptyState, PageHeader, StatusLine, Toast, useDialog } from "../../components/ui";
+import { useI18n } from "../../lib/i18n";
 
 /**
  * Trang quản lý các liên kết chia sẻ của người dùng ("Đã chia sẻ") - Phụ trách: Lợi (T09w)
  */
 export function SharedPage() {
+  const { t, lang } = useI18n();
   // Lấy client quản lý cache của TanStack Query
   const queryClient = useQueryClient();
   const dialog = useDialog();
@@ -45,27 +47,30 @@ export function SharedPage() {
       );
     },
     onSuccess: () => {
-      showToast("Đã thu hồi liên kết chia sẻ thành công");
+      showToast(t("share.revoked"));
       // Làm mới danh sách chia sẻ
       queryClient.invalidateQueries({ queryKey: ["my-shares"] });
     },
-    onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
+    onError: (err: Error) => showToast(`${t("common.error")}: ${err.message}`),
   });
 
   // Hàm sao chép liên kết vào clipboard
   const handleCopy = (shareId: string) => {
     const fullLink = `${window.location.origin}/s/${shareId}`;
     navigator.clipboard.writeText(fullLink);
-    showToast("Đã sao chép liên kết chia sẻ!");
+    showToast(t("share.copied"));
   };
 
   // Hàm xác nhận trước khi thu hồi link
   const handleRevoke = async (shareId: string) => {
     const ok = await dialog.confirm({
-      title: "Thu hồi liên kết?",
+      title: `${t("share.revoke")}?`,
       icon: "link",
-      message: "Người nhận sẽ không thể mở hoặc tải tệp qua liên kết này nữa.",
-      confirmLabel: "Thu hồi",
+      message:
+        lang === "vi"
+          ? "Người nhận sẽ không thể mở hoặc tải tệp qua liên kết này nữa."
+          : "Recipients will no longer be able to open or download the file via this link.",
+      confirmLabel: t("share.revoke"),
       danger: true,
     });
     if (ok) revokeMutation.mutate(shareId);
@@ -79,19 +84,23 @@ export function SharedPage() {
 
       {/* Tiêu đề trang */}
       <PageHeader
-        title="Đã chia sẻ"
-        description="Quản lý toàn bộ liên kết bạn đã tạo, theo dõi số lượt tải và thu hồi quyền truy cập bất kỳ lúc nào."
+        title={t("share.sharedLinksTitle")}
+        description={t("share.sharedLinksSubtitle")}
       />
 
       {/* Trạng thái tải dữ liệu */}
-      <StatusLine loading={isLoading && "Đang tải danh sách chia sẻ..."} error={error} />
+      <StatusLine loading={isLoading && t("common.loading")} error={error} />
 
       {/* Khi chưa có link nào */}
       {shares?.items && shares.items.length === 0 && (
         <EmptyState
           icon="link"
-          title="Bạn chưa tạo liên kết chia sẻ nào"
-          hint='Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ'
+          title={t("share.noSharedLinks")}
+          hint={
+            lang === "vi"
+              ? 'Vào "Drive của tôi", bấm biểu tượng liên kết trên bất kỳ tệp nào để chia sẻ'
+              : 'Go to "My Drive" and click the share icon on any file to share it'
+          }
         />
       )}
 
@@ -101,12 +110,14 @@ export function SharedPage() {
           <table className="w-full text-left text-sm">
             <thead className="table-head">
               <tr>
-                <th className="px-4 py-3">Tệp / Mã liên kết</th>
-                <th className="px-4 py-3">Thời hạn</th>
-                <th className="px-4 py-3">Lượt tải</th>
-                <th className="px-4 py-3">Bảo vệ</th>
-                <th className="px-4 py-3">Ngày tạo</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th className="px-4 py-3">
+                  {lang === "vi" ? "Tệp / Mã liên kết" : "File / Link ID"}
+                </th>
+                <th className="px-4 py-3">{lang === "vi" ? "Thời hạn" : "Expiration"}</th>
+                <th className="px-4 py-3">{lang === "vi" ? "Lượt tải" : "Downloads"}</th>
+                <th className="px-4 py-3">{lang === "vi" ? "Bảo vệ" : "Security"}</th>
+                <th className="px-4 py-3">{lang === "vi" ? "Ngày tạo" : "Created at"}</th>
+                <th className="px-4 py-3 text-right">{t("common.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -127,7 +138,7 @@ export function SharedPage() {
 
                   {/* Thời hạn */}
                   <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
-                    {share.expiresAt ? formatDate(share.expiresAt) : "Vĩnh viễn"}
+                    {share.expiresAt ? formatDate(share.expiresAt) : t("share.unlimited")}
                   </td>
 
                   {/* Số lượt tải */}
@@ -140,10 +151,10 @@ export function SharedPage() {
                   <td className="px-4 py-3">
                     {share.hasPassword ? (
                       <span className="badge badge-solid">
-                        <Icon name="lock" size={11} /> Mật khẩu
+                        <Icon name="lock" size={11} /> {lang === "vi" ? "Mật khẩu" : "Password"}
                       </span>
                     ) : (
-                      <span className="text-ink-3">Không</span>
+                      <span className="text-ink-3">{lang === "vi" ? "Không" : "None"}</span>
                     )}
                   </td>
 
@@ -158,15 +169,16 @@ export function SharedPage() {
                       <button
                         onClick={() => handleCopy(share.id)}
                         className="btn btn-secondary btn-sm"
-                        title="Sao chép link"
+                        title={t("share.copyLink")}
                       >
-                        <Icon name="copy" size={14} /> Sao chép
+                        <Icon name="copy" size={14} /> {t("common.copy")}
                       </button>
                       <button
                         onClick={() => handleRevoke(share.id)}
                         className="btn btn-danger btn-sm"
+                        title={t("share.revoke")}
                       >
-                        <Icon name="ban" size={14} /> Thu hồi
+                        <Icon name="ban" size={14} /> {t("share.revoke")}
                       </button>
                     </div>
                   </td>

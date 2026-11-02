@@ -12,14 +12,7 @@ import { config } from "../config";
 import { Icon, type IconName } from "./Icon";
 import { SettingsDropdown } from "./SettingsDropdown";
 import { UserProfileSection } from "./UserProfileSection";
-
-// Danh sách các mục điều hướng trên thanh menu bên trái (Sidebar)
-const NAV: { to: string; label: string; icon: IconName }[] = [
-  { to: "/", label: "Drive của tôi", icon: "harddrive" },
-  { to: "/shared", label: "Đã chia sẻ", icon: "link" },
-  { to: "/trash", label: "Thùng rác", icon: "trash" },
-  // Developer nằm trong menu tài khoản (UserProfileSection), dẫn sang cổng developer
-];
+import { useI18n } from "../lib/i18n";
 
 /** Nhãn môi trường (DEV / LOCAL) cạnh logo; prod không hiện */
 export function StageBadge() {
@@ -58,11 +51,18 @@ export function Logo({ subtitle = true }: { subtitle?: boolean }) {
  * Trên màn hình nhỏ, sidebar thu thành ngăn kéo mở bằng nút ☰.
  */
 export function Layout() {
+  const { t } = useI18n();
   // Khởi tạo hàm điều hướng
   const navigate = useNavigate();
   const location = useLocation();
   // Trạng thái mở ngăn kéo sidebar trên điện thoại
   const [drawerOpen, setDrawerOpen] = useState(false);
+
+  const navItems: { to: string; label: string; icon: IconName }[] = [
+    { to: "/", label: t("nav.myDrive"), icon: "harddrive" },
+    { to: "/shared", label: t("nav.shared"), icon: "link" },
+    { to: "/trash", label: t("nav.trash"), icon: "trash" },
+  ];
 
   // Đóng ngăn kéo mỗi khi chuyển trang
   useEffect(() => setDrawerOpen(false), [location.pathname]);
@@ -108,10 +108,10 @@ export function Layout() {
 
         {/* Danh sách các liên kết trang */}
         <p className="mb-2 px-3 font-mono text-[10px] tracking-widest text-ink-3 uppercase">
-          {"// Điều hướng"}
+          {t("nav.sectionTitle")}
         </p>
         <nav className="space-y-0.5">
-          {NAV.map((item) => (
+          {navItems.map((item) => (
             <NavLink
               key={item.to}
               to={item.to}
@@ -143,7 +143,7 @@ export function Layout() {
           <button
             className="icon-btn md:hidden"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Mở menu"
+            aria-label={t("nav.openMenu")}
           >
             <Icon name="menu" size={18} />
           </button>
