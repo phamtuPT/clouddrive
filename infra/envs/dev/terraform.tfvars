@@ -7,6 +7,10 @@ extra_callback_urls = ["http://localhost:5173/"]
 # CloudFront: AWS Support đã xác minh account ngày 31/10/2026 (case 179311465300250).
 web_cdn_enabled = true
 
+# Tên miền riêng: DNS ở Cloudflare (zone clouddrive.io.vn), chứng chỉ ACM tự tạo (docs/bootstrap.md, mục Tên miền)
+web_domains     = ["dev.clouddrive.io.vn"]
+web_domain_zone = "clouddrive.io.vn"
+
 # Điền sau khi tạo OAuth client trên Google Cloud (docs/bootstrap.md, bước 4)
 google_client_id = "521326573841-vcq5ut91dlit1c0bripk9fu1jpjv6k4a.apps.googleusercontent.com"
 
