@@ -17,7 +17,8 @@ import { ShareModal } from "../shares/ShareModal";
 import { PreviewModal } from "./PreviewModal";
 import { MoveModal } from "./MoveModal";
 import { InfoModal } from "./InfoModal";
-import { Icon, nodeIcon } from "../../components/Icon";
+import { Icon } from "../../components/Icon";
+import { FileTypeArt, FileTypeIcon } from "../../components/FileTypeArt";
 import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
 import { EmptyState, StatusLine, Toast, useDialog } from "../../components/ui";
 
@@ -55,7 +56,11 @@ function Thumbnail({
 }) {
   const [failed, setFailed] = useState(false);
   if (!node.thumbnailUrl || failed)
-    return <Icon name={nodeIcon(node)} size={iconSize} strokeWidth={iconSize > 24 ? 1.1 : 1.75} />;
+    return iconSize > 24 ? (
+      <FileTypeArt node={node} />
+    ) : (
+      <FileTypeIcon node={node} size={iconSize} />
+    );
   return (
     <img
       src={node.thumbnailUrl}
@@ -1006,7 +1011,7 @@ export function FilesPage() {
                       className={`group flex cursor-default flex-col border transition select-none ${itemState(node)} ${dimmed(node)}`}
                     >
                       <div className="flex items-center gap-2 px-2.5 py-2">
-                        <Icon name={nodeIcon(node)} size={15} className="text-ink-2" />
+                        <FileTypeIcon node={node} size={15} />
                         <p
                           className="min-w-0 flex-1 truncate text-sm font-medium text-ink"
                           title={node.name}

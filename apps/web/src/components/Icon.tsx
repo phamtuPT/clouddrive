@@ -1,4 +1,5 @@
 import type { SVGProps } from "react";
+import { fileKind, KIND_META } from "../lib/fileTypes";
 
 // Bộ icon nét đơn sắc (vẽ bằng currentColor, theo phong cách Lucide) thay cho emoji nhiều màu
 const PATHS = {
@@ -22,6 +23,50 @@ const PATHS = {
     <>
       <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
       <path d="M14 2v4a2 2 0 0 0 2 2h4M10 9H8M16 13H8M16 17H8" />
+    </>
+  ),
+  fileSheet: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M8 12h8v6H8zM8 15h8M12 12v6" />
+    </>
+  ),
+  fileSlides: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <rect x="8" y="11" width="8" height="6" rx="0.5" />
+    </>
+  ),
+  fileCode: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="m10 12-2 2 2 2M14 16l2-2-2-2" />
+    </>
+  ),
+  fileArchive: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M10 6h1M11 8h1M10 10h1M11 12h1M10 14h2v3h-2z" />
+    </>
+  ),
+  fileVideo: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="m10 11 5 3-5 3z" />
+    </>
+  ),
+  fileAudio: (
+    <>
+      <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z" />
+      <path d="M14 2v4a2 2 0 0 0 2 2h4" />
+      <path d="M11 17v-6l4-1v6" />
+      <circle cx="10" cy="17" r="1.25" />
+      <circle cx="14" cy="16" r="1.25" />
     </>
   ),
   image: (
@@ -204,12 +249,7 @@ export function Icon({ name, size = 16, className, ...rest }: IconProps) {
   );
 }
 
-/** Icon theo loại mục: thư mục, ảnh, PDF/tài liệu hoặc tệp thường */
+/** Icon theo loại mục: thư mục, ảnh, PDF/Word, bảng tính, trình chiếu, mã nguồn, nén, video, âm thanh… */
 export function nodeIcon(node: { type: string; name: string; mimeType?: string }): IconName {
-  if (node.type === "folder") return "folder";
-  if (node.mimeType?.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/i.test(node.name))
-    return "image";
-  if (node.mimeType === "application/pdf" || /\.(pdf|docx?|txt|md)$/i.test(node.name))
-    return "fileText";
-  return "file";
+  return KIND_META[fileKind(node)].icon;
 }

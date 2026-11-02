@@ -12,6 +12,19 @@
   --color-black: #000;
   --color-white: #fff;
 
+  /* Ngoại lệ duy nhất có màu: nhãn loại tệp (PDF đỏ, Word xanh dương, Excel xanh lá…) để nhận ra nhanh
+     như Google Drive — dùng qua lib/fileTypes.ts, không dùng cho phần giao diện khác. */
+  --color-ft-image: #12a594;
+  --color-ft-pdf: #e5484d;
+  --color-ft-word: #3e7bfa;
+  --color-ft-sheet: #30a46c;
+  --color-ft-slides: #f76b15;
+  --color-ft-archive: #c98a10;
+  --color-ft-video: #8e4ec6;
+  --color-ft-audio: #d6409f;
+  --color-ft-code: #6e7781;
+  --color-ft-text: #8b8d98;
+
   --radius-*: initial;
 
   --font-sans: "Be Vietnam Pro", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;

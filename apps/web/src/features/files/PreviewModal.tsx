@@ -1,11 +1,12 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Node } from "@clouddrive/contracts";
 import { formatBytes, formatDate } from "../../lib/format";
 import { api, unwrap } from "../../api/client";
 import { Icon, nodeIcon } from "../../components/Icon";
+import { DocxView, SheetView, officeOnlineUrl } from "./DocumentViews";
 
 /** Loại tệp xem được trên trình duyệt và giới hạn dung lượng để xem (quá giới hạn thì chỉ cho tải về) */
-type PreviewKind = "image" | "pdf" | "video" | "audio" | "text";
+type PreviewKind = "image" | "pdf" | "video" | "audio" | "text" | "docx" | "sheet" | "office";
 const MB = 1024 * 1024;
 export const PREVIEW_LIMITS: Record<PreviewKind, number> = {
   image: 25 * MB,
@@ -13,6 +14,9 @@ export const PREVIEW_LIMITS: Record<PreviewKind, number> = {
   video: 500 * MB, // video / âm thanh phát theo luồng, nhưng tệp quá lớn vẫn nặng cho trình duyệt và băng thông
   audio: 100 * MB,
   text: 1 * MB, // văn bản được tải trọn rồi mới hiện
+  docx: 20 * MB, // dựng trên trình duyệt: tải trọn tệp
+  sheet: 10 * MB, // bảng tính được đọc hết vào bộ nhớ
+  office: 10 * MB, // giới hạn của Microsoft Office Online
 };
 const KIND_LABEL: Record<PreviewKind, string> = {
   image: "ảnh",
@@ -20,10 +24,13 @@ const KIND_LABEL: Record<PreviewKind, string> = {
   video: "video",
   audio: "âm thanh",
   text: "văn bản",
+  docx: "tài liệu Word",
+  sheet: "bảng tính",
+  office: "tài liệu Office",
 };
 
 const TEXT_EXT =
-  /\.(txt|md|csv|tsv|json|xml|ya?ml|log|ini|toml|js|jsx|ts|tsx|py|java|c|cpp|h|cs|go|rs|php|rb|sh|sql|css|html?)$/i;
+  /\.(txt|md|json|xml|ya?ml|log|ini|toml|js|jsx|ts|tsx|py|java|c|cpp|h|cs|go|rs|php|rb|sh|sql|css|html?)$/i;
 
 export function previewKind(node: Pick<Node, "name" | "mimeType">): PreviewKind | null {
   const mime = node.mimeType ?? "";
@@ -32,6 +39,18 @@ export function previewKind(node: Pick<Node, "name" | "mimeType">): PreviewKind 
   if (mime === "application/pdf" || /\.pdf$/i.test(node.name)) return "pdf";
   if (mime.startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv)$/i.test(node.name)) return "video";
   if (mime.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(node.name)) return "audio";
+  if (/\.docx$/i.test(node.name) || mime.includes("wordprocessingml")) return "docx";
+  if (
+    /\.(xlsx|xlsm|csv|tsv)$/i.test(node.name) ||
+    mime.includes("spreadsheetml") ||
+    mime === "text/csv"
+  )
+    return "sheet";
+  if (
+    /\.(doc|rtf|odt|xls|ods|ppt|pptx|odp)$/i.test(node.name) ||
+    /presentationml|msword|ms-excel|ms-powerpoint|opendocument/.test(mime)
+  )
+    return "office";
   if (mime.startsWith("text/") || mime === "application/json" || TEXT_EXT.test(node.name))
     return "text";
   return null;
@@ -47,7 +66,8 @@ export type PreviewModalProps = {
 };
 
 /**
- * Trình xem tệp (Tính năng F5 - T07): ảnh, PDF, video, âm thanh, văn bản / mã nguồn.
+ * Trình xem tệp (Tính năng F5 - T07): ảnh, PDF, video, âm thanh, văn bản / mã nguồn, Word (.docx),
+ * bảng tính (.xlsx, .csv); PowerPoint và Office cũ xem qua Microsoft Office Online khi người dùng bấm.
  * Tệp vượt giới hạn dung lượng của loại đó không được tải để xem (giữ tốc độ và băng thông), chỉ cho tải về.
  */
 export function PreviewModal({
@@ -59,6 +79,10 @@ export function PreviewModal({
 }: PreviewModalProps) {
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
+  // Word / bảng tính: tải trọn tệp rồi dựng trên trình duyệt
+  const [blob, setBlob] = useState<Blob | null>(null);
+  // Office Online: chỉ mở khi người dùng bấm (tệp được gửi tới Microsoft)
+  const [officeUrl, setOfficeUrl] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -75,8 +99,10 @@ export function PreviewModal({
   useEffect(() => {
     setFileUrl(null);
     setText(null);
+    setBlob(null);
+    setOfficeUrl(null);
     setErrorMsg(null);
-    if (!node || !viewable) return;
+    if (!node || !viewable || kind === "office") return;
     let cancelled = false;
     setIsLoading(true);
     (async () => {
@@ -91,11 +117,16 @@ export function PreviewModal({
             )
           ).url;
         if (cancelled) return;
-        if (kind === "text") {
+        if (kind === "text" || kind === "docx" || kind === "sheet") {
           const res = await fetch(url);
           if (!res.ok) throw new Error(`Máy chủ lưu trữ trả về lỗi ${res.status}`);
-          const body = await res.text();
-          if (!cancelled) setText(body);
+          if (kind === "text") {
+            const body = await res.text();
+            if (!cancelled) setText(body);
+          } else {
+            const data = await res.blob();
+            if (!cancelled) setBlob(data);
+          }
         }
         if (!cancelled) setFileUrl(url);
       } catch (err) {
@@ -124,7 +155,40 @@ export function PreviewModal({
 
   if (!node) return null;
 
-  const notice = (title: string, hint: string) => (
+  // Mở bằng Microsoft Office Online: xin link 5 phút rồi nhúng trình xem của Microsoft
+  const openInOffice = async () => {
+    try {
+      const url =
+        node.publicUrl ??
+        (
+          await unwrap(
+            api.GET("/files/{id}/download-url", {
+              params: { path: { id: node.id }, query: { inline: true } },
+            }),
+          )
+        ).url;
+      setOfficeUrl(officeOnlineUrl(url));
+    } catch (err) {
+      setErrorMsg((err as Error)?.message || "Không lấy được link tệp");
+    }
+  };
+  const canUseOffice =
+    (kind === "office" || kind === "docx" || kind === "sheet") &&
+    size <= PREVIEW_LIMITS.office &&
+    node.status === "ready" &&
+    !node.moving;
+  const officeButton = canUseOffice && (
+    <div className="mt-4">
+      <button type="button" onClick={openInOffice} className="btn btn-secondary">
+        <Icon name="eye" /> Xem bằng Microsoft Office Online
+      </button>
+      <p className="mt-2 text-xs text-ink-3">
+        Tệp sẽ được gửi tới máy chủ Microsoft để hiển thị (link tạm 5 phút).
+      </p>
+    </div>
+  );
+
+  const notice = (title: string, hint: string, extra?: ReactNode) => (
     <div className="max-w-md p-8 text-center">
       <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center border border-line-strong bg-surface text-ink-2">
         <Icon name={nodeIcon(node)} size={24} />
@@ -136,6 +200,7 @@ export function PreviewModal({
           <Icon name="download" /> Tải xuống
         </button>
       )}
+      {extra}
     </div>
   );
 
@@ -159,7 +224,24 @@ export function PreviewModal({
         <Icon name="loader" /> Đang tải bản xem trước...
       </p>
     );
-  else if (errorMsg) body = notice("Không tải được bản xem trước", errorMsg);
+  else if (officeUrl)
+    body = (
+      <iframe
+        src={officeUrl}
+        title={node.name}
+        className="h-full w-full border border-line bg-white"
+      />
+    );
+  else if (errorMsg) body = notice("Không tải được bản xem trước", errorMsg, officeButton);
+  else if (kind === "office")
+    body = notice(
+      "Định dạng này không dựng được ngay trên trình duyệt",
+      "Tải tệp về máy, hoặc xem nhanh bằng Office Online",
+      officeButton,
+    );
+  else if (blob && kind === "docx") body = <DocxView blob={blob} onError={setErrorMsg} />;
+  else if (blob && kind === "sheet")
+    body = <SheetView blob={blob} name={node.name} onError={setErrorMsg} />;
   else if (fileUrl && kind === "image")
     body = (
       <img
