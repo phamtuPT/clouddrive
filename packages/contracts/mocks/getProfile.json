@@ -1,0 +1,12 @@
+{
+  "success": true,
+  "data": {
+    "userId": "8a4c2f1e-0b6d-4e2a-9f3c-5d7e1a2b3c4d",
+    "email": "minh@example.com",
+    "displayName": "Nguyễn Nhật Minh",
+    "avatarUrl": null,
+    "quotaBytes": 1073741824,
+    "usedBytes": 2531234,
+    "createdAt": "2026-10-20T08:00:00.000Z"
+  }
+}

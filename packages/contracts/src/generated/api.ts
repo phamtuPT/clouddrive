@@ -353,6 +353,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hồ sơ của tôi (tên hiển thị, ảnh đại diện, dung lượng)
+         * @description Tạo hồ sơ lười ở lần gọi đầu. Tên mặc định lấy từ claim `name` (Google) hoặc phần trước @ của email;
+         *     ảnh mặc định là ảnh Google (claim `picture`) cho tới khi người dùng tự tải ảnh lên.
+         */
+        get: operations["getProfile"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Đổi tên hiển thị hoặc ảnh đại diện
+         * @description `avatarKey` lấy từ `POST /me/avatar-url` sau khi đã PUT ảnh lên; `null` để xoá ảnh tự tải
+         *     (quay về ảnh Google nếu có).
+         */
+        patch: operations["updateProfile"];
+        trace?: never;
+    };
+    "/me/avatar-url": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Presigned URL để tải ảnh đại diện lên S3 (JPEG/PNG/WebP ≤ 2 MB) */
+        post: operations["createAvatarUploadUrl"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/developer/keys": {
         parameters: {
             query?: never;
@@ -661,6 +704,45 @@ export interface components {
             /** @constant */
             success: true;
             data: components["schemas"]["Usage"];
+        };
+        Profile: {
+            userId: string;
+            email: string | null;
+            displayName: string;
+            /** @description Presigned (1 giờ) nếu tự tải ảnh, không thì ảnh Google */
+            avatarUrl: string | null;
+            quotaBytes: number;
+            usedBytes: number;
+            createdAt: components["schemas"]["Timestamp"];
+        };
+        ProfileEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Profile"];
+        };
+        UpdateProfileRequest: {
+            displayName?: string;
+            avatarKey?: string | null;
+        };
+        AvatarUploadRequest: {
+            /** @enum {string} */
+            mimeType: "image/jpeg" | "image/png" | "image/webp";
+            sizeBytes: number;
+        };
+        AvatarUpload: {
+            /** Format: uri */
+            url: string;
+            headers: {
+                [key: string]: string;
+            };
+            /** @description Gửi lại trong PATCH /me sau khi PUT xong */
+            avatarKey: string;
+            expiresAt: components["schemas"]["Timestamp"];
+        };
+        AvatarUploadEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["AvatarUpload"];
         };
         CreateApiKeyRequest: {
             name: string;
@@ -1233,6 +1315,77 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["UsageEnvelope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEnvelope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProfileEnvelope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createAvatarUploadUrl: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AvatarUploadRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUploadEnvelope"];
                 };
             };
             default: components["responses"]["Error"];

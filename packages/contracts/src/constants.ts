@@ -24,6 +24,9 @@ export const THUMBNAIL_WIDTH = 200;
 export const UPLOAD_CONCURRENCY = 3;
 export const UPLOAD_PART_RETRIES = 3;
 
+/** Ảnh đại diện tự tải lên (JPEG/PNG/WebP). */
+export const AVATAR_MAX_BYTES = 2 * MB;
+
 /** Thời hạn URL đã ký (giây). */
 export const PUT_URL_TTL_SECONDS = 60 * 60;
 export const DOWNLOAD_URL_TTL_SECONDS = 5 * 60;

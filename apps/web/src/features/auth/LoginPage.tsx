@@ -3,13 +3,21 @@ import React, { useState } from "react";
 // Import hook điều hướng từ React Router
 import { useNavigate } from "react-router";
 // Import các hàm xác thực từ thư viện AWS Amplify Auth v6
-import { signIn, signUp, confirmSignUp, signInWithRedirect } from "aws-amplify/auth";
+import {
+  signIn,
+  signUp,
+  confirmSignUp,
+  resendSignUpCode,
+  resetPassword,
+  confirmResetPassword,
+  signInWithRedirect,
+} from "aws-amplify/auth";
 // Import cấu hình môi trường
 import { config } from "../../config";
 import { Icon, type IconName } from "../../components/Icon";
 
 // Các bước trong quy trình xác thực email
-type AuthStep = "login" | "signup" | "confirm_code";
+type AuthStep = "login" | "signup" | "confirm_code" | "forgot" | "reset_password";
 
 /**
  * Trang Đăng nhập và Đăng ký tài khoản CloudDrive (Tính năng F1 - T04) - Phụ trách: Lợi
@@ -23,6 +31,8 @@ export function LoginPage() {
   const [step, setStep] = useState<AuthStep>("login");
   // Trạng thái email
   const [email, setEmail] = useState("");
+  // Tên hiển thị khi đăng ký (thuộc tính name của Cognito, làm tên mặc định của hồ sơ)
+  const [name, setName] = useState("");
   // Trạng thái mật khẩu
   const [password, setPassword] = useState("");
   // Trạng thái mã xác nhận OTP được gửi về email khi đăng ký
@@ -55,6 +65,13 @@ export function LoginPage() {
       if (res.isSignedIn) {
         // Chuyển hướng vào trang chính khi đăng nhập thành công
         navigate("/");
+      } else if (res.nextStep.signInStep === "CONFIRM_SIGN_UP") {
+        // Đã đăng ký nhưng chưa nhập mã: gửi lại mã rồi chuyển sang bước xác thực
+        await resendSignUpCode({ username: email.trim() });
+        setSuccessMessage(
+          "Tài khoản chưa xác thực email. Đã gửi lại mã xác nhận tới hộp thư của bạn.",
+        );
+        setStep("confirm_code");
       } else {
         setErrorMessage("Tài khoản chưa hoàn tất xác thực hoặc cần đổi mật khẩu");
       }
@@ -89,7 +106,7 @@ export function LoginPage() {
         username: email.trim(),
         password,
         options: {
-          userAttributes: { email: email.trim() },
+          userAttributes: { email: email.trim(), ...(name.trim() ? { name: name.trim() } : {}) },
         },
       });
       setSuccessMessage("Đã gửi mã xác nhận tới email của bạn. Vui lòng kiểm tra hộp thư!");
@@ -129,6 +146,68 @@ export function LoginPage() {
       setStep("login");
     } catch (err: unknown) {
       setErrorMessage((err as Error)?.message || "Mã xác nhận không đúng hoặc đã hết hạn.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 3b. Gửi lại mã xác nhận đăng ký
+  const handleResendCode = async () => {
+    setErrorMessage(null);
+    if (config.useMock) {
+      setSuccessMessage("Đã gửi lại mã giả lập (mã thử nghiệm: 123456).");
+      return;
+    }
+    try {
+      await resendSignUpCode({ username: email.trim() });
+      setSuccessMessage("Đã gửi lại mã xác nhận. Vui lòng kiểm tra hộp thư (kể cả mục Spam).");
+    } catch (err: unknown) {
+      setErrorMessage((err as Error)?.message || "Không gửi lại được mã, vui lòng thử lại sau.");
+    }
+  };
+
+  // 3c. Quên mật khẩu: gửi mã đặt lại tới email
+  const handleForgotPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setErrorMessage(null);
+    if (config.useMock) {
+      setIsLoading(false);
+      setSuccessMessage("Đã gửi mã đặt lại mật khẩu giả lập (mã thử nghiệm: 123456).");
+      setStep("reset_password");
+      return;
+    }
+    try {
+      await resetPassword({ username: email.trim() });
+      setSuccessMessage(
+        "Nếu email đã đăng ký, mã đặt lại mật khẩu đã được gửi tới hộp thư của bạn.",
+      );
+      setStep("reset_password");
+    } catch (err: unknown) {
+      setErrorMessage((err as Error)?.message || "Không gửi được mã đặt lại mật khẩu.");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  // 3d. Nhập mã và mật khẩu mới
+  const handleResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsLoading(true);
+    setErrorMessage(null);
+    try {
+      if (!config.useMock)
+        await confirmResetPassword({
+          username: email.trim(),
+          confirmationCode: otpCode.trim(),
+          newPassword: password,
+        });
+      setSuccessMessage("Đã đặt lại mật khẩu. Bây giờ bạn có thể đăng nhập bằng mật khẩu mới.");
+      setPassword("");
+      setOtpCode("");
+      setStep("login");
+    } catch (err: unknown) {
+      setErrorMessage((err as Error)?.message || "Mã không đúng hoặc mật khẩu chưa đủ mạnh.");
     } finally {
       setIsLoading(false);
     }
@@ -227,7 +306,9 @@ export function LoginPage() {
                 ? "Tạo tài khoản"
                 : step === "confirm_code"
                   ? "Xác thực email"
-                  : "Chào mừng trở lại"}
+                  : step === "forgot" || step === "reset_password"
+                    ? "Đặt lại mật khẩu"
+                    : "Chào mừng trở lại"}
             </h1>
             <p className="mt-1.5 text-sm text-ink-2">
               Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên
@@ -251,7 +332,7 @@ export function LoginPage() {
           )}
 
           {/* Chuyển đổi giữa 2 tab: Đăng nhập và Đăng ký */}
-          {step !== "confirm_code" && (
+          {(step === "login" || step === "signup") && (
             <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
               {(
                 [
@@ -276,11 +357,29 @@ export function LoginPage() {
           )}
 
           {/* FORM 1 & 2: ĐĂNG NHẬP / ĐĂNG KÝ (cùng trường email + mật khẩu) */}
-          {step !== "confirm_code" && (
+          {(step === "login" || step === "signup") && (
             <form
               onSubmit={step === "login" ? handleEmailLogin : handleEmailSignUp}
               className="space-y-4"
             >
+              {step === "signup" && (
+                <div>
+                  <label className="label" htmlFor="signup-name">
+                    Tên hiển thị
+                  </label>
+                  <input
+                    id="signup-name"
+                    type="text"
+                    autoComplete="name"
+                    maxLength={80}
+                    placeholder="Nguyễn Văn A"
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    className="field py-2.5"
+                  />
+                </div>
+              )}
+
               <div>
                 <label className="label" htmlFor="login-email">
                   Địa chỉ Email
@@ -314,6 +413,19 @@ export function LoginPage() {
                   onChange={(e) => setPassword(e.target.value)}
                   className="field py-2.5"
                 />
+                {step === "login" && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setStep("forgot");
+                      setErrorMessage(null);
+                      setSuccessMessage(null);
+                    }}
+                    className="mt-1.5 cursor-pointer text-xs text-ink-3 underline-offset-2 hover:text-ink hover:underline"
+                  >
+                    Quên mật khẩu?
+                  </button>
+                )}
               </div>
 
               <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
@@ -354,6 +466,10 @@ export function LoginPage() {
                 {isLoading ? "Đang xác thực..." : "Xác nhận kích hoạt tài khoản"}
               </button>
 
+              <button type="button" onClick={handleResendCode} className="btn btn-secondary w-full">
+                Gửi lại mã
+              </button>
+
               <button
                 type="button"
                 onClick={() => setStep("login")}
@@ -364,8 +480,89 @@ export function LoginPage() {
             </form>
           )}
 
+          {/* FORM 4: QUÊN MẬT KHẨU — nhập email để nhận mã */}
+          {step === "forgot" && (
+            <form onSubmit={handleForgotPassword} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="forgot-email">
+                  Email đã đăng ký
+                </label>
+                <input
+                  id="forgot-email"
+                  type="email"
+                  required
+                  autoComplete="email"
+                  placeholder="name@example.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="field py-2.5"
+                />
+              </div>
+              <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
+                {isLoading && <Icon name="loader" />}
+                {isLoading ? "Đang gửi mã..." : "Gửi mã đặt lại mật khẩu"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep("login")}
+                className="btn btn-ghost w-full"
+              >
+                <Icon name="arrowLeft" /> Quay lại Đăng nhập
+              </button>
+            </form>
+          )}
+
+          {/* FORM 5: NHẬP MÃ + MẬT KHẨU MỚI */}
+          {step === "reset_password" && (
+            <form onSubmit={handleResetPassword} className="space-y-4">
+              <div>
+                <label className="label" htmlFor="reset-code">
+                  Mã 6 chữ số gửi tới {email}
+                </label>
+                <input
+                  id="reset-code"
+                  type="text"
+                  required
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  placeholder="123456"
+                  value={otpCode}
+                  onChange={(e) => setOtpCode(e.target.value)}
+                  className="field py-3 text-center font-mono text-lg tracking-[0.5em]"
+                />
+              </div>
+              <div>
+                <label className="label" htmlFor="reset-password">
+                  Mật khẩu mới
+                </label>
+                <input
+                  id="reset-password"
+                  type="password"
+                  required
+                  minLength={8}
+                  autoComplete="new-password"
+                  placeholder="Tối thiểu 8 ký tự, có chữ hoa, chữ thường và số"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="field py-2.5"
+                />
+              </div>
+              <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
+                {isLoading && <Icon name="loader" />}
+                {isLoading ? "Đang đặt lại..." : "Đặt lại mật khẩu"}
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep("forgot")}
+                className="btn btn-ghost w-full"
+              >
+                <Icon name="arrowLeft" /> Gửi lại mã
+              </button>
+            </form>
+          )}
+
           {/* ĐƯỜNG KẺ NGĂN CÁCH VÀ NÚT ĐĂNG NHẬP GOOGLE */}
-          {step !== "confirm_code" && (
+          {(step === "login" || step === "signup") && (
             <>
               <div className="my-6 flex items-center gap-3 text-xs text-ink-3">
                 <span className="h-px flex-1 bg-line" />

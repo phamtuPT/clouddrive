@@ -35,6 +35,10 @@ export type PublicDownloadRequest = Schemas["PublicDownloadRequest"];
 
 export type TrashItem = Schemas["TrashItem"];
 export type Usage = Schemas["Usage"];
+export type Profile = Schemas["Profile"];
+export type UpdateProfileRequest = Schemas["UpdateProfileRequest"];
+export type AvatarUploadRequest = Schemas["AvatarUploadRequest"];
+export type AvatarUpload = Schemas["AvatarUpload"];
 
 export type CreateApiKeyRequest = Schemas["CreateApiKeyRequest"];
 export type ApiKey = Schemas["ApiKey"];

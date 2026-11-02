@@ -1,5 +1,6 @@
 // fn-trash (M5) — Minh, T11. Route khớp với các operation có x-cd-module: trash trong openapi.yaml.
 import { InvokeCommand, LambdaClient } from "@aws-sdk/client-lambda";
+import { z } from "zod";
 import {
   AppError,
   createRouter,
@@ -16,6 +17,12 @@ import {
   type NodeItem,
 } from "@clouddrive/core";
 import { filesAt, moveAll, present } from "../../domain/files";
+import {
+  createAvatarUploadUrl,
+  getProfile,
+  updateProfile,
+  type IdentityClaims,
+} from "../../domain/profile";
 import type { PurgeEvent } from "../purge-job/handler";
 
 let lambda: LambdaClient | undefined;
@@ -31,6 +38,23 @@ const view = (item: NodeItem) => ({
   trashedAt: item.trashedAt ?? item.updatedAt,
   purgeAfter: item.purgeAfter ?? item.updatedAt,
 });
+const updateProfileBody = z
+  .object({
+    displayName: z.string().trim().min(1).max(80).optional(),
+    avatarKey: z.string().min(1).nullable().optional(),
+  })
+  .refine((v) => v.displayName !== undefined || v.avatarKey !== undefined);
+const avatarBody = z.object({
+  mimeType: z.enum(["image/jpeg", "image/png", "image/webp"]),
+  sizeBytes: z.number().int().positive(),
+});
+/** Claim email/name/picture của ID token (API Gateway điền khi kênh web dùng Cognito authorizer). */
+const claimsOf = (ctx: { event: { requestContext: { authorizer?: unknown } } }): IdentityClaims => {
+  const claims = (ctx.event.requestContext.authorizer as { claims?: Record<string, unknown> })
+    ?.claims;
+  const text = (key: string) => (typeof claims?.[key] === "string" ? claims[key] : undefined);
+  return { email: text("email"), name: text("name"), picture: text("picture") };
+};
 const trashed = async (userId: string, id: string) => {
   const item = await getNode(userId, id);
   if (!item || item.status !== "trashed")
@@ -85,6 +109,10 @@ export const handler = createRouter({
     );
     return reply(null, 202);
   },
+  "GET /me": async (ctx) => getProfile(uid(ctx), claimsOf(ctx)),
+  "PATCH /me": async (ctx) =>
+    updateProfile(uid(ctx), claimsOf(ctx), updateProfileBody.parse(ctx.body)),
+  "POST /me/avatar-url": async (ctx) => createAvatarUploadUrl(uid(ctx), avatarBody.parse(ctx.body)),
   "GET /me/usage": async (ctx) => {
     const userId = uid(ctx);
     const p = await profile(userId);

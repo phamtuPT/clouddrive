@@ -67,9 +67,12 @@ resource "aws_cognito_identity_provider" "google" {
     authorize_scopes = "openid email profile"
   }
 
+  # name/picture: tên và ảnh mặc định cho hồ sơ (GET /me) — người dùng đổi được, lưu ở DynamoDB
   attribute_mapping = {
     email          = "email"
     email_verified = "email_verified"
+    name           = "name"
+    picture        = "picture"
     username       = "sub"
   }
 }

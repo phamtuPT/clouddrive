@@ -1,43 +1,49 @@
 import React, { useState, useEffect, useRef } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { AVATAR_MAX_BYTES, type AvatarUploadRequest, type Profile } from "@clouddrive/contracts";
+import { api, unwrap } from "../api/client";
 import { Icon } from "./Icon";
 import { Modal } from "./ui";
 
-// Khóa lưu trữ cục bộ cho thông tin hồ sơ người dùng
-const STORAGE_KEY = "cd_user_profile";
+type AvatarType = AvatarUploadRequest["mimeType"];
+const AVATAR_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/webp"];
 
-interface UserProfile {
-  name: string;
-  email: string;
-  avatarUrl: string | null;
+/** Ảnh mới chọn: tải lên S3 qua presigned URL, trả avatarKey để gắn vào hồ sơ. */
+async function uploadAvatar(file: File): Promise<string> {
+  const target = await unwrap(
+    api.POST("/me/avatar-url", {
+      body: { mimeType: file.type as AvatarType, sizeBytes: file.size },
+    }),
+  );
+  const res = await fetch(target.url, { method: "PUT", headers: target.headers, body: file });
+  if (!res.ok) throw new Error("Tải ảnh đại diện lên thất bại, vui lòng thử lại.");
+  return target.avatarKey;
 }
-
-const DEFAULT_PROFILE: UserProfile = {
-  name: "Doãn Duy Lợi",
-  email: "user@clouddrive.internal",
-  avatarUrl: null,
-};
 
 /**
  * Nút tài khoản ở góc trên phải: avatar + tên, bấm để mở menu (Chỉnh sửa hồ sơ, Đăng xuất).
- * "Chỉnh sửa hồ sơ" mở modal đổi tên và tải lên avatar mới.
+ * Hồ sơ lấy từ GET /me (DynamoDB); "Chỉnh sửa hồ sơ" đổi tên và tải ảnh đại diện lên S3.
  */
 export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
-  // Trạng thái hồ sơ người dùng
-  const [profile, setProfile] = useState<UserProfile>(() => {
-    try {
-      const saved = localStorage.getItem(STORAGE_KEY);
-      return saved ? JSON.parse(saved) : DEFAULT_PROFILE;
-    } catch {
-      return DEFAULT_PROFILE;
-    }
-  });
+  const queryClient = useQueryClient();
+  const { data } = useQuery({ queryKey: ["profile"], queryFn: () => unwrap(api.GET("/me")) });
+  // Chưa tải xong thì hiện khung trống, không hiện tên giả
+  const profile: Pick<Profile, "displayName" | "email" | "avatarUrl"> = data ?? {
+    displayName: "…",
+    email: null,
+    avatarUrl: null,
+  };
 
   // Trạng thái mở/đóng modal
   const [isOpen, setIsOpen] = useState(false);
 
   // Trạng thái tạm thời trong modal (để lưu hoặc hủy)
-  const [tempName, setTempName] = useState(profile.name);
+  const [tempName, setTempName] = useState(profile.displayName);
+  /** Ảnh đang xem trước: URL hiện tại, object URL của tệp mới chọn, hoặc null nếu bỏ ảnh. */
   const [tempAvatar, setTempAvatar] = useState<string | null>(profile.avatarUrl);
+  const [pendingFile, setPendingFile] = useState<File | null>(null);
+  const [avatarRemoved, setAvatarRemoved] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
   const [saveSuccess, setSaveSuccess] = useState(false);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -62,61 +68,84 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
   // Khi mở modal, đồng bộ lại dữ liệu tạm từ profile hiện tại
   useEffect(() => {
     if (isOpen) {
-      setTempName(profile.name);
+      setTempName(profile.displayName);
       setTempAvatar(profile.avatarUrl);
+      setPendingFile(null);
+      setAvatarRemoved(false);
+      setFormError(null);
       setSaveSuccess(false);
     }
-  }, [isOpen, profile]);
+  }, [isOpen]);
+
+  // Giải phóng object URL của ảnh xem trước
+  useEffect(() => {
+    if (!tempAvatar?.startsWith("blob:")) return;
+    return () => URL.revokeObjectURL(tempAvatar);
+  }, [tempAvatar]);
+
+  const save = useMutation({
+    mutationFn: async () => {
+      const displayName = tempName.trim();
+      const avatarKey = pendingFile
+        ? await uploadAvatar(pendingFile)
+        : avatarRemoved
+          ? null
+          : undefined;
+      return unwrap(
+        api.PATCH("/me", {
+          body: {
+            ...(displayName && displayName !== profile.displayName ? { displayName } : {}),
+            ...(avatarKey !== undefined ? { avatarKey } : {}),
+          },
+        }),
+      );
+    },
+    onSuccess: (updated) => {
+      queryClient.setQueryData(["profile"], updated);
+      setSaveSuccess(true);
+      setTimeout(() => {
+        setIsOpen(false);
+        setSaveSuccess(false);
+      }, 600);
+    },
+    onError: (error: Error) => setFormError(error.message),
+  });
 
   // Xử lý khi chọn file ảnh đại diện mới
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setFormError(null);
 
-    if (!file.type.startsWith("image/")) {
-      alert("Vui lòng chọn một tệp hình ảnh hợp lệ (PNG, JPG, WebP)!");
+    if (!AVATAR_TYPES.includes(file.type)) {
+      setFormError("Vui lòng chọn ảnh JPG, PNG hoặc WebP.");
       return;
     }
-
-    // Giới hạn dung lượng ảnh đại diện client-side tối đa 2MB
-    if (file.size > 2 * 1024 * 1024) {
-      alert("Ảnh đại diện không được vượt quá 2MB!");
+    if (file.size > AVATAR_MAX_BYTES) {
+      setFormError("Ảnh đại diện không được vượt quá 2MB!");
       return;
     }
-
-    const reader = new FileReader();
-    reader.onload = (event) => {
-      if (typeof event.target?.result === "string") {
-        setTempAvatar(event.target.result);
-      }
-    };
-    reader.readAsDataURL(file);
+    setPendingFile(file);
+    setAvatarRemoved(false);
+    setTempAvatar(URL.createObjectURL(file));
   };
 
-  // Lưu thông tin hồ sơ
+  // Lưu thông tin hồ sơ (bỏ qua nếu không có gì thay đổi)
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    const updated: UserProfile = {
-      ...profile,
-      name: tempName.trim() || profile.name,
-      avatarUrl: tempAvatar,
-    };
-    setProfile(updated);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(updated));
-    } catch {
-      // Bỏ qua lỗi lưu quota nếu base64 quá dài
-    }
-    setSaveSuccess(true);
-    setTimeout(() => {
+    const nameChanged = tempName.trim() !== "" && tempName.trim() !== profile.displayName;
+    if (!nameChanged && !pendingFile && !avatarRemoved) {
       setIsOpen(false);
-      setSaveSuccess(false);
-    }, 600);
+      return;
+    }
+    save.mutate();
   };
 
   // Xóa ảnh đại diện đưa về avatar mặc định
   const handleRemoveAvatar = () => {
     setTempAvatar(null);
+    setPendingFile(null);
+    setAvatarRemoved(true);
     if (fileInputRef.current) {
       fileInputRef.current.value = "";
     }
@@ -153,17 +182,17 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
             {profile.avatarUrl ? (
               <img
                 src={profile.avatarUrl}
-                alt={profile.name}
+                alt={profile.displayName}
                 className="h-full w-full object-cover grayscale"
               />
             ) : (
               <span className="text-[10px] font-semibold tracking-wider">
-                {getInitials(profile.name)}
+                {getInitials(profile.displayName)}
               </span>
             )}
           </div>
           <span className="hidden max-w-36 truncate text-sm font-medium text-ink sm:block">
-            {profile.name}
+            {profile.displayName}
           </span>
           <Icon
             name="chevronRight"
@@ -184,12 +213,12 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                     className="h-full w-full object-cover grayscale"
                   />
                 ) : (
-                  <span className="text-xs font-semibold">{getInitials(profile.name)}</span>
+                  <span className="text-xs font-semibold">{getInitials(profile.displayName)}</span>
                 )}
               </div>
               <div className="min-w-0">
-                <p className="truncate text-sm font-semibold text-ink">{profile.name}</p>
-                <p className="truncate text-xs text-ink-3">{profile.email}</p>
+                <p className="truncate text-sm font-semibold text-ink">{profile.displayName}</p>
+                <p className="truncate text-xs text-ink-3">{profile.email ?? ""}</p>
               </div>
             </div>
             <div className="p-1">
@@ -228,8 +257,13 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
               <button type="button" onClick={() => setIsOpen(false)} className="btn btn-secondary">
                 Hủy
               </button>
-              <button type="submit" form="profile-form" className="btn btn-primary">
-                Lưu thay đổi
+              <button
+                type="submit"
+                form="profile-form"
+                className="btn btn-primary"
+                disabled={save.isPending}
+              >
+                {save.isPending ? "Đang lưu…" : "Lưu thay đổi"}
               </button>
             </>
           }
@@ -246,7 +280,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                       className="h-full w-full object-cover grayscale"
                     />
                   ) : (
-                    getInitials(tempName || profile.name)
+                    getInitials(tempName || profile.displayName)
                   )}
                 </div>
                 {/* Nút overlay khi hover để đổi ảnh */}
@@ -313,10 +347,16 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 id="profile-email"
                 type="email"
                 disabled
-                value={profile.email}
+                value={profile.email ?? ""}
                 className="field"
               />
             </div>
+
+            {formError && (
+              <div className="alert">
+                <Icon name="x" className="mt-0.5" /> {formError}
+              </div>
+            )}
 
             {/* Thông báo thành công */}
             {saveSuccess && (

@@ -1,12 +1,13 @@
 // Giả lập API bằng MSW, đọc phản hồi mẫu từ packages/contracts/mocks.
 // Hỗ trợ lưu trữ trạng thái vào localStorage để khi người dùng F5 tải lại trang, dữ liệu test không bị mất.
 import getDeveloperUsage from "@clouddrive/contracts/mocks/getDeveloperUsage.json";
+import getProfile from "@clouddrive/contracts/mocks/getProfile.json";
 import getUsage from "@clouddrive/contracts/mocks/getUsage.json";
 import listApiKeys from "@clouddrive/contracts/mocks/listApiKeys.json";
 import listNodes from "@clouddrive/contracts/mocks/listNodes.json";
 import listShares from "@clouddrive/contracts/mocks/listShares.json";
 import listTrash from "@clouddrive/contracts/mocks/listTrash.json";
-import type { ApiKey, CreatedApiKey, Node, Share, TrashItem } from "@clouddrive/contracts";
+import type { ApiKey, CreatedApiKey, Node, Profile, Share, TrashItem } from "@clouddrive/contracts";
 import { http, HttpResponse } from "msw";
 import { config } from "../config";
 
@@ -40,6 +41,10 @@ function saveMockState<T>(key: string, data: T): void {
 const mockNodes: Node[] = loadMockState<Node[]>("cd_mock_nodes", [
   ...(listNodes.data.items as Node[]),
 ]);
+const mockProfile: Profile = loadMockState<Profile>("cd_mock_profile", getProfile.data);
+/** Ảnh đại diện đã "tải lên" ở chế độ mock: avatarKey → data URL. */
+const mockAvatars = new Map<string, string>();
+
 const mockTrash: TrashItem[] = loadMockState<TrashItem[]>("cd_mock_trash", [
   ...(listTrash.data.items as TrashItem[]),
 ]);
@@ -327,6 +332,39 @@ export const handlers = [
 
   // 5. Dung lượng & Developer (/me/usage, /developer/*)
   http.get(api("/me/usage"), () => HttpResponse.json(getUsage)),
+
+  // Hồ sơ: lưu trong localStorage của trình duyệt (chỉ ở chế độ mock)
+  http.get(api("/me"), () => HttpResponse.json({ success: true, data: mockProfile })),
+  http.patch(api("/me"), async ({ request }) => {
+    const body = (await request.json()) as { displayName?: string; avatarKey?: string | null };
+    if (body.displayName !== undefined) mockProfile.displayName = body.displayName.trim();
+    if (body.avatarKey !== undefined)
+      mockProfile.avatarUrl = body.avatarKey ? (mockAvatars.get(body.avatarKey) ?? null) : null;
+    saveMockState("cd_mock_profile", mockProfile);
+    return HttpResponse.json({ success: true, data: mockProfile });
+  }),
+  http.post(api("/me/avatar-url"), () => {
+    const avatarKey = `a/mock/${Date.now()}.png`;
+    return HttpResponse.json({
+      success: true,
+      data: {
+        url: `${config.apiUrl}/__mock-avatar/${encodeURIComponent(avatarKey)}`,
+        headers: {},
+        avatarKey,
+        expiresAt: new Date(Date.now() + 3600_000).toISOString(),
+      },
+    });
+  }),
+  http.put(api("/__mock-avatar/:key"), async ({ request, params }) => {
+    const blob = await request.blob();
+    const dataUrl = await new Promise<string>((resolve) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(String(reader.result));
+      reader.readAsDataURL(blob);
+    });
+    mockAvatars.set(decodeURIComponent(String(params.key)), dataUrl);
+    return new HttpResponse(null, { status: 200 });
+  }),
 
   http.get(api("/developer/keys"), () =>
     HttpResponse.json({

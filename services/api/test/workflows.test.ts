@@ -146,6 +146,7 @@ vi.mock("@clouddrive/core", async (importOriginal) => ({
 // ---------- Kho giả: chỉ ghi lại thao tác
 const storageCalls: string[] = [];
 const objects = new Map<string, number>();
+const objectTypes = new Map<string, string>();
 vi.mock("@clouddrive/storage", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@clouddrive/storage")>();
   return {
@@ -154,7 +155,8 @@ vi.mock("@clouddrive/storage", async (importOriginal) => {
       ({
         location,
         presignPut: async (key: string) => `https://put/${key}`,
-        head: async (key: string) => (objects.has(key) ? { size: objects.get(key)! } : null),
+        head: async (key: string) =>
+          objects.has(key) ? { size: objects.get(key)!, contentType: objectTypes.get(key) } : null,
         presignGet: async (key: string) => `https://get/${key}`,
         publicUrl: (key: string) => (location === "r2-public" ? `https://pub/${key}` : null),
         delete: async (key: string) => void storageCalls.push(`delete ${key}`),
@@ -175,18 +177,24 @@ async function call(
   router: Router,
   method: string,
   path: string,
-  opts: { params?: Record<string, string>; query?: Record<string, string>; body?: unknown } = {},
+  opts: {
+    params?: Record<string, string>;
+    query?: Record<string, string>;
+    body?: unknown;
+    /** Claim thêm của ID token (email, name, picture). */
+    claims?: Record<string, string>;
+  } = {},
 ) {
-  const res = await router(
-    apiEvent({
-      method,
-      resource: `/v1${path}`,
-      pathParameters: opts.params,
-      query: opts.query,
-      body: opts.body,
-      sub: path.startsWith("/public/") ? undefined : USER,
-    }),
-  );
+  const event = apiEvent({
+    method,
+    resource: `/v1${path}`,
+    pathParameters: opts.params,
+    query: opts.query,
+    body: opts.body,
+    sub: path.startsWith("/public/") ? undefined : USER,
+  });
+  if (opts.claims) Object.assign(event.requestContext.authorizer!.claims, opts.claims);
+  const res = await router(event);
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- data có dạng tuỳ route
   const parsed = JSON.parse(res.body) as { data?: any; error?: { code: string } };
   return { status: res.statusCode, data: parsed.data, code: parsed.error?.code };
@@ -228,6 +236,7 @@ beforeEach(() => {
   table.clear();
   storageCalls.length = 0;
   objects.clear();
+  objectTypes.clear();
   sentMessages.length = 0;
   ddbMock.reset();
   lambdaMock.reset();
@@ -489,6 +498,92 @@ describe("worker: thumbnail và chuyển kho", () => {
     const res = await call(nodes, "DELETE", "/nodes/{id}", { params: { id: folder } });
     expect(res.code).toBe("TREE_TOO_LARGE");
     expect(node(folder)?.status).toBe("ready");
+  });
+});
+
+describe("hồ sơ (/me)", () => {
+  const google = {
+    email: "minh@example.com",
+    name: "Nguyễn Nhật Minh",
+    picture: "https://g/p.jpg",
+  };
+  /** Xin URL với kích thước khai báo, rồi giả lập ảnh thật đã PUT lên (có thể lớn hơn khai báo). */
+  const uploadAvatar = async (mimeType = "image/png", actualSize = 1000) => {
+    const { data } = await call(trash, "POST", "/me/avatar-url", {
+      body: { mimeType, sizeBytes: 1000 },
+    });
+    objects.set(data.avatarKey, actualSize);
+    objectTypes.set(data.avatarKey, mimeType);
+    return data.avatarKey as string;
+  };
+
+  it("lần đầu tạo hồ sơ từ claim Google; email đăng ký thường thì lấy phần trước @", async () => {
+    const res = await call(trash, "GET", "/me", { claims: google });
+    expect(res.data).toMatchObject({
+      userId: USER,
+      email: "minh@example.com",
+      displayName: "Nguyễn Nhật Minh",
+      avatarUrl: "https://g/p.jpg",
+      quotaBytes: 1024 ** 3,
+      usedBytes: 0,
+    });
+    table.clear();
+    const plain = await call(trash, "GET", "/me", { claims: { email: "loi.doan@example.com" } });
+    expect(plain.data).toMatchObject({ displayName: "loi.doan", avatarUrl: null });
+  });
+
+  it("đổi tên lưu vào DynamoDB, lần sau đọc lại vẫn còn (không bị claim ghi đè)", async () => {
+    await call(trash, "PATCH", "/me", { body: { displayName: "  Minh  " }, claims: google });
+    expect(usage()?.displayName).toBe("Minh");
+    expect((await call(trash, "GET", "/me", { claims: google })).data.displayName).toBe("Minh");
+  });
+
+  it("hồ sơ dùng chung item PROFILE với bộ đếm dung lượng", async () => {
+    await call(trash, "PATCH", "/me", { body: { displayName: "Minh" }, claims: google });
+    await readyFile("x.txt", null, 100);
+    expect((await call(trash, "GET", "/me", { claims: google })).data).toMatchObject({
+      displayName: "Minh",
+      usedBytes: 100,
+    });
+  });
+
+  it("ảnh đại diện: tải lên S3 rồi gắn; đổi ảnh thì xoá ảnh cũ; null thì về ảnh Google", async () => {
+    const first = await uploadAvatar();
+    expect(first).toMatch(new RegExp(`^a/${USER}/[0-9a-f-]{36}\\.png$`));
+    const res = await call(trash, "PATCH", "/me", { body: { avatarKey: first }, claims: google });
+    expect(res.data.avatarUrl).toBe(`https://get/${first}`);
+
+    const second = await uploadAvatar("image/webp");
+    await call(trash, "PATCH", "/me", { body: { avatarKey: second }, claims: google });
+    expect(storageCalls).toContain(`delete ${first}`);
+
+    const cleared = await call(trash, "PATCH", "/me", {
+      body: { avatarKey: null },
+      claims: google,
+    });
+    expect(cleared.data.avatarUrl).toBe("https://g/p.jpg");
+    expect(storageCalls).toContain(`delete ${second}`);
+    expect(usage()).not.toHaveProperty("avatarKey");
+  });
+
+  it("từ chối ảnh của người khác, ảnh chưa tải, ảnh quá 2 MB hoặc sai loại", async () => {
+    const patch = (avatarKey: string) =>
+      call(trash, "PATCH", "/me", { body: { avatarKey }, claims: google });
+    expect((await patch("a/other-user/x.png")).code).toBe("VALIDATION_ERROR");
+    expect((await patch(`a/${USER}/chua-tai.png`)).code).toBe("UPLOAD_INCOMPLETE");
+
+    const big = await uploadAvatar("image/png", 3 * 1024 * 1024);
+    expect((await patch(big)).code).toBe("FILE_TOO_LARGE");
+    expect(storageCalls).toContain(`delete ${big}`);
+
+    const key = await uploadAvatar();
+    objectTypes.set(key, "text/html");
+    expect((await patch(key)).code).toBe("VALIDATION_ERROR");
+
+    const tooBig = await call(trash, "POST", "/me/avatar-url", {
+      body: { mimeType: "image/png", sizeBytes: 3 * 1024 * 1024 },
+    });
+    expect(tooBig.code).toBe("FILE_TOO_LARGE");
   });
 });
 

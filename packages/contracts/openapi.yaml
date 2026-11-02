@@ -438,6 +438,68 @@ paths:
               schema: { $ref: "#/components/schemas/UsageEnvelope" }
         default: { $ref: "#/components/responses/Error" }
 
+  /me:
+    get:
+      operationId: getProfile
+      tags: [trash]
+      summary: Hồ sơ của tôi (tên hiển thị, ảnh đại diện, dung lượng)
+      description: |
+        Tạo hồ sơ lười ở lần gọi đầu. Tên mặc định lấy từ claim `name` (Google) hoặc phần trước @ của email;
+        ảnh mặc định là ảnh Google (claim `picture`) cho tới khi người dùng tự tải ảnh lên.
+      x-cd-module: trash
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+    patch:
+      operationId: updateProfile
+      tags: [trash]
+      summary: Đổi tên hiển thị hoặc ảnh đại diện
+      description: |
+        `avatarKey` lấy từ `POST /me/avatar-url` sau khi đã PUT ảnh lên; `null` để xoá ảnh tự tải
+        (quay về ảnh Google nếu có).
+      x-cd-module: trash
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateProfileRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProfileEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /me/avatar-url:
+    post:
+      operationId: createAvatarUploadUrl
+      tags: [trash]
+      summary: Presigned URL để tải ảnh đại diện lên S3 (JPEG/PNG/WebP ≤ 2 MB)
+      x-cd-module: trash
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AvatarUploadRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AvatarUploadEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
   # ------------------------------------------------------------ M7 developer
   /developer/keys:
     post:
@@ -853,6 +915,50 @@ components:
       type: object
       required: [success, data]
       properties: { success: { const: true }, data: { $ref: "#/components/schemas/Usage" } }
+
+    Profile:
+      type: object
+      required: [userId, email, displayName, avatarUrl, quotaBytes, usedBytes, createdAt]
+      properties:
+        userId: { type: string }
+        email: { type: [string, "null"] }
+        displayName: { type: string }
+        avatarUrl:
+          {
+            type: [string, "null"],
+            description: "Presigned (1 giờ) nếu tự tải ảnh, không thì ảnh Google",
+          }
+        quotaBytes: { type: integer }
+        usedBytes: { type: integer }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+    ProfileEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/Profile" } }
+    UpdateProfileRequest:
+      type: object
+      minProperties: 1
+      properties:
+        displayName: { type: string, minLength: 1, maxLength: 80 }
+        avatarKey: { type: [string, "null"] }
+    AvatarUploadRequest:
+      type: object
+      required: [mimeType, sizeBytes]
+      properties:
+        mimeType: { type: string, enum: [image/jpeg, image/png, image/webp] }
+        sizeBytes: { type: integer, minimum: 1, maximum: 2097152 }
+    AvatarUpload:
+      type: object
+      required: [url, headers, avatarKey, expiresAt]
+      properties:
+        url: { type: string, format: uri }
+        headers: { type: object, additionalProperties: { type: string } }
+        avatarKey: { type: string, description: "Gửi lại trong PATCH /me sau khi PUT xong" }
+        expiresAt: { $ref: "#/components/schemas/Timestamp" }
+    AvatarUploadEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/AvatarUpload" } }
 
     # ------------------------------------------------------------ developer
     CreateApiKeyRequest:
