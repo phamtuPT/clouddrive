@@ -396,7 +396,9 @@ export function DeveloperPage() {
             tabs={[
               {
                 label: "Node.js",
-                code: `import fs from "node:fs/promises";
+                code:
+                  lang === "vi"
+                    ? `import fs from "node:fs/promises";
 import { CloudDrive } from "clouddrive-sdk";
 
 // Khởi tạo client với API key của bạn
@@ -409,17 +411,39 @@ const result = await cd.upload(fileBlob, {
   visibility: "public"
 });
 
-console.log("URL ảnh công khai:", result.url);`,
+console.log("URL ảnh công khai:", result.url);`
+                    : `import fs from "node:fs/promises";
+import { CloudDrive } from "clouddrive-sdk";
+
+// Initialize client with your API key
+const cd = new CloudDrive({ apiKey: "cd_live_your_api_key_here" });
+
+// Upload file to /products folder with public visibility
+const fileBlob = await fs.openAsBlob("./image.png");
+const result = await cd.upload(fileBlob, {
+  folder: "/products",
+  visibility: "public"
+});
+
+console.log("Public image URL:", result.url);`,
               },
               {
                 label: "cURL",
-                code: `# Liệt kê tệp ở thư mục gốc
+                code:
+                  lang === "vi"
+                    ? `# Liệt kê tệp ở thư mục gốc
+curl "${config.apiUrl.replace(/\/v1$/, "")}/ext/v1/nodes?limit=10" \\
+  -H "x-api-key: cd_live_your_api_key_here"`
+                    : `# List files in root directory
 curl "${config.apiUrl.replace(/\/v1$/, "")}/ext/v1/nodes?limit=10" \\
   -H "x-api-key: cd_live_your_api_key_here"`,
               },
               {
                 label: "npm",
-                code: `# Cài đặt gói thư viện chính thức\nnpm install clouddrive-sdk`,
+                code:
+                  lang === "vi"
+                    ? `# Cài đặt gói thư viện chính thức\nnpm install clouddrive-sdk`
+                    : `# Install official SDK package\nnpm install clouddrive-sdk`,
               },
             ]}
           />
