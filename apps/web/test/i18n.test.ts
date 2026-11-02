@@ -55,4 +55,3 @@ describe("i18n translations", () => {
     expect(en.profile.emailAddress).toBe("Email address");
   });
 });
-

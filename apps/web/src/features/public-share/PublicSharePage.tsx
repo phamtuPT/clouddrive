@@ -52,9 +52,7 @@ export function PublicSharePage() {
         const code = json?.error?.code;
         if (code === "SHARE_EXPIRED")
           throw new Error(
-            lang === "vi"
-              ? "Liên kết chia sẻ này đã hết hạn."
-              : "This share link has expired.",
+            lang === "vi" ? "Liên kết chia sẻ này đã hết hạn." : "This share link has expired.",
           );
         if (code === "SHARE_EXHAUSTED")
           throw new Error(
@@ -74,9 +72,7 @@ export function PublicSharePage() {
           );
         throw new Error(
           json?.error?.message ||
-            (lang === "vi"
-              ? "Không thể tải thông tin liên kết"
-              : "Failed to load share link info"),
+            (lang === "vi" ? "Không thể tải thông tin liên kết" : "Failed to load share link info"),
         );
       }
 
@@ -116,16 +112,12 @@ export function PublicSharePage() {
           );
         if (code === "SHARE_EXHAUSTED")
           throw new Error(
-            lang === "vi"
-              ? "Liên kết vừa hết số lượt tải."
-              : "Link just reached download limit.",
+            lang === "vi" ? "Liên kết vừa hết số lượt tải." : "Link just reached download limit.",
           );
         if (code === "SHARE_EXPIRED")
           throw new Error(lang === "vi" ? "Liên kết vừa hết hạn." : "Link just expired.");
         if (code === "SHARE_REVOKED")
-          throw new Error(
-            lang === "vi" ? "Liên kết đã bị thu hồi." : "Link has been revoked.",
-          );
+          throw new Error(lang === "vi" ? "Liên kết đã bị thu hồi." : "Link has been revoked.");
         throw new Error(
           json?.error?.message ||
             (lang === "vi"

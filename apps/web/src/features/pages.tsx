@@ -34,7 +34,8 @@ export function NotFoundPage() {
           : "The requested page does not exist or has been moved to another location."}
       </p>
       <a href="/" className="btn btn-primary mt-6">
-        <Icon name="arrowLeft" /> {lang === "vi" ? "Về Drive của tôi" : `Back to ${t("nav.myDrive")}`}
+        <Icon name="arrowLeft" />{" "}
+        {lang === "vi" ? "Về Drive của tôi" : `Back to ${t("nav.myDrive")}`}
       </a>
     </div>
   );

@@ -183,7 +183,9 @@ export function UploadModal({
       {items.length > 0 && (
         <div className="mt-5 space-y-2 border-t border-line pt-4">
           <h4 className="label">
-            {lang === "vi" ? `Danh sách tải lên (${items.length})` : `Upload list (${items.length})`}
+            {lang === "vi"
+              ? `Danh sách tải lên (${items.length})`
+              : `Upload list (${items.length})`}
           </h4>
           {items.map((item) => (
             <div

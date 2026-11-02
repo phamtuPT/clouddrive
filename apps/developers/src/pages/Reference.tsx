@@ -234,10 +234,7 @@ function Endpoint({ op, apiKey }: { op: ExtOperation; apiKey: string }) {
       } catch {
         setResult({
           status: null,
-          body:
-            lang === "vi"
-              ? "// Body không phải JSON hợp lệ"
-              : "// Body is not valid JSON",
+          body: lang === "vi" ? "// Body không phải JSON hợp lệ" : "// Body is not valid JSON",
         });
         return;
       }
@@ -409,9 +406,7 @@ export function ReferencePage() {
   }));
 
   return (
-    <DocLayout
-      toc={[{ id: "goi-thu", label: lang === "vi" ? "Gọi thử" : "Try It" }, ...toc]}
-    >
+    <DocLayout toc={[{ id: "goi-thu", label: lang === "vi" ? "Gọi thử" : "Try It" }, ...toc]}>
       <PageHeader
         title={lang === "vi" ? "Tra cứu API" : "API Reference"}
         description={

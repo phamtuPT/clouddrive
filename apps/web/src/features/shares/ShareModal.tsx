@@ -112,9 +112,7 @@ export function ShareModal({ node, isOpen, onClose }: ShareModalProps) {
               disabled={isSubmitting}
               className="btn btn-primary"
             >
-              {isSubmitting
-                ? t("common.loading")
-                : t("share.createLink")}
+              {isSubmitting ? t("common.loading") : t("share.createLink")}
             </button>
           </>
         )

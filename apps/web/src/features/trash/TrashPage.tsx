@@ -79,7 +79,10 @@ export function TrashPage() {
       icon: "restore",
       message: (
         <>
-          "{name}" {lang === "vi" ? "sẽ trở về thư mục cũ của nó." : "will be restored to its original folder."}
+          "{name}"{" "}
+          {lang === "vi"
+            ? "sẽ trở về thư mục cũ của nó."
+            : "will be restored to its original folder."}
         </>
       ),
       confirmLabel: t("common.restore"),
@@ -94,7 +97,8 @@ export function TrashPage() {
       icon: "trash",
       message: (
         <>
-          "{name}" {lang === "vi" ? "sẽ bị xoá vĩnh viễn." : "will be permanently deleted."} <b>{lang === "vi" ? "Không thể hoàn tác." : "This action cannot be undone."}</b>
+          "{name}" {lang === "vi" ? "sẽ bị xoá vĩnh viễn." : "will be permanently deleted."}{" "}
+          <b>{lang === "vi" ? "Không thể hoàn tác." : "This action cannot be undone."}</b>
         </>
       ),
       confirmLabel: t("common.permanentDelete"),
@@ -110,21 +114,14 @@ export function TrashPage() {
       <Toast message={toastMessage} />
 
       {/* Tiêu đề trang */}
-      <PageHeader
-        title={t("trash.title")}
-        description={t("trash.subtitle")}
-      />
+      <PageHeader title={t("trash.title")} description={t("trash.subtitle")} />
 
       {/* Trạng thái tải dữ liệu */}
       <StatusLine loading={isLoading && t("common.loading")} error={error} />
 
       {/* Khi thùng rác rỗng */}
       {trashItems?.items && trashItems.items.length === 0 && (
-        <EmptyState
-          icon="trash"
-          title={t("trash.emptyTitle")}
-          hint={t("trash.emptyDesc")}
-        />
+        <EmptyState icon="trash" title={t("trash.emptyTitle")} hint={t("trash.emptyDesc")} />
       )}
 
       {/* Danh sách các mục trong thùng rác */}

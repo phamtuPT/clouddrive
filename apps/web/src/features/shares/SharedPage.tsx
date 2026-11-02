@@ -110,7 +110,9 @@ export function SharedPage() {
           <table className="w-full text-left text-sm">
             <thead className="table-head">
               <tr>
-                <th className="px-4 py-3">{lang === "vi" ? "Tệp / Mã liên kết" : "File / Link ID"}</th>
+                <th className="px-4 py-3">
+                  {lang === "vi" ? "Tệp / Mã liên kết" : "File / Link ID"}
+                </th>
                 <th className="px-4 py-3">{lang === "vi" ? "Thời hạn" : "Expiration"}</th>
                 <th className="px-4 py-3">{lang === "vi" ? "Lượt tải" : "Downloads"}</th>
                 <th className="px-4 py-3">{lang === "vi" ? "Bảo vệ" : "Security"}</th>

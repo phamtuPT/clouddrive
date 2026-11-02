@@ -14,9 +14,7 @@ export function InfoModal({ node, onClose }: { node: Node; onClose: () => void }
     queryKey: ["node-detail", node.id],
     queryFn: () => unwrap(api.GET("/nodes/{id}", { params: { path: { id: node.id } } })),
   });
-  const location = [t("nav.myDrive"), ...(detail?.breadcrumb ?? []).map((c) => c.name)].join(
-    " / ",
-  );
+  const location = [t("nav.myDrive"), ...(detail?.breadcrumb ?? []).map((c) => c.name)].join(" / ");
 
   const rows: [string, ReactNode][] = [
     [

@@ -152,7 +152,10 @@ export function HomePage() {
                   <p className="mt-1 text-sm text-ink-2">{tagInfo.blurb}</p>
                   <ul className="mt-4 space-y-1">
                     {ops.map((op) => (
-                      <li key={op.operationId} className="truncate font-mono text-[11px] text-ink-3">
+                      <li
+                        key={op.operationId}
+                        className="truncate font-mono text-[11px] text-ink-3"
+                      >
                         <span className="text-ink-2">{op.method}</span> {op.path}
                       </li>
                     ))}

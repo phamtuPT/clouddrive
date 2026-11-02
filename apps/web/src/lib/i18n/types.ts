@@ -187,4 +187,3 @@ export interface Translations {
     avatarSizeErr: string;
   };
 }
-

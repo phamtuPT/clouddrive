@@ -162,15 +162,18 @@ const cd = new CloudDrive({ apiKey: process.env.CLOUDDRIVE_API_KEY });`,
           <p className="text-sm text-ink-2">
             {lang === "vi" ? (
               <>
-                Mọi lỗi từ API được ném ra dưới dạng <code className="font-mono">CloudDriveError</code>{" "}
-                với <code className="font-mono">code</code>, <code className="font-mono">status</code>,{" "}
+                Mọi lỗi từ API được ném ra dưới dạng{" "}
+                <code className="font-mono">CloudDriveError</code> với{" "}
+                <code className="font-mono">code</code>, <code className="font-mono">status</code>,{" "}
                 <code className="font-mono">requestId</code>. Danh sách mã lỗi xem ở trang Tài liệu.
               </>
             ) : (
               <>
-                All API errors are thrown as instances of <code className="font-mono">CloudDriveError</code>{" "}
-                with <code className="font-mono">code</code>, <code className="font-mono">status</code>,{" "}
-                and <code className="font-mono">requestId</code>. See the Documentation page for error code mappings.
+                All API errors are thrown as instances of{" "}
+                <code className="font-mono">CloudDriveError</code> with{" "}
+                <code className="font-mono">code</code>, <code className="font-mono">status</code>,{" "}
+                and <code className="font-mono">requestId</code>. See the Documentation page for
+                error code mappings.
               </>
             )}
           </p>

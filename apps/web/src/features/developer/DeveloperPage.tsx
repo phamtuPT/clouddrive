@@ -74,8 +74,7 @@ export function DeveloperPage() {
       // Làm mới danh sách khoá
       queryClient.invalidateQueries({ queryKey: ["developer-keys"] });
     },
-    onError: (err: Error) =>
-      showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
+    onError: (err: Error) => showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
   });
 
   // 4. Mutation: Thu hồi khoá API qua DELETE /developer/keys/:id
@@ -88,15 +87,10 @@ export function DeveloperPage() {
       );
     },
     onSuccess: () => {
-      showToast(
-        lang === "vi"
-          ? "Đã thu hồi khoá API thành công"
-          : "API key revoked successfully",
-      );
+      showToast(lang === "vi" ? "Đã thu hồi khoá API thành công" : "API key revoked successfully");
       queryClient.invalidateQueries({ queryKey: ["developer-keys"] });
     },
-    onError: (err: Error) =>
-      showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
+    onError: (err: Error) => showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
   });
 
   // Xử lý tạo khoá
@@ -197,9 +191,7 @@ export function DeveloperPage() {
 
           {/* Bảng danh sách khoá */}
           {isKeysLoading ? (
-            <StatusLine
-              loading={lang === "vi" ? "Đang tải khoá API..." : "Loading API keys..."}
-            />
+            <StatusLine loading={lang === "vi" ? "Đang tải khoá API..." : "Loading API keys..."} />
           ) : allKeys.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
@@ -302,9 +294,7 @@ export function DeveloperPage() {
 
           {/* Biểu đồ cột mini trực quan hoá lượt gọi mỗi ngày */}
           {isUsageLoading ? (
-            <StatusLine
-              loading={lang === "vi" ? "Đang tải biểu đồ..." : "Loading chart data..."}
-            />
+            <StatusLine loading={lang === "vi" ? "Đang tải biểu đồ..." : "Loading chart data..."} />
           ) : usagePoints?.items && usagePoints.items.length > 0 ? (
             <div>
               <div className="flex h-40 items-end gap-1 border-b border-line-strong">

@@ -524,9 +524,7 @@ export function LoginPage() {
             <form onSubmit={handleConfirmOtp} className="space-y-4">
               <div>
                 <label className="label" htmlFor="login-otp">
-                  {lang === "vi"
-                    ? `Mã 6 chữ số gửi tới ${email}`
-                    : `6-digit code sent to ${email}`}
+                  {lang === "vi" ? `Mã 6 chữ số gửi tới ${email}` : `6-digit code sent to ${email}`}
                 </label>
                 <input
                   id="login-otp"
@@ -561,8 +559,7 @@ export function LoginPage() {
                 onClick={() => setStep("login")}
                 className="btn btn-ghost w-full"
               >
-                <Icon name="arrowLeft" />{" "}
-                {lang === "vi" ? "Quay lại Đăng nhập" : "Back to Sign In"}
+                <Icon name="arrowLeft" /> {lang === "vi" ? "Quay lại Đăng nhập" : "Back to Sign In"}
               </button>
             </form>
           )}
@@ -600,8 +597,7 @@ export function LoginPage() {
                 onClick={() => setStep("login")}
                 className="btn btn-ghost w-full"
               >
-                <Icon name="arrowLeft" />{" "}
-                {lang === "vi" ? "Quay lại Đăng nhập" : "Back to Sign In"}
+                <Icon name="arrowLeft" /> {lang === "vi" ? "Quay lại Đăng nhập" : "Back to Sign In"}
               </button>
             </form>
           )}
@@ -611,9 +607,7 @@ export function LoginPage() {
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
                 <label className="label" htmlFor="reset-code">
-                  {lang === "vi"
-                    ? `Mã 6 chữ số gửi tới ${email}`
-                    : `6-digit code sent to ${email}`}
+                  {lang === "vi" ? `Mã 6 chữ số gửi tới ${email}` : `6-digit code sent to ${email}`}
                 </label>
                 <input
                   id="reset-code"

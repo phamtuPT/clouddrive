@@ -257,8 +257,7 @@ export function PreviewModal({
   else if (isLoading)
     body = (
       <p className="flex items-center gap-2 text-sm text-ink-3">
-        <Icon name="loader" />{" "}
-        {lang === "vi" ? "Đang tải bản xem trước..." : "Loading preview..."}
+        <Icon name="loader" /> {lang === "vi" ? "Đang tải bản xem trước..." : "Loading preview..."}
       </p>
     );
   else if (officeUrl)

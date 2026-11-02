@@ -144,7 +144,8 @@ export const en: Translations = {
     used: "Used",
     of: "of",
     almostFull: "Storage Warning: Almost Full",
-    almostFullDesc: "You have used over 90% of your 1 GB storage quota. Please clean up trash to free up space.",
+    almostFullDesc:
+      "You have used over 90% of your 1 GB storage quota. Please clean up trash to free up space.",
     manageTrash: "Go to trash",
   },
   developer: {
@@ -187,4 +188,3 @@ export const en: Translations = {
     avatarSizeErr: "Avatar image must not exceed 2MB!",
   },
 };
-

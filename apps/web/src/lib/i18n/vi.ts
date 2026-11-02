@@ -144,7 +144,8 @@ export const vi: Translations = {
     used: "Đã dùng",
     of: "trong tổng số",
     almostFull: "Cảnh báo dung lượng sắp đầy",
-    almostFullDesc: "Bạn đã sử dụng hơn 90% hạn mức dung lượng 1 GB. Hãy dọn thùng rác để giải phóng bộ nhớ.",
+    almostFullDesc:
+      "Bạn đã sử dụng hơn 90% hạn mức dung lượng 1 GB. Hãy dọn thùng rác để giải phóng bộ nhớ.",
     manageTrash: "Đi tới thùng rác",
   },
   developer: {
@@ -187,4 +188,3 @@ export const vi: Translations = {
     avatarSizeErr: "Ảnh đại diện không được vượt quá 2MB!",
   },
 };
-

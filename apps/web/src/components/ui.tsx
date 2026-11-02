@@ -239,7 +239,10 @@ export function StatusLine({ loading, error }: { loading?: string | false; error
     return (
       <div className="alert alert-error my-6">
         <Icon name="alert" className="mt-0.5" />
-        <span>{lang === "vi" ? "Lỗi: " : "Error: "}{error.message}</span>
+        <span>
+          {lang === "vi" ? "Lỗi: " : "Error: "}
+          {error.message}
+        </span>
       </div>
     );
   if (loading)
@@ -486,8 +489,12 @@ function ConfirmDialog({
           >
             {options.confirmLabel ??
               (options.danger
-                ? (lang === "vi" ? "Xoá" : "Delete")
-                : (lang === "vi" ? "Đồng ý" : "OK"))}
+                ? lang === "vi"
+                  ? "Xoá"
+                  : "Delete"
+                : lang === "vi"
+                  ? "Đồng ý"
+                  : "OK")}
           </button>
         </>
       }

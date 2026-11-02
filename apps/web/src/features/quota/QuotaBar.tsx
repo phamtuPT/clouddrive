@@ -88,16 +88,19 @@ export function QuotaBanner() {
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-ink">
-          {t("quota.almostFull")} ({data.percent.toLocaleString(lang === "vi" ? "vi-VN" : "en-US")}%)
+          {t("quota.almostFull")} ({data.percent.toLocaleString(lang === "vi" ? "vi-VN" : "en-US")}
+          %)
         </p>
-        <p className="text-ink-2">
-          {t("quota.almostFullDesc")}
-        </p>
+        <p className="text-ink-2">{t("quota.almostFullDesc")}</p>
       </div>
       <Link to="/trash" className="btn btn-primary btn-sm">
         {t("quota.manageTrash")}
       </Link>
-      <button onClick={() => setDismissed(true)} className="icon-btn" aria-label={t("common.close")}>
+      <button
+        onClick={() => setDismissed(true)}
+        className="icon-btn"
+        aria-label={t("common.close")}
+      >
         <Icon name="x" />
       </button>
     </div>

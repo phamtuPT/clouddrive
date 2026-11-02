@@ -26,4 +26,3 @@ export const errorMessagesEn: Record<ErrorCode, string> = {
   INTERNAL_ERROR: "System error, please try again.",
   NOT_IMPLEMENTED: "This feature is currently under development.",
 };
-

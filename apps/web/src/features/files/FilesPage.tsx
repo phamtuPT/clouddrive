@@ -40,9 +40,13 @@ const loadView = (): ViewMode => {
 /** Tên không được chứa / \ và không trùng tên khác trong thư mục */
 const nameError = (name: string, others: string[], lang: "vi" | "en" = "vi") =>
   /[\\/]/.test(name)
-    ? (lang === "vi" ? "Tên không được chứa ký tự / hoặc \\" : "Name cannot contain / or \\")
+    ? lang === "vi"
+      ? "Tên không được chứa ký tự / hoặc \\"
+      : "Name cannot contain / or \\"
     : others.some((o) => o.toLocaleLowerCase(lang) === name.toLocaleLowerCase(lang))
-      ? (lang === "vi" ? "Trong thư mục đã có mục cùng tên" : "An item with this name already exists in folder")
+      ? lang === "vi"
+        ? "Trong thư mục đã có mục cùng tên"
+        : "An item with this name already exists in folder"
       : null;
 
 /** Ảnh JPEG/PNG/WebP ≤ 20 MB vừa tải lên (trong 90 giây) mà worker chưa kịp tạo thumbnail */
@@ -97,8 +101,16 @@ function VisibilityIcon({ node, size = 14 }: { node: Node; size?: number }) {
   const [icon, label] = node.moving
     ? (["loader", lang === "vi" ? "Đang chuyển kho" : "Moving storage"] as const)
     : node.visibility === "public"
-      ? (["globe", lang === "vi" ? "Công khai — ai có link cũng xem được" : "Public — anyone with link can view"] as const)
-      : (["lock", lang === "vi" ? "Riêng tư — chỉ bạn xem được" : "Private — only you can view"] as const);
+      ? ([
+          "globe",
+          lang === "vi"
+            ? "Công khai — ai có link cũng xem được"
+            : "Public — anyone with link can view",
+        ] as const)
+      : ([
+          "lock",
+          lang === "vi" ? "Riêng tư — chỉ bạn xem được" : "Private — only you can view",
+        ] as const);
   return (
     <span className="inline-flex shrink-0 text-ink-3" title={label} aria-label={label}>
       <Icon name={icon} size={size} />
@@ -218,14 +230,16 @@ export function FilesPage() {
     onSuccess: (failed, nodes) => {
       showToast(
         failed
-          ? (lang === "vi"
-              ? `Không chuyển được ${failed}/${nodes.length} mục vào thùng rác`
-              : `Failed to move ${failed}/${nodes.length} item(s) to trash`)
+          ? lang === "vi"
+            ? `Không chuyển được ${failed}/${nodes.length} mục vào thùng rác`
+            : `Failed to move ${failed}/${nodes.length} item(s) to trash`
           : nodes.length === 1
-            ? (lang === "vi" ? "Đã chuyển vào thùng rác" : "Moved to trash")
-            : (lang === "vi"
-                ? `Đã chuyển ${nodes.length} mục vào thùng rác`
-                : `Moved ${nodes.length} items to trash`),
+            ? lang === "vi"
+              ? "Đã chuyển vào thùng rác"
+              : "Moved to trash"
+            : lang === "vi"
+              ? `Đã chuyển ${nodes.length} mục vào thùng rác`
+              : `Moved ${nodes.length} items to trash`,
       );
       setSelected(new Set());
       refresh();
@@ -287,12 +301,16 @@ export function FilesPage() {
     onSuccess: ({ failed, firstError }, { nodes }) => {
       showToast(
         failed
-          ? (lang === "vi"
-              ? `Không di chuyển được ${failed}/${nodes.length} mục: ${firstError}`
-              : `Failed to move ${failed}/${nodes.length} item(s): ${firstError}`)
+          ? lang === "vi"
+            ? `Không di chuyển được ${failed}/${nodes.length} mục: ${firstError}`
+            : `Failed to move ${failed}/${nodes.length} item(s): ${firstError}`
           : nodes.length === 1
-            ? (lang === "vi" ? `Đã di chuyển "${nodes[0]!.name}"` : `Moved "${nodes[0]!.name}"`)
-            : (lang === "vi" ? `Đã di chuyển ${nodes.length} mục` : `Moved ${nodes.length} items`),
+            ? lang === "vi"
+              ? `Đã di chuyển "${nodes[0]!.name}"`
+              : `Moved "${nodes[0]!.name}"`
+            : lang === "vi"
+              ? `Đã di chuyển ${nodes.length} mục`
+              : `Moved ${nodes.length} items`,
       );
       setSelected(new Set());
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
@@ -966,8 +984,24 @@ export function FilesPage() {
             <button
               onClick={() => setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))}
               className="icon-btn h-[34px] w-[34px] border border-line-strong bg-surface"
-              title={sortOrder === "asc" ? (lang === "vi" ? "Tăng dần" : "Ascending") : (lang === "vi" ? "Giảm dần" : "Descending")}
-              aria-label={sortOrder === "asc" ? (lang === "vi" ? "Tăng dần" : "Ascending") : (lang === "vi" ? "Giảm dần" : "Descending")}
+              title={
+                sortOrder === "asc"
+                  ? lang === "vi"
+                    ? "Tăng dần"
+                    : "Ascending"
+                  : lang === "vi"
+                    ? "Giảm dần"
+                    : "Descending"
+              }
+              aria-label={
+                sortOrder === "asc"
+                  ? lang === "vi"
+                    ? "Tăng dần"
+                    : "Ascending"
+                  : lang === "vi"
+                    ? "Giảm dần"
+                    : "Descending"
+              }
             >
               <Icon name={sortOrder === "asc" ? "arrowUp" : "arrowDown"} />
             </button>
@@ -1157,7 +1191,8 @@ export function FilesPage() {
       {fileDragOver && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-10">
           <div className="flex items-center gap-2 border border-ink bg-ink px-5 py-3 text-sm font-medium text-inverse shadow-2xl">
-            <Icon name="upload" /> {lang === "vi" ? "Thả tệp để tải lên " : "Drop files to upload to "}
+            <Icon name="upload" />{" "}
+            {lang === "vi" ? "Thả tệp để tải lên " : "Drop files to upload to "}
             {id
               ? `"${detailData?.name ?? (lang === "vi" ? "thư mục này" : "this folder")}"`
               : t("nav.myDrive")}

@@ -332,10 +332,10 @@ export function DocsPage() {
             </>
           ) : (
             <>
-              Interrupted transfers: <C>POST /files/{"{id}"}/parts</C> returns already uploaded parts
-              and new URLs for missing parts, enabling resume. Incomplete uploads purged after{" "}
-              {PENDING_UPLOAD_TTL_HOURS}h; abort with <C>DELETE /files/{"{id}"}/upload</C> to release
-              quota. Handled automatically by SDK <C>cd.upload()</C>.
+              Interrupted transfers: <C>POST /files/{"{id}"}/parts</C> returns already uploaded
+              parts and new URLs for missing parts, enabling resume. Incomplete uploads purged after{" "}
+              {PENDING_UPLOAD_TTL_HOURS}h; abort with <C>DELETE /files/{"{id}"}/upload</C> to
+              release quota. Handled automatically by SDK <C>cd.upload()</C>.
             </>
           )}
         </p>
