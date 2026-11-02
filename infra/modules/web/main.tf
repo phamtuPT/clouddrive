@@ -53,6 +53,15 @@ resource "aws_cloudfront_distribution" "web" {
     cached_methods         = ["GET", "HEAD"]
     cache_policy_id        = data.aws_cloudfront_cache_policy.optimized.id
     compress               = true
+
+    # Có tên miền riêng: www.* và *.cloudfront.net chuyển 301 về tên miền chính (domain.tf)
+    dynamic "function_association" {
+      for_each = local.custom_domain ? [aws_cloudfront_function.canonical_host[0].arn] : []
+      content {
+        event_type   = "viewer-request"
+        function_arn = function_association.value
+      }
+    }
   }
 
   # S3 qua OAC trả 403 khi không có tệp → trả index.html để React Router xử lý đường dẫn

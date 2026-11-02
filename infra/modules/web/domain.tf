@@ -47,6 +47,36 @@ resource "aws_acm_certificate_validation" "web" {
   }
 }
 
+# Một origin duy nhất cho web: Amplify/Cognito chỉ trả người dùng về tên miền chính sau khi đăng nhập,
+# bắt đầu ở www.* rồi bị trả về tên miền chính sẽ lỗi "redirect is coming from a different origin".
+resource "aws_cloudfront_function" "canonical_host" {
+  count   = local.custom_domain ? 1 : 0
+  name    = "${var.name}-canonical-host"
+  runtime = "cloudfront-js-2.0"
+  comment = "Chuyển www.* và *.cloudfront.net về https://${var.domains[0]}"
+  publish = true
+  code    = <<-JS
+    function handler(event) {
+      var request = event.request;
+      var host = request.headers.host ? request.headers.host.value : "";
+      if (host === "${var.domains[0]}") return request;
+      var query = Object.keys(request.querystring).map(function (key) {
+        var param = request.querystring[key];
+        var values = param.multiValue ? param.multiValue : [param];
+        return values.map(function (v) { return v.value === "" ? key : key + "=" + v.value; }).join("&");
+      }).join("&");
+      return {
+        statusCode: 301,
+        statusDescription: "Moved Permanently",
+        headers: {
+          location: { value: "https://${var.domains[0]}" + request.uri + (query ? "?" + query : "") },
+          "cache-control": { value: "max-age=3600" }
+        }
+      };
+    }
+  JS
+}
+
 resource "cloudflare_dns_record" "web" {
   for_each = local.custom_domain ? toset(var.domains) : toset([])
   zone_id  = data.cloudflare_zone.web[0].zone_id
