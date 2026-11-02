@@ -71,3 +71,9 @@ variable "log_retention_days" {
   type    = number
   default = 14
 }
+
+variable "extra_web_origins" {
+  description = "Origin khác được gọi API kênh web (vd. http://localhost:5173 khi chạy web ở máy với API dev)"
+  type        = list(string)
+  default     = []
+}

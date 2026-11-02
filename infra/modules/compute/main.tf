@@ -49,7 +49,7 @@ locals {
   common_env = {
     STAGE                = var.env
     TABLE_NAME           = var.table_name
-    WEB_ORIGIN           = var.web_origin
+    WEB_ORIGIN           = join(",", distinct(concat([var.web_origin], var.extra_web_origins)))
     S3_PRIVATE_BUCKET    = var.private_bucket_name
     R2_ENABLED           = tostring(var.r2.enabled)
     R2_ACCOUNT_ID        = var.r2.account_id

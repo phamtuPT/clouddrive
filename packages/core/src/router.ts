@@ -52,8 +52,23 @@ export function parseResource(resource: string): { channel: Channel; path: strin
   return { channel: "public", path: resource };
 }
 
-function corsHeaders(channel: Channel): Headers {
-  const origin = channel === "web" ? (optionalEnv("WEB_ORIGIN") ?? "*") : "*";
+/**
+ * Kênh web chỉ cho các origin trong WEB_ORIGIN (có thể nhiều, cách nhau dấu phẩy: tên miền chính và
+ * http://localhost:5173 khi chạy web ở máy với API dev). Origin của request nằm trong danh sách thì trả lại
+ * đúng origin đó, không thì trả origin đầu tiên (trình duyệt sẽ chặn).
+ */
+export function corsHeaders(channel: Channel, requestOrigin?: string): Headers {
+  if (channel !== "web") return { "Access-Control-Allow-Origin": "*", Vary: "Origin" };
+  const allowed = (optionalEnv("WEB_ORIGIN") ?? "*")
+    .split(",")
+    .map((o) => o.trim().replace(/\/$/, ""))
+    .filter(Boolean);
+  const origin =
+    allowed.includes("*") || !allowed.length
+      ? "*"
+      : requestOrigin && allowed.includes(requestOrigin)
+        ? requestOrigin
+        : allowed[0]!;
   return { "Access-Control-Allow-Origin": origin, Vary: "Origin" };
 }
 
@@ -87,7 +102,8 @@ export function createRouter(routes: Routes, opts: { resolveCaller?: CallerResol
   ): Promise<APIGatewayProxyResult> => {
     const requestId = event.requestContext?.requestId ?? context?.awsRequestId ?? "local";
     const { channel, path } = parseResource(event.resource);
-    const headers = corsHeaders(channel);
+    const requestOrigin = event.headers?.origin ?? event.headers?.Origin;
+    const headers = corsHeaders(channel, requestOrigin);
     if (context) logger.addContext(context);
     logger.appendKeys({ requestId, channel });
 

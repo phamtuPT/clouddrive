@@ -72,7 +72,9 @@ module "compute" {
   queue_urls          = module.queues.queue_urls
   queue_arns          = module.queues.queue_arns
   web_origin          = module.web.url
-  log_level           = var.log_level
+  # Callback phụ của Cognito (vd. http://localhost:5173/) cũng là origin được gọi API
+  extra_web_origins = [for url in var.extra_callback_urls : regex("^https?://[^/]+", url)]
+  log_level         = var.log_level
 
   r2 = {
     enabled           = local.r2_enabled

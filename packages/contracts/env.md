@@ -7,7 +7,7 @@ Terraform (`infra/modules/compute`) đặt các biến này cho từng hàm Lamb
 | ------------------------- | ------------------------------------------- | ----------------------------------------------------------------------- |
 | `STAGE`                   | tất cả                                      | `dev` hoặc `prod`                                                       |
 | `TABLE_NAME`              | tất cả                                      | Bảng DynamoDB `clouddrive-{env}`                                        |
-| `WEB_ORIGIN`              | API                                         | Origin của web (CloudFront) cho header CORS kênh `web`                  |
+| `WEB_ORIGIN`              | API                                         | Origin của web cho CORS kênh `web`; nhiều origin cách nhau dấu phẩy     |
 | `S3_PRIVATE_BUCKET`       | transfer, shares, trash, purge-job, workers | Bucket S3 tệp riêng tư                                                  |
 | `R2_ENABLED`              | transfer, shares, trash, purge-job, workers | `false` thì tệp công khai tạm lưu trên S3                               |
 | `R2_ACCOUNT_ID`           | như trên                                    | Cloudflare account id (dựng endpoint R2)                                |

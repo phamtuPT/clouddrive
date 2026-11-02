@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { AppError, notImplemented } from "../src/errors";
-import { createRouter, parseResource, reply } from "../src/router";
+import { corsHeaders, createRouter, parseResource, reply } from "../src/router";
 import { apiEvent } from "../src/testing";
 
 const resolveCaller = async (_e: unknown, channel: string) =>
@@ -83,5 +83,26 @@ describe("createRouter", () => {
   it("kênh public không có người gọi", async () => {
     const res = await router(apiEvent({ method: "GET", resource: "/v1/public/shares/{id}" }));
     expect(body(res).data).toEqual({ caller: null });
+  });
+});
+
+describe("corsHeaders", () => {
+  afterEach(() => vi.unstubAllEnvs());
+  const allow = (channel: "web" | "ext" | "public", origin?: string) =>
+    corsHeaders(channel, origin)["Access-Control-Allow-Origin"];
+
+  it("kênh web: trả lại đúng origin nếu nằm trong WEB_ORIGIN (tên miền + localhost)", () => {
+    vi.stubEnv("WEB_ORIGIN", "https://dev.clouddrive.io.vn,http://localhost:5173/");
+    expect(allow("web", "http://localhost:5173")).toBe("http://localhost:5173");
+    expect(allow("web", "https://dev.clouddrive.io.vn")).toBe("https://dev.clouddrive.io.vn");
+    // origin lạ: trả origin chính để trình duyệt chặn
+    expect(allow("web", "https://evil.example")).toBe("https://dev.clouddrive.io.vn");
+    expect(allow("web")).toBe("https://dev.clouddrive.io.vn");
+  });
+
+  it("kênh ext/public luôn là *; chưa cấu hình WEB_ORIGIN thì web cũng là *", () => {
+    expect(allow("ext", "https://x.example")).toBe("*");
+    expect(allow("public")).toBe("*");
+    expect(allow("web", "http://localhost:5173")).toBe("*");
   });
 });
