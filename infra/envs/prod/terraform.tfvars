@@ -3,9 +3,8 @@ env          = "prod"
 aws_region   = "ap-southeast-1"
 protect_data = true
 
-# Tạm tắt CloudFront như dev: AWS báo account phải được Support xác minh mới tạo được.
-# Khi AWS duyệt, đổi thành true rồi chạy lại Deploy prod — web sẽ có URL https://dxxxx.cloudfront.net.
-web_cdn_enabled = false
+# CloudFront: AWS Support đã xác minh account ngày 31/10/2026 (case 179311465300250).
+web_cdn_enabled = true
 
 # Dùng chung OAuth client với dev. Sau lần apply đầu, thêm redirect URI của prod
 # (https://<output cognito_domain>/oauth2/idpresponse) vào client đó trên Google Cloud.
