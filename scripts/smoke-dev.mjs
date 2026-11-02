@@ -279,7 +279,14 @@ async function scenarioStorage() {
     `${restored.status} ${restored.code ?? ""}`,
   );
   check("khôi phục → tệp về r2-public", Boolean(await settledAt(pic.id, "r2-public")));
-  check("khôi phục → link R2 mở lại", (await httpStatus(publicUrl)) === 200);
+  // Link mới app trả về (?v= đổi sau khi khôi phục); link cũ có thể còn trúng bản 404 CDN lưu vài phút
+  const reopened = (await api("nodes", "GET", "/nodes/{id}", { params: { id: pic.id } })).data
+    ?.publicUrl;
+  check(
+    "khôi phục → link R2 mới mở được ngay",
+    Boolean(reopened) && reopened !== publicUrl && (await httpStatus(reopened)) === 200,
+    reopened ?? "null",
+  );
 
   // Đổi chế độ: công khai → riêng tư; link R2 tắt, link chia sẻ vẫn tải được
   const share = await api("shares", "POST", "/files/{id}/shares", {

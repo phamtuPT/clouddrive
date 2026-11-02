@@ -20,7 +20,7 @@ import {
   type NodeItem,
 } from "@clouddrive/core";
 import { getAdapter } from "@clouddrive/storage";
-import { present } from "../../domain/files";
+import { present, publicLink } from "../../domain/files";
 
 const create = z.object({
   expiresIn: z.enum(["1h", "1d", "7d"]).nullable(),
@@ -236,7 +236,7 @@ export const handler = createRouter({
     const adapter = getAdapter(item.location!);
     return {
       url:
-        adapter.publicUrl(item.storageKey!) ??
+        publicLink(item, item.storageKey!) ??
         (await adapter.presignGet(item.storageKey!, { expiresIn: 300, downloadName: item.name })),
       expiresAt: new Date(Date.now() + 300000).toISOString(),
     };

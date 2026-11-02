@@ -23,6 +23,19 @@ const THUMBNAIL_TYPES = ["image/jpeg", "image/png", "image/webp"] as const;
 type ThumbnailType = (typeof THUMBNAIL_TYPES)[number];
 
 /**
+ * Link công khai kèm ?v=<lần cập nhật> của node. CDN của tên miền riêng (files.*) tự lưu cả câu trả lời
+ * 404 trong vài phút (R2 không cho gắn Cache-Control vào 404): vào thùng rác rồi khôi phục thì link cũ
+ * vẫn 404 một lúc. Mỗi lần chuyển kho / khôi phục updatedAt đổi nên link mới không trúng bản 404 cũ.
+ */
+export function publicLink(item: NodeItem, key: string): string | null {
+  if (!item.location) return null;
+  const url = getAdapter(item.location).publicUrl(key);
+  if (!url) return null;
+  const version = Math.floor(Date.parse(item.updatedAt) / 1000);
+  return Number.isFinite(version) ? `${url}?v=${version}` : url;
+}
+
+/**
  * Node cho client, kèm publicUrl (tệp công khai đã sẵn sàng, nằm ở R2 public) và thumbnailUrl
  * (link công khai nếu kho public, không thì presigned). Đang chuyển kho thì chưa có URL nào.
  */
@@ -32,9 +45,9 @@ export async function present(item: NodeItem): Promise<Node> {
     return { ...node, publicUrl: null, thumbnailUrl: null };
   const adapter = getAdapter(item.location);
   const publicUrl =
-    item.status === "ready" && item.storageKey ? adapter.publicUrl(item.storageKey) : null;
+    item.status === "ready" && item.storageKey ? publicLink(item, item.storageKey) : null;
   const thumbnailUrl = item.thumbnailKey
-    ? (adapter.publicUrl(item.thumbnailKey) ??
+    ? (publicLink(item, item.thumbnailKey) ??
       (await adapter.presignGet(item.thumbnailKey, { expiresIn: THUMBNAIL_URL_TTL_SECONDS })))
     : null;
   return { ...node, publicUrl, thumbnailUrl };

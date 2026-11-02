@@ -17,7 +17,7 @@ import {
   type NodeItem,
 } from "@clouddrive/core";
 import { PUBLIC_CACHE_CONTROL, getAdapter, locationFor, objectKeys } from "@clouddrive/storage";
-import { present, requestThumbnail } from "../../domain/files";
+import { present, publicLink, requestThumbnail } from "../../domain/files";
 
 const request = z.object({
   name: z.string().trim().min(1).max(255),
@@ -193,7 +193,7 @@ export const handler = createRouter({
     if (item.moving) throw new AppError("NODE_BUSY", "Tệp đang được chuyển kho");
     if (!item.storageKey || !item.location) throw new AppError("NOT_FOUND", "Tệp chưa sẵn sàng");
     const url =
-      getAdapter(item.location).publicUrl(item.storageKey) ??
+      publicLink(item, item.storageKey) ??
       (await getAdapter(item.location).presignGet(item.storageKey, {
         expiresIn: 300,
         // xem trực tiếp (?inline=true): không gắn Content-Disposition attachment để PDF/ảnh hiện trong trình duyệt

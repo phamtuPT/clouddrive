@@ -443,8 +443,8 @@ describe("worker: thumbnail và chuyển kho", () => {
     const key = `f/${id}/pic.png`;
     table.get(`${keys.userPk(USER)}|${keys.nodeSk(id)}`)!.thumbnailKey = `t/${id}.webp`;
     const { data } = await call(nodes, "GET", "/nodes/{id}", { params: { id } });
-    expect(data.publicUrl).toBe(`https://pub/${key}`);
-    expect(data.thumbnailUrl).toBe(`https://pub/t/${id}.webp`);
+    expect(data.publicUrl).toMatch(new RegExp(`^https://pub/${key}\\?v=\\d+$`));
+    expect(data.thumbnailUrl).toMatch(new RegExp(`^https://pub/t/${id}\\.webp\\?v=\\d+$`));
     const priv = await readyFile("p.png", null, 10);
     table.get(`${keys.userPk(USER)}|${keys.nodeSk(priv)}`)!.thumbnailKey = `t/${priv}.webp`;
     const res = await call(nodes, "GET", "/nodes/{id}", { params: { id: priv } });
@@ -472,6 +472,16 @@ describe("worker: thumbnail và chuyển kho", () => {
     expect(moves()).toEqual([
       { nodeId: pub, from: "r2-trash", to: "r2-public", reason: "RESTORE" },
     ]);
+  });
+
+  it("link công khai đổi phiên bản sau khi chuyển kho, để CDN không trả 404 đã lưu", async () => {
+    const id = await readyFile("v.png", null, 10, "public");
+    const before = (await call(nodes, "GET", "/nodes/{id}", { params: { id } })).data.publicUrl;
+    // Worker chuyển xong (vào thùng rác rồi khôi phục): updatedAt mới
+    Object.assign(node(id)!, { updatedAt: new Date(Date.now() + 5000).toISOString() });
+    const after = (await call(nodes, "GET", "/nodes/{id}", { params: { id } })).data.publicUrl;
+    expect(after).not.toBe(before);
+    expect(after.split("?")[0]).toBe(before.split("?")[0]);
   });
 
   it("xoá tệp công khai đơn lẻ thì trả moving = true", async () => {
