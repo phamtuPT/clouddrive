@@ -3,6 +3,7 @@ import {
   AbortMultipartUploadCommand,
   CompleteMultipartUploadCommand,
   CopyObjectCommand,
+  CreateMultipartUploadCommand,
   HeadObjectCommand,
   ListPartsCommand,
   PutObjectCommand,
@@ -11,6 +12,7 @@ import {
 import { GetParameterCommand, SSMClient } from "@aws-sdk/client-ssm";
 import { mockClient } from "aws-sdk-client-mock";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { PUBLIC_CACHE_CONTROL } from "../src/adapter";
 import {
   attachmentDisposition,
   createR2Adapter,
@@ -73,6 +75,28 @@ describe("presigned URL", () => {
     expect(url.searchParams.get("X-Amz-Expires")).toBe("3600");
     expect(url.searchParams.get("X-Amz-SignedHeaders")).toContain("content-type");
     expect(url.search.toLowerCase()).not.toContain("checksum");
+  });
+
+  it("bucket công khai ký Cache-Control để CDN không giữ tệp đã gỡ; bucket trash thì không", async () => {
+    const pub = new URL(
+      await adapter().presignPut("f/n1/a.png", { contentType: "image/png", expiresIn: 60 }),
+    );
+    expect(pub.searchParams.get("X-Amz-SignedHeaders")).toContain("cache-control");
+    const trash = new URL(
+      await adapter("r2-trash").presignPut("f/n1/a.png", {
+        contentType: "image/png",
+        expiresIn: 60,
+      }),
+    );
+    expect(trash.searchParams.get("X-Amz-SignedHeaders")).not.toContain("cache-control");
+  });
+
+  it("multipart vào bucket công khai cũng gắn Cache-Control", async () => {
+    s3.on(CreateMultipartUploadCommand).resolves({ UploadId: "u1" });
+    await adapter().createMultipart("f/n1/big.bin", "application/octet-stream");
+    expect(s3.commandCalls(CreateMultipartUploadCommand)[0]!.args[0].input.CacheControl).toBe(
+      PUBLIC_CACHE_CONTROL,
+    );
   });
 
   it("presignPut ký thêm Content-Disposition khi có", async () => {

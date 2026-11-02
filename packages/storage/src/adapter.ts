@@ -5,6 +5,13 @@ import type { Location } from "@clouddrive/contracts";
 
 export type { Location };
 
+/**
+ * Cache-Control cho mọi đối tượng trong bucket R2 công khai. Tên miền riêng (files.*) đi qua CDN của
+ * Cloudflare: không có header này thì bản sao ở edge còn tải được sau khi tệp vào thùng rác / đổi sang
+ * riêng tư. "no-cache" vẫn cho edge giữ bản sao nhưng buộc hỏi lại R2 mỗi lần (tệp đã gỡ → 404 ngay).
+ */
+export const PUBLIC_CACHE_CONTROL = "public, no-cache";
+
 export type PresignPutOptions = {
   contentType: string;
   /** Ký thêm Content-Disposition (tệp HTML/SVG/JS công khai). */

@@ -16,7 +16,7 @@ import {
   keys,
   type NodeItem,
 } from "@clouddrive/core";
-import { getAdapter, locationFor, objectKeys } from "@clouddrive/storage";
+import { PUBLIC_CACHE_CONTROL, getAdapter, locationFor, objectKeys } from "@clouddrive/storage";
 import { present, requestThumbnail } from "../../domain/files";
 
 const request = z.object({
@@ -85,7 +85,11 @@ export const handler = createRouter({
         fileId: id,
         mode: "single" as const,
         url: await adapter.presignPut(key, { contentType: body.mimeType, expiresIn: 900 }),
-        headers: { "Content-Type": body.mimeType },
+        // Bucket công khai: Cache-Control đã được ký vào URL nên client phải gửi đúng header này
+        headers: {
+          "Content-Type": body.mimeType,
+          ...(location === "r2-public" ? { "Cache-Control": PUBLIC_CACHE_CONTROL } : {}),
+        },
         expiresAt: expires(),
       };
     }

@@ -19,7 +19,7 @@ import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { PART_SIZE } from "@clouddrive/contracts";
 import { env } from "@clouddrive/core";
-import type { PartInfo, StorageAdapter } from "./adapter";
+import { PUBLIC_CACHE_CONTROL, type PartInfo, type StorageAdapter } from "./adapter";
 
 export type R2AdapterOptions = {
   location: "r2-public" | "r2-trash";
@@ -96,6 +96,9 @@ export function createR2Adapter(opts: R2AdapterOptions): StorageAdapter {
     responseChecksumValidation: "WHEN_REQUIRED",
   });
 
+  /** Đối tượng công khai phải được CDN hỏi lại R2 mỗi lần (xem PUBLIC_CACHE_CONTROL). */
+  const cacheControl = location === "r2-public" ? PUBLIC_CACHE_CONTROL : undefined;
+
   /** Bucket R2 ứng với một nơi lưu (copyFrom giữa public ↔ trash). */
   const bucketOf = (loc: "r2-public" | "r2-trash") =>
     loc === location ? bucket : env(loc === "r2-public" ? "R2_PUBLIC_BUCKET" : "R2_TRASH_BUCKET");
@@ -111,14 +114,26 @@ export function createR2Adapter(opts: R2AdapterOptions): StorageAdapter {
           Key: key,
           ContentType: contentType,
           ContentDisposition: contentDisposition,
+          CacheControl: cacheControl,
         }),
         // Mặc định SDK không ký Content-Type; ký vào để client không đổi được loại tệp (mục 4.2).
-        { expiresIn, signableHeaders: new Set(["content-type"]) },
+        // Bucket công khai ký thêm Cache-Control: client phải gửi đúng header API trả về.
+        {
+          expiresIn,
+          signableHeaders: new Set(
+            cacheControl ? ["content-type", "cache-control"] : ["content-type"],
+          ),
+        },
       ),
 
     createMultipart: async (key, contentType) => {
       const { UploadId } = await client.send(
-        new CreateMultipartUploadCommand({ Bucket: bucket, Key: key, ContentType: contentType }),
+        new CreateMultipartUploadCommand({
+          Bucket: bucket,
+          Key: key,
+          ContentType: contentType,
+          CacheControl: cacheControl,
+        }),
       );
       if (!UploadId) throw new Error(`R2 không trả UploadId cho ${key}`);
       return UploadId;
@@ -222,6 +237,7 @@ export function createR2Adapter(opts: R2AdapterOptions): StorageAdapter {
           Key: key,
           Body: body,
           ContentType: contentType,
+          CacheControl: cacheControl,
           // Worker chuyển kho ghi thẳng vào bucket public nên phải tự thêm header này
           ContentDisposition:
             location === "r2-public" && forcesAttachment(contentType) ? "attachment" : undefined,
