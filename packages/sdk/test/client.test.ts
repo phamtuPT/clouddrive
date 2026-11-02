@@ -128,6 +128,24 @@ describe("CloudDrive SDK Client", () => {
     });
   });
 
+  it("thư mục không tồn tại: trả rỗng, không liệt kê nhầm thư mục gốc", async () => {
+    const calls: string[] = [];
+    const fakeFetch: typeof fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+      calls.push(`${init?.method || "GET"} ${url.toString()}`);
+      return new Response(JSON.stringify({ success: true, data: { folderId: null } }), {
+        status: 200,
+      });
+    }) as typeof fetch;
+    const cd = new CloudDrive({
+      apiKey: "cd_live_test",
+      baseUrl: "https://api.test/ext/v1",
+      fetch: fakeFetch,
+    });
+    expect(await cd.list("/khong-co")).toEqual([]);
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toContain("/folders/resolve");
+  });
+
   describe("delete()", () => {
     it("gửi yêu cầu DELETE /nodes/:id và trả về true", async () => {
       let deletedId = "";

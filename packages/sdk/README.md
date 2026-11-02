@@ -129,6 +129,19 @@ console.log("Link tải:", downloadUrl);
 
 ---
 
+## App demo
+
+`examples/demo-app/index.html` là trang thử nhanh mọi hàm của SDK (liệt kê, tải lên có tiến độ và huỷ,
+chia sẻ, lấy link, xoá) với API key của bạn, kèm nhật ký từng lần gọi:
+
+```bash
+pnpm --filter clouddrive-sdk build
+python -m http.server 5180 --directory packages/sdk
+```
+
+Mở `http://localhost:5180/examples/demo-app/`, dán API key, chọn môi trường (prod / dev) rồi bấm Kết nối.
+Key chỉ giữ trong tab đó (sessionStorage).
+
 ## Xử lý lỗi (Error Handling)
 
 Mọi lỗi trả về từ API đều được đóng gói vào đối tượng `CloudDriveError`:

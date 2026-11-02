@@ -182,6 +182,9 @@ export class CloudDrive {
         path: folder,
         create: false,
       });
+      // Thư mục không tồn tại: trả rỗng. (folderId null nghĩa là "không thấy", không phải thư mục gốc —
+      // trước đây SDK liệt kê nhầm toàn bộ thư mục gốc.)
+      if (!folderRes.folderId) return [];
       parentId = folderRes.folderId;
     }
 

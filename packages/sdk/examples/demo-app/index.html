@@ -1,0 +1,494 @@
+<!doctype html>
+<html lang="vi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CloudDrive SDK Demo</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0d0d'/%3E%3Cpath d='M41 42H27a11 11 0 1 1 10.5-14h2.5a7 7 0 1 1 0 14Z' fill='none' stroke='%23fff' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #0d0d0d;
+        --surface: #151515;
+        --muted: #1f1f1f;
+        --line: #2a2a2a;
+        --ink: #efefef;
+        --ink-2: #a6a6a6;
+        --ink-3: #6b6b6b;
+        --ok: #30a46c;
+        --err: #e5484d;
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font:
+          14px/1.5 system-ui,
+          -apple-system,
+          "Segoe UI",
+          sans-serif;
+      }
+      main {
+        max-width: 960px;
+        margin: 0 auto;
+        padding: 32px 16px 64px;
+      }
+      h1 {
+        margin: 0 0 4px;
+        font-size: 24px;
+      }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 15px;
+      }
+      .sub {
+        color: var(--ink-3);
+        margin: 0 0 24px;
+      }
+      section {
+        border: 1px solid var(--line);
+        background: var(--surface);
+        padding: 16px;
+        margin-bottom: 16px;
+      }
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        align-items: end;
+      }
+      label {
+        display: flex;
+        flex-direction: column;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--ink-2);
+      }
+      input,
+      select,
+      button {
+        font: inherit;
+        color: var(--ink);
+        background: var(--muted);
+        border: 1px solid var(--line);
+        padding: 7px 10px;
+      }
+      input:focus,
+      select:focus {
+        outline: 1px solid var(--ink-2);
+      }
+      button {
+        cursor: pointer;
+        background: var(--ink);
+        color: var(--bg);
+        border-color: var(--ink);
+        font-weight: 600;
+      }
+      button.ghost {
+        background: transparent;
+        color: var(--ink);
+        border-color: var(--line);
+        font-weight: 500;
+      }
+      button:disabled {
+        opacity: 0.4;
+        cursor: not-allowed;
+      }
+      .grow {
+        flex: 1 1 220px;
+      }
+      table {
+        width: 100%;
+        border-collapse: collapse;
+      }
+      th,
+      td {
+        text-align: left;
+        padding: 8px 6px;
+        border-bottom: 1px solid var(--line);
+        vertical-align: middle;
+      }
+      th {
+        font-size: 11px;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--ink-3);
+      }
+      td.actions {
+        text-align: right;
+        white-space: nowrap;
+      }
+      td.actions button {
+        padding: 4px 8px;
+        font-size: 12px;
+      }
+      .tag {
+        font-size: 11px;
+        border: 1px solid var(--line);
+        padding: 1px 6px;
+        color: var(--ink-2);
+      }
+      progress {
+        width: 100%;
+        height: 6px;
+        accent-color: var(--ink);
+      }
+      #status {
+        font-size: 12px;
+        color: var(--ink-3);
+      }
+      #status.ok {
+        color: var(--ok);
+      }
+      #status.err {
+        color: var(--err);
+      }
+      #log {
+        height: 220px;
+        overflow: auto;
+        margin: 0;
+        font:
+          12px/1.6 ui-monospace,
+          Consolas,
+          monospace;
+        color: var(--ink-2);
+        white-space: pre-wrap;
+      }
+      #log .err {
+        color: var(--err);
+      }
+      #log .ok {
+        color: var(--ok);
+      }
+      a {
+        color: var(--ink);
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--ink-3);
+        margin: 8px 0 0;
+      }
+      .empty {
+        color: var(--ink-3);
+        padding: 16px 6px;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <h1>CloudDrive SDK Demo</h1>
+      <p class="sub">
+        Thử nhanh <code>clouddrive-sdk</code> với API key của bạn: liệt kê, tải lên, tạo link chia
+        sẻ, lấy link tải, xoá.
+      </p>
+
+      <!-- 1. Kết nối -->
+      <section>
+        <h2>1. Kết nối</h2>
+        <div class="row">
+          <label class="grow">
+            API key
+            <input id="apiKey" type="password" autocomplete="off" placeholder="cd_live_..." />
+          </label>
+          <label>
+            Môi trường
+            <select id="env">
+              <option
+                value="https://9l01mf68x5.execute-api.ap-southeast-1.amazonaws.com/prod/ext/v1"
+              >
+                prod (clouddrive.io.vn)
+              </option>
+              <option
+                value="https://obvfmdr020.execute-api.ap-southeast-1.amazonaws.com/dev/ext/v1"
+              >
+                dev (dev.clouddrive.io.vn)
+              </option>
+            </select>
+          </label>
+          <label>
+            Thư mục
+            <input id="folder" value="/sdk-demo" />
+          </label>
+          <button id="connect">Kết nối</button>
+        </div>
+        <p class="hint">
+          Key chỉ giữ trong tab này (sessionStorage), không gửi đi đâu ngoài API CloudDrive. Đừng
+          nhúng API key vào trang công khai: ai xem mã nguồn cũng lấy được.
+        </p>
+        <p id="status">Chưa kết nối</p>
+      </section>
+
+      <!-- 2. Tải lên -->
+      <section>
+        <h2>2. Tải lên</h2>
+        <div class="row">
+          <label class="grow">
+            Tệp
+            <input id="file" type="file" multiple />
+          </label>
+          <label>
+            Chế độ
+            <select id="visibility">
+              <option value="private">Riêng tư (S3)</option>
+              <option value="public">Công khai (R2)</option>
+            </select>
+          </label>
+          <button id="upload" disabled>Tải lên</button>
+          <button id="cancel" class="ghost" disabled>Huỷ</button>
+        </div>
+        <p class="hint" id="uploadLabel"></p>
+        <progress id="progress" value="0" max="100"></progress>
+      </section>
+
+      <!-- 3. Tệp trong thư mục -->
+      <section>
+        <div class="row" style="justify-content: space-between; align-items: center">
+          <h2 style="margin: 0" id="listTitle">3. Tệp</h2>
+          <button id="refresh" class="ghost" disabled>Làm mới</button>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>Tên</th>
+              <th>Chế độ</th>
+              <th>Dung lượng</th>
+              <th>Ngày tạo</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="rows">
+            <tr>
+              <td colspan="5" class="empty">Kết nối để xem tệp</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <!-- 4. Nhật ký -->
+      <section>
+        <div class="row" style="justify-content: space-between; align-items: center">
+          <h2 style="margin: 0">4. Nhật ký gọi SDK</h2>
+          <button id="clearLog" class="ghost">Xoá nhật ký</button>
+        </div>
+        <pre id="log"></pre>
+      </section>
+    </main>
+
+    <script type="module">
+      // Bản build ESM của SDK (chạy `pnpm --filter clouddrive-sdk build` trước).
+      // Dùng trong dự án thật: import { CloudDrive, CloudDriveError } from "clouddrive-sdk";
+      import { CloudDrive, CloudDriveError } from "../../dist/index.js";
+
+      const $ = (id) => document.getElementById(id);
+      const KEY_STORAGE = "cd_sdk_demo_key";
+      let client = null;
+      let uploadAbort = null;
+
+      // ---------- tiện ích
+      const formatBytes = (n) => {
+        if (n === undefined || n === null) return "—";
+        const units = ["B", "KB", "MB", "GB"];
+        let i = 0;
+        while (n >= 1024 && i < units.length - 1) {
+          n /= 1024;
+          i += 1;
+        }
+        return `${n.toLocaleString("vi-VN", { maximumFractionDigits: 1 })} ${units[i]}`;
+      };
+      const escapeHtml = (s) =>
+        String(s).replace(
+          /[&<>"']/g,
+          (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c],
+        );
+
+      function log(message, kind = "") {
+        const line = document.createElement("div");
+        if (kind) line.className = kind;
+        line.textContent = `[${new Date().toLocaleTimeString("vi-VN")}] ${message}`;
+        $("log").prepend(line);
+      }
+      function describeError(err) {
+        if (err instanceof CloudDriveError)
+          return `${err.code} (HTTP ${err.status}): ${err.message}${err.requestId ? ` · requestId ${err.requestId}` : ""}`;
+        return err?.message ?? String(err);
+      }
+      function setStatus(text, kind = "") {
+        $("status").textContent = text;
+        $("status").className = kind;
+      }
+      /** Gọi một hàm SDK, ghi nhật ký thời gian và lỗi */
+      async function run(label, fn) {
+        const started = performance.now();
+        log(`→ ${label}`);
+        try {
+          const result = await fn();
+          log(`✓ ${label} (${Math.round(performance.now() - started)} ms)`, "ok");
+          return result;
+        } catch (err) {
+          log(`✗ ${label}: ${describeError(err)}`, "err");
+          throw err;
+        }
+      }
+      const folder = () => $("folder").value.trim() || "/";
+
+      // ---------- 1. Kết nối
+      try {
+        $("apiKey").value = sessionStorage.getItem(KEY_STORAGE) ?? "";
+      } catch {
+        // trình duyệt chặn storage: nhập lại mỗi lần
+      }
+
+      $("connect").addEventListener("click", async () => {
+        const apiKey = $("apiKey").value.trim();
+        if (!apiKey) return setStatus("Nhập API key trước", "err");
+        try {
+          client = new CloudDrive({ apiKey, baseUrl: $("env").value });
+          const items = await refresh();
+          try {
+            sessionStorage.setItem(KEY_STORAGE, apiKey);
+          } catch {
+            // bỏ qua
+          }
+          setStatus(`Đã kết nối · ${items.length} mục trong ${folder()}`, "ok");
+          for (const id of ["upload", "refresh"]) $(id).disabled = false;
+        } catch (err) {
+          client = null;
+          setStatus(`Kết nối thất bại: ${describeError(err)}`, "err");
+        }
+      });
+
+      // ---------- 3. Danh sách
+      async function refresh() {
+        $("listTitle").textContent = `3. Tệp trong ${folder()}`;
+        const items = await run(`list("${folder()}")`, () => client.list(folder()));
+        const rows = $("rows");
+        rows.innerHTML = "";
+        if (!items.length) {
+          rows.innerHTML = `<tr><td colspan="5" class="empty">Thư mục trống: tải tệp lên ở mục 2</td></tr>`;
+          return items;
+        }
+        for (const item of items) {
+          const tr = document.createElement("tr");
+          const isFile = item.type === "file";
+          tr.innerHTML = `
+            <td>${item.type === "folder" ? "📁 " : ""}${escapeHtml(item.name)}</td>
+            <td>${isFile ? `<span class="tag">${item.visibility === "public" ? "công khai" : "riêng tư"}</span>` : "—"}</td>
+            <td>${isFile ? formatBytes(item.sizeBytes) : "—"}</td>
+            <td>${new Date(item.createdAt).toLocaleString("vi-VN")}</td>
+            <td class="actions"></td>`;
+          const actions = tr.querySelector(".actions");
+          if (isFile) {
+            actions.append(
+              button("Mở", "ghost", () => openFile(item)),
+              button("Chia sẻ", "ghost", () => shareFile(item)),
+            );
+          }
+          actions.append(button("Xoá", "ghost", () => deleteItem(item)));
+          rows.append(tr);
+        }
+        return items;
+      }
+      function button(text, cls, onClick) {
+        const b = document.createElement("button");
+        b.textContent = text;
+        b.className = cls;
+        b.addEventListener("click", onClick);
+        return b;
+      }
+      $("refresh").addEventListener("click", () => refresh().catch(() => {}));
+
+      async function openFile(item) {
+        try {
+          const url = item.url ?? (await run(`getUrl("${item.id}")`, () => client.getUrl(item.id)));
+          log(`  link: ${url}`);
+          window.open(url, "_blank", "noopener");
+        } catch {
+          // đã ghi nhật ký
+        }
+      }
+
+      async function shareFile(item) {
+        const expiresIn = prompt(
+          'Thời hạn link: "1h", "1d", "7d" hoặc để trống = không hết hạn',
+          "1d",
+        );
+        if (expiresIn === null) return;
+        const password = prompt("Mật khẩu (để trống nếu không cần)", "") || undefined;
+        const max = prompt("Số lượt tải tối đa (để trống = không giới hạn)", "");
+        try {
+          const share = await run(`share("${item.name}")`, () =>
+            client.share(item.id, {
+              expiresIn: ["1h", "1d", "7d"].includes(expiresIn) ? expiresIn : null,
+              password,
+              maxDownloads: max ? Number(max) : undefined,
+            }),
+          );
+          log(
+            `  link chia sẻ: ${share.link}${share.expiresAt ? ` · hết hạn ${new Date(share.expiresAt).toLocaleString("vi-VN")}` : ""}`,
+            "ok",
+          );
+          await navigator.clipboard?.writeText(share.link).catch(() => {});
+          setStatus("Đã tạo link chia sẻ và sao chép vào clipboard", "ok");
+        } catch {
+          // đã ghi nhật ký
+        }
+      }
+
+      async function deleteItem(item) {
+        if (!confirm(`Chuyển "${item.name}" vào thùng rác?`)) return;
+        try {
+          await run(`delete("${item.name}")`, () => client.delete(item.id));
+          await refresh();
+        } catch {
+          // đã ghi nhật ký
+        }
+      }
+
+      // ---------- 2. Tải lên (nhiều tệp lần lượt, có tiến độ và huỷ)
+      $("upload").addEventListener("click", async () => {
+        const files = [...$("file").files];
+        if (!files.length) return setStatus("Chọn tệp để tải lên", "err");
+        const visibility = $("visibility").value;
+        uploadAbort = new AbortController();
+        $("upload").disabled = true;
+        $("cancel").disabled = false;
+        let done = 0;
+        for (const file of files) {
+          $("uploadLabel").textContent = `Đang tải ${file.name} (${formatBytes(file.size)})…`;
+          $("progress").value = 0;
+          try {
+            const result = await run(`upload("${file.name}", ${visibility})`, () =>
+              client.upload(file, {
+                folder: folder(),
+                visibility,
+                onProgress: (p) => ($("progress").value = p),
+                signal: uploadAbort.signal,
+              }),
+            );
+            done += 1;
+            if (result.url) log(`  link công khai: ${result.url}`);
+          } catch {
+            if (uploadAbort.signal.aborted) break;
+          }
+        }
+        $("uploadLabel").textContent = `Xong ${done}/${files.length} tệp`;
+        $("upload").disabled = false;
+        $("cancel").disabled = true;
+        $("file").value = "";
+        await refresh().catch(() => {});
+      });
+      $("cancel").addEventListener("click", () => {
+        uploadAbort?.abort();
+        log("Đã huỷ tải lên", "err");
+      });
+
+      $("clearLog").addEventListener("click", () => ($("log").innerHTML = ""));
+    </script>
+  </body>
+</html>
