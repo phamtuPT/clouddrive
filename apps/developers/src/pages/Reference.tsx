@@ -63,6 +63,96 @@ const NOTES: Record<string, { vi: string; en: string }> = {
   },
 };
 
+/** Tiêu đề/hướng dẫn tóm tắt của từng HTTP method theo ngôn ngữ */
+export const OPERATION_SUMMARIES: Record<string, { vi: string; en: string }> = {
+  listNodes: {
+    vi: "Liệt kê con của một thư mục (thư mục trước, theo tên)",
+    en: "List contents of a folder (folders first, sorted by name)",
+  },
+  getNode: {
+    vi: "Chi tiết node kèm breadcrumb",
+    en: "Get node details with breadcrumb trail",
+  },
+  deleteNode: {
+    vi: "Đưa vào thùng rác",
+    en: "Move to trash",
+  },
+  resolveFolder: {
+    vi: "Đổi đường dẫn /a/b thành folderId (tự tạo nếu create=true)",
+    en: "Resolve path /a/b to folderId (auto-create if create=true)",
+  },
+  createUploadUrl: {
+    vi: "Giữ chỗ quota, tạo node pending, trả URL single hoặc multipart",
+    en: "Reserve quota, create pending node, return single or multipart upload URL",
+  },
+  signUploadParts: {
+    vi: "Liệt kê phần đã lên và ký lại URL cho phần còn thiếu",
+    en: "List uploaded parts and re-sign URLs for missing parts",
+  },
+  abortUpload: {
+    vi: "Huỷ upload dở, trả lại quota đã giữ",
+    en: "Abort incomplete upload and release reserved quota",
+  },
+  completeUpload: {
+    vi: "Hoàn tất upload (idempotent)",
+    en: "Complete upload (idempotent)",
+  },
+  getDownloadUrl: {
+    vi: "Presigned URL tải xuống (5 phút)",
+    en: "Presigned download URL (valid for 5 minutes)",
+  },
+  createShare: {
+    vi: "Tạo link chia sẻ",
+    en: "Create share link",
+  },
+  getUsage: {
+    vi: "Dung lượng đã dùng",
+    en: "Account storage usage",
+  },
+};
+
+const PARAM_DESCRIPTIONS: Record<string, { vi: string; en: string }> = {
+  parentId: {
+    vi: "Bỏ trống = thư mục gốc",
+    en: "Leave blank for root folder",
+  },
+  inline: {
+    vi: "true = xem trực tiếp trên trình duyệt (không ép tải về)",
+    en: "true = view directly in browser without downloading",
+  },
+  partNumbers: {
+    vi: "Bỏ trống = ký lại mọi phần còn thiếu",
+    en: "Leave blank to re-sign all missing parts",
+  },
+};
+
+const FIELD_DESCRIPTIONS: Record<string, { vi: string; en: string }> = {
+  headers: {
+    vi: "Client phải gửi nguyên các header này (Content-Type, có thể kèm Content-Disposition)",
+    en: "Client must include these exact headers (Content-Type, optionally Content-Disposition)",
+  },
+  partSize: {
+    vi: "Cố định 10 MB (PART_SIZE)",
+    en: "Fixed at 10 MB (PART_SIZE)",
+  },
+  moving: {
+    vi: 'true khi đang chuyển kho → hiện "Đang chuyển"',
+    en: "true while storage migration is in progress",
+  },
+  publicUrl: {
+    vi: "Chỉ có khi public và ready",
+    en: "Only available when public and ready",
+  },
+  folderId: {
+    vi: "null = thư mục gốc",
+    en: "null = root directory",
+  },
+  expiresIn: {
+    vi: "null = không hạn",
+    en: "null = no expiration",
+  },
+};
+
 // Kiểu viền theo phương thức (giao diện đơn sắc): GET viền mảnh, POST nền đặc, DELETE viền nét đứt
 function MethodBadge({ method }: { method: string }) {
   const style =
@@ -81,19 +171,23 @@ function MethodBadge({ method }: { method: string }) {
 }
 
 function FieldTable({ fields }: { fields: ExtField[] }) {
+  const { lang } = useI18n();
   return (
     <table className="w-full text-left text-xs">
       <tbody className="divide-y divide-line">
-        {fields.map((f) => (
-          <tr key={f.name}>
-            <td className="py-1.5 pr-3 align-top font-mono text-ink">
-              {f.name}
-              {f.required && <span className="text-ink-3">*</span>}
-            </td>
-            <td className="py-1.5 pr-3 align-top font-mono text-ink-3">{f.type}</td>
-            <td className="py-1.5 align-top text-ink-2">{f.description}</td>
-          </tr>
-        ))}
+        {fields.map((f) => {
+          const desc = FIELD_DESCRIPTIONS[f.name]?.[lang] ?? f.description;
+          return (
+            <tr key={f.name}>
+              <td className="py-1.5 pr-3 align-top font-mono text-ink">
+                {f.name}
+                {f.required && <span className="text-ink-3">*</span>}
+              </td>
+              <td className="py-1.5 pr-3 align-top font-mono text-ink-3">{f.type}</td>
+              <td className="py-1.5 align-top text-ink-2">{desc}</td>
+            </tr>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -191,6 +285,7 @@ function Endpoint({ op, apiKey }: { op: ExtOperation; apiKey: string }) {
       : []),
   ].join(" \\\n");
 
+  const summary = OPERATION_SUMMARIES[op.operationId]?.[lang] ?? op.summary;
   const note = NOTES[op.operationId]?.[lang] ?? NOTES[op.operationId]?.vi ?? op.description;
 
   return (
@@ -198,7 +293,7 @@ function Endpoint({ op, apiKey }: { op: ExtOperation; apiKey: string }) {
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2.5 p-4 select-none hover:bg-muted">
         <MethodBadge method={op.method} />
         <span className="font-mono text-sm font-medium text-ink">/ext/v1{op.path}</span>
-        <span className="min-w-0 flex-1 text-sm text-ink-2">{op.summary}</span>
+        <span className="min-w-0 flex-1 text-sm text-ink-2">{summary}</span>
         <Icon
           name="chevronRight"
           size={14}
@@ -213,23 +308,26 @@ function Endpoint({ op, apiKey }: { op: ExtOperation; apiKey: string }) {
           <div>
             <h4 className="label">{lang === "vi" ? "Tham số" : "Parameters"}</h4>
             <div className="grid gap-2 sm:grid-cols-2">
-              {op.params.map((p) => (
-                <label key={p.name} className="block text-xs">
-                  <span className="font-mono text-ink">
-                    {p.name}
-                    {p.required && "*"}
-                  </span>{" "}
-                  <span className="text-ink-3">
-                    ({p.in}, {p.type})
-                  </span>
-                  <input
-                    value={values[p.name] ?? ""}
-                    onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
-                    placeholder={p.description ?? (p.name === "id" ? "fil_… / fld_…" : "")}
-                    className="field mt-1 w-full font-mono text-xs"
-                  />
-                </label>
-              ))}
+              {op.params.map((p) => {
+                const desc = PARAM_DESCRIPTIONS[p.name]?.[lang] ?? p.description;
+                return (
+                  <label key={p.name} className="block text-xs">
+                    <span className="font-mono text-ink">
+                      {p.name}
+                      {p.required && "*"}
+                    </span>{" "}
+                    <span className="text-ink-3">
+                      ({p.in}, {p.type})
+                    </span>
+                    <input
+                      value={values[p.name] ?? ""}
+                      onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
+                      placeholder={desc ?? (p.name === "id" ? "fil_… / fld_…" : "")}
+                      className="field mt-1 w-full font-mono text-xs"
+                    />
+                  </label>
+                );
+              })}
             </div>
           </div>
         )}
