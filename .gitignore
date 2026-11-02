@@ -63,3 +63,6 @@ desktop.ini
 *.swp
 *.swo
 .claude/
+
+# Tệp đóng gói npm (pnpm pack)
+*.tgz
