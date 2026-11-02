@@ -55,6 +55,24 @@ const mockApiKeys: ApiKey[] = loadMockState<ApiKey[]>("cd_mock_keys", [
   ...(listApiKeys.data.items as ApiKey[]),
 ]);
 
+// Upload multipart giả lập (> 100 MB, phần 10 MB): lưu vào localStorage để thử được "tải lại trang rồi
+// tải tiếp". Đặt localStorage cd_mock_fail_from_part = N để giả lập mất mạng từ phần N trở đi.
+const MOCK_PART_SIZE = 10 * 1024 * 1024;
+type MockMultipart = {
+  meta: {
+    name: string;
+    parentId: string | null;
+    sizeBytes: number;
+    mimeType: string;
+    visibility: "public" | "private";
+  };
+  uploaded: number[];
+};
+const multipartState = () => loadMockState<Record<string, MockMultipart>>("cd_mock_multipart", {});
+const saveMultipart = (state: Record<string, MockMultipart>) =>
+  saveMockState("cd_mock_multipart", state);
+const partUrl = (fileId: string, n: number) => `${config.apiUrl}/mock-s3-part/${fileId}/${n}`;
+
 // Bộ nhớ tạm lưu metadata tệp đang upload
 const pendingUploads = new Map<
   string,
@@ -190,13 +208,35 @@ export const handlers = [
       visibility?: "public" | "private";
     };
     const fileId = `fil_${Date.now()}`;
-    pendingUploads.set(fileId, {
+    const meta = {
       name: body.name || "Tệp vừa tải.png",
       parentId: body.parentId ?? null,
       sizeBytes: body.sizeBytes || 1048576,
       mimeType: body.mimeType || "application/octet-stream",
-      visibility: body.visibility || "public",
-    });
+      visibility: body.visibility || ("public" as const),
+    };
+    pendingUploads.set(fileId, meta);
+    if (meta.sizeBytes > 100 * 1024 * 1024) {
+      const state = multipartState();
+      state[fileId] = { meta, uploaded: [] };
+      saveMultipart(state);
+      const partCount = Math.ceil(meta.sizeBytes / MOCK_PART_SIZE);
+      return HttpResponse.json({
+        success: true,
+        data: {
+          fileId,
+          mode: "multipart",
+          partSize: MOCK_PART_SIZE,
+          partCount,
+          parts: Array.from({ length: partCount }, (_, i) => ({
+            partNumber: i + 1,
+            url: partUrl(fileId, i + 1),
+          })),
+          headers: {},
+          expiresAt: new Date(Date.now() + 3600000).toISOString(),
+        },
+      });
+    }
     return HttpResponse.json({
       success: true,
       data: {
@@ -211,15 +251,61 @@ export const handlers = [
 
   http.put(`${config.apiUrl}/mock-s3-upload/:id`, () => HttpResponse.text("", { status: 200 })),
 
+  // Một phần multipart: ghi nhận đã lên (hoặc giả lập mất mạng theo cd_mock_fail_from_part)
+  http.put(`${config.apiUrl}/mock-s3-part/:id/:n`, ({ params }) => {
+    const n = Number(params.n);
+    const failFrom = Number(localStorage.getItem("cd_mock_fail_from_part") || "0");
+    if (failFrom && n >= failFrom) return HttpResponse.error();
+    const state = multipartState();
+    const entry = state[params.id as string];
+    if (!entry) return new HttpResponse(null, { status: 404 });
+    if (!entry.uploaded.includes(n)) entry.uploaded.push(n);
+    saveMultipart(state);
+    return new HttpResponse(null, { status: 200, headers: { ETag: `"etag-${n}"` } });
+  }),
+
+  // Liệt kê phần đã lên và ký lại phần còn thiếu (dùng khi tải tiếp)
+  http.post(api("/files/:id/parts"), ({ params }) => {
+    const fileId = params.id as string;
+    const entry = multipartState()[fileId];
+    if (!entry)
+      return HttpResponse.json(
+        { success: false, error: { code: "NOT_FOUND", message: "Không tìm thấy tệp" } },
+        { status: 404 },
+      );
+    const partCount = Math.ceil(entry.meta.sizeBytes / MOCK_PART_SIZE);
+    return HttpResponse.json({
+      success: true,
+      data: {
+        uploaded: entry.uploaded.map((n) => ({
+          partNumber: n,
+          etag: `"etag-${n}"`,
+          size: MOCK_PART_SIZE,
+        })),
+        parts: Array.from({ length: partCount }, (_, i) => i + 1)
+          .filter((n) => !entry.uploaded.includes(n))
+          .map((n) => ({ partNumber: n, url: partUrl(fileId, n) })),
+        expiresAt: new Date(Date.now() + 3600000).toISOString(),
+      },
+    });
+  }),
+
   http.post(api("/files/:id/complete"), ({ params }) => {
     const fileId = params.id as string;
-    const meta = pendingUploads.get(fileId) ?? {
-      name: "Tệp vừa tải lên.png",
-      parentId: null,
-      sizeBytes: 1048576,
-      mimeType: "image/png",
-      visibility: "public" as const,
-    };
+    const state = multipartState();
+    const multipart = state[fileId];
+    if (multipart) {
+      delete state[fileId];
+      saveMultipart(state);
+    }
+    const meta = pendingUploads.get(fileId) ??
+      multipart?.meta ?? {
+        name: "Tệp vừa tải lên.png",
+        parentId: null,
+        sizeBytes: 1048576,
+        mimeType: "image/png",
+        visibility: "public" as const,
+      };
     const newFile: Node = {
       id: fileId,
       type: "file",

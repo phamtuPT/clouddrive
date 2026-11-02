@@ -38,7 +38,7 @@ export function UploadModal({
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Lấy các hàm và danh sách tiến trình từ hook useUpload
-  const { items, startUpload, cancelUpload, removeItem } = useUpload();
+  const { items, startUpload, retryUpload, cancelUpload, removeItem } = useUpload();
 
   // Tệp thả vào trang (ngoài hộp thoại): bắt đầu tải lên ngay với chế độ đang chọn
   useEffect(() => {
@@ -205,7 +205,10 @@ export function UploadModal({
                       : "text-ink-3"
                   }`}
                 >
-                  {item.status === "uploading" && `Đang tải... ${item.progress}%`}
+                  {item.status === "uploading" &&
+                    (item.resumed
+                      ? `Đang tải tiếp phần còn thiếu... ${item.progress}%`
+                      : `Đang tải... ${item.progress}%`)}
                   {item.status === "completed" && (
                     <>
                       <Icon name="check" size={12} /> Hoàn thành
@@ -223,6 +226,10 @@ export function UploadModal({
               {item.status === "uploading" ? (
                 <button onClick={() => cancelUpload(item.id)} className="btn btn-danger btn-sm">
                   Huỷ
+                </button>
+              ) : item.status === "error" ? (
+                <button onClick={() => retryUpload(item.id)} className="btn btn-secondary btn-sm">
+                  Thử lại
                 </button>
               ) : (
                 <button

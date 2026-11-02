@@ -8,7 +8,8 @@ import {
   type UploadVisibility,
 } from "clouddrive-sdk/upload";
 // Import client gọi API và hàm unwrap bóc tách dữ liệu
-import { api, unwrap } from "../../api/client";
+import { ApiError, api, unwrap } from "../../api/client";
+import { MULTIPART_THRESHOLD, PENDING_UPLOAD_TTL_HOURS } from "@clouddrive/contracts";
 // Import kiểu đối tượng Node chuẩn
 import type { Node } from "@clouddrive/contracts";
 
@@ -23,10 +24,49 @@ export type UploadItem = {
   errorMessage?: string; // Thông báo lỗi nếu gặp sự cố
   abortController: AbortController; // Bộ điều khiển cho phép huỷ tiến trình tải
   remoteFileId?: string; // Mã fileId từ máy chủ cấp (dùng để khôi phục tải tiếp)
+  resumed?: boolean; // Đang tải tiếp phần còn thiếu của lần trước
+  parentId: string | null; // Thư mục đích (để bấm "Thử lại")
+  visibility: UploadVisibility;
+  onSuccess?: (node: Node) => void;
 };
 
 // Khoá lưu trữ danh sách tệp tải dở vào bộ nhớ trình duyệt localStorage
 const STORAGE_KEY = "clouddrive_pending_uploads";
+
+/**
+ * Tải tiếp (F4): chỉ upload multipart (> 100 MB) tải tiếp được. fileId được lưu theo "dấu vân tay" của tệp
+ * (thư mục đích, chế độ, tên, kích thước, thời điểm sửa) nên chọn lại đúng tệp đó sau khi tải lại trang
+ * hoặc mất mạng sẽ chỉ tải các phần còn thiếu. Quá 24 giờ thì máy chủ đã dọn upload dở nên bỏ bản ghi.
+ */
+type SavedUpload = { fileId: string; savedAt: number };
+const fingerprint = (file: File, parentId: string | null, visibility: UploadVisibility) =>
+  [parentId ?? "root", visibility, file.name, file.size, file.lastModified].join("|");
+
+function readSaved(): Record<string, SavedUpload> {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}") as Record<
+      string,
+      SavedUpload
+    >;
+    const cutoff = Date.now() - PENDING_UPLOAD_TTL_HOURS * 3600_000;
+    // Bỏ bản ghi quá hạn (kể cả dạng cũ chưa có savedAt)
+    return Object.fromEntries(
+      Object.entries(saved).filter(([, v]) => v?.fileId && (v.savedAt ?? 0) > cutoff),
+    );
+  } catch {
+    return {};
+  }
+}
+
+function writeSaved(update: (saved: Record<string, SavedUpload>) => void) {
+  try {
+    const saved = readSaved();
+    update(saved);
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+  } catch {
+    // Trình duyệt chặn localStorage: chỉ mất khả năng tải tiếp sau khi tải lại trang
+  }
+}
 
 /**
  * Hook tuỳ biến quản lý hàng đợi và quá trình tải lên tệp cho giao diện Web
@@ -76,13 +116,16 @@ export function useUpload() {
       file: File, // Tệp cần tải
       parentId: string | null, // Thư mục lưu trữ
       visibility: UploadVisibility, // Chế độ: công khai hay riêng tư
-      resumeFileId?: string, // Mã tệp nếu muốn tải tiếp
+      resumeFileId?: string, // Mã tệp muốn tải tiếp (mặc định: tự tìm lượt tải dở của chính tệp này)
       onSuccess?: (node: Node) => void, // Callback khi tải xong thành công
     ) => {
       // Tạo mã định danh duy nhất cho hàng đợi cục bộ
       const queueId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       // Tạo AbortController để cho phép người dùng bấm huỷ bất kỳ lúc nào
       const abortController = new AbortController();
+      const key = fingerprint(file, parentId, visibility);
+      const multipart = file.size > MULTIPART_THRESHOLD;
+      const savedId = resumeFileId ?? (multipart ? readSaved()[key]?.fileId : undefined);
 
       // Tạo mục mới trong hàng đợi
       const newItem: UploadItem = {
@@ -93,85 +136,96 @@ export function useUpload() {
         progress: 0,
         status: "uploading",
         abortController,
-        remoteFileId: resumeFileId,
+        remoteFileId: savedId,
+        resumed: Boolean(savedId),
+        parentId,
+        visibility,
+        onSuccess,
       };
 
       // Đưa mục mới vào danh sách hàng đợi trên màn hình
       setItems((prev) => [newItem, ...prev]);
+      const patch = (changes: Partial<UploadItem>) =>
+        setItems((prev) => prev.map((it) => (it.id === queueId ? { ...it, ...changes } : it)));
 
-      try {
-        // Khởi tạo bộ transport kết nối API
-        const transport = createWebTransport();
-
-        // Gọi hàm tải tệp cốt lõi
-        const completedNode = await uploadFile(file, transport, {
+      const run = (resumeId: string | undefined) =>
+        uploadFile(file, createWebTransport(), {
           parentId,
           visibility,
           name: file.name,
-          resumeFileId,
+          resumeFileId: resumeId,
           signal: abortController.signal,
           // Khi nhận được fileId từ server thì lưu vào localStorage để phòng khi F5 tải lại
           onFileIdCreated: (fileId) => {
-            try {
-              // Đọc danh sách cũ từ localStorage
-              const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-              // Lưu tệp này vào bộ nhớ tạm
-              saved[file.name] = { fileId, parentId, visibility, size: file.size };
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-            } catch {
-              // Bỏ qua lỗi nếu trình duyệt chặn localStorage
-            }
-            // Cập nhật remoteFileId vào mục hiển thị
-            setItems((prev) =>
-              prev.map((it) => (it.id === queueId ? { ...it, remoteFileId: fileId } : it)),
-            );
+            if (multipart)
+              writeSaved((saved) => {
+                saved[key] = { fileId, savedAt: Date.now() };
+              });
+            patch({ remoteFileId: fileId });
           },
           // Cập nhật phần trăm tiến độ lên màn hình
-          onProgress: (progress: UploadProgress) => {
-            setItems((prev) =>
-              prev.map((it) => (it.id === queueId ? { ...it, progress: progress.percent } : it)),
-            );
-          },
+          onProgress: (progress: UploadProgress) => patch({ progress: progress.percent }),
         });
 
-        // Xoá tệp khỏi localStorage sau khi đã hoàn tất tải lên
+      try {
+        let completedNode: Node;
         try {
-          const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
-          delete saved[file.name];
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-        } catch {
-          // Bỏ qua
+          completedNode = await run(savedId);
+        } catch (err) {
+          // Lượt tải dở không còn trên máy chủ (đã huỷ, đã xong, bị dọn sau 24 giờ): tải lại từ đầu
+          const stale =
+            Boolean(savedId) &&
+            !abortController.signal.aborted &&
+            err instanceof ApiError &&
+            (err.status === 404 || err.status === 409);
+          if (!stale) throw err;
+          writeSaved((saved) => {
+            delete saved[key];
+          });
+          patch({ resumed: false, progress: 0, remoteFileId: undefined });
+          completedNode = await run(undefined);
         }
 
-        // Cập nhật trạng thái mục này là đã hoàn thành
-        setItems((prev) =>
-          prev.map((it) =>
-            it.id === queueId ? { ...it, status: "completed", progress: 100 } : it,
-          ),
-        );
+        // Xoá tệp khỏi localStorage sau khi đã hoàn tất tải lên
+        writeSaved((saved) => {
+          delete saved[key];
+        });
+        patch({ status: "completed", progress: 100 });
 
         // Gọi hàm callback thông báo thành công cho bên ngoài
         if (onSuccess) onSuccess(completedNode);
       } catch (err: unknown) {
         // Kiểm tra xem có phải do người dùng chủ động huỷ không
         const isCancelled = abortController.signal.aborted;
-        // Cập nhật trạng thái thất bại hoặc đã huỷ lên giao diện
-        setItems((prev) =>
-          prev.map((it) =>
-            it.id === queueId
-              ? {
-                  ...it,
-                  status: isCancelled ? "cancelled" : "error",
-                  errorMessage: isCancelled
-                    ? "Đã huỷ tải lên"
-                    : (err as Error)?.message || "Lỗi tải lên",
-                }
-              : it,
-          ),
-        );
+        // Huỷ thì máy chủ đã xoá lượt tải; lỗi mạng thì giữ lại để tải tiếp
+        if (isCancelled)
+          writeSaved((saved) => {
+            delete saved[key];
+          });
+        patch({
+          status: isCancelled ? "cancelled" : "error",
+          errorMessage: isCancelled ? "Đã huỷ tải lên" : (err as Error)?.message || "Lỗi tải lên",
+        });
       }
     },
     [createWebTransport],
+  );
+
+  // Thử lại một lượt tải lỗi (vd. mất mạng): tệp multipart sẽ tải tiếp phần còn thiếu
+  const retryUpload = useCallback(
+    (queueId: string) => {
+      const target = items.find((it) => it.id === queueId);
+      if (!target) return;
+      setItems((prev) => prev.filter((it) => it.id !== queueId));
+      void startUpload(
+        target.file,
+        target.parentId,
+        target.visibility,
+        undefined,
+        target.onSuccess,
+      );
+    },
+    [items, startUpload],
   );
 
   // Hàm huỷ bỏ quá trình tải lên của một mục
@@ -196,6 +250,7 @@ export function useUpload() {
   return {
     items,
     startUpload,
+    retryUpload,
     cancelUpload,
     removeItem,
   };
