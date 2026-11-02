@@ -133,11 +133,6 @@
     @apply border-ink bg-ink text-inverse;
   }
 
-  /* Nhãn nghiêng kiểu "VOL.01 / 2026" */
-  .tag-tilt {
-    @apply inline-block -rotate-3 bg-ink px-2.5 py-1 font-display text-[11px] font-bold tracking-wider text-inverse uppercase;
-  }
-
   /* Tiêu đề mục có tiền tố "//" */
   .section-title {
     @apply flex items-center gap-2 font-display text-lg font-bold text-ink;

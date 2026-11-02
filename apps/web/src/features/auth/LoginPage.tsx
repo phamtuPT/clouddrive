@@ -248,12 +248,9 @@ export function LoginPage() {
     <div className="flex min-h-screen bg-canvas">
       {/* Cột giới thiệu bên trái (ẩn trên màn hình nhỏ), phong cách vibe.j2team.org */}
       <aside className="dot-grid relative hidden w-[52%] flex-col justify-between overflow-hidden border-r border-line p-12 lg:flex">
-        <div className="flex items-center justify-between">
-          <span className="font-display text-base font-extrabold tracking-tight text-ink">
-            CloudDrive<span className="text-ink-3">.</span>
-          </span>
-          <span className="tag-tilt">INT3319 / 2026</span>
-        </div>
+        <span className="font-display text-base font-extrabold tracking-tight text-ink">
+          CloudDrive<span className="text-ink-3">.</span>
+        </span>
 
         <div>
           <h2 className="font-display text-[clamp(3rem,6.5vw,6rem)] leading-[0.9] font-extrabold tracking-tighter text-ink">
@@ -288,9 +285,8 @@ export function LoginPage() {
           </ul>
         </div>
 
-        <p className="font-mono text-[11px] tracking-wider text-ink-3 uppercase">
-          {"// Nhóm 4 · Điện toán đám mây"}
-        </p>
+        {/* Giữ phần giữa nằm chính giữa cột (justify-between cần 3 phần tử) */}
+        <div aria-hidden="true" />
       </aside>
 
       {/* Cột biểu mẫu */}
