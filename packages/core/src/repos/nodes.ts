@@ -190,10 +190,15 @@ export async function putNode(userId: string, node: NodeItem): Promise<void> {
   );
 }
 
+/**
+ * Cập nhật các trường của node (undefined = xoá trường). `expectStatus`: chỉ ghi khi node đang ở trạng thái đó,
+ * sai thì ném ConditionalCheckFailedException — dùng để chuyển trạng thái chỉ một lần khi có request đồng thời.
+ */
 export async function updateNode(
   userId: string,
   id: string,
   updates: Partial<NodeItem>,
+  opts: { expectStatus?: NodeItem["status"] } = {},
 ): Promise<NodeItem> {
   const names: Record<string, string> = {};
   const values: Record<string, unknown> = {};
@@ -219,11 +224,16 @@ export async function updateNode(
       TableName: table(),
       Key: itemKey(userId, id),
       UpdateExpression: expressions.join(" "),
-      ExpressionAttributeNames: names,
+      ExpressionAttributeNames: opts.expectStatus ? { ...names, "#expectStatus": "status" } : names,
       // DynamoDB từ chối ExpressionAttributeValues rỗng (khi chỉ có REMOVE)
-      ExpressionAttributeValues: setClauses.length ? values : undefined,
+      ExpressionAttributeValues:
+        setClauses.length || opts.expectStatus
+          ? { ...values, ...(opts.expectStatus ? { ":expectStatus": opts.expectStatus } : {}) }
+          : undefined,
       ReturnValues: "ALL_NEW",
-      ConditionExpression: "attribute_exists(PK)",
+      ConditionExpression: opts.expectStatus
+        ? "attribute_exists(PK) AND #expectStatus = :expectStatus"
+        : "attribute_exists(PK)",
     }),
   );
   return result.Attributes as NodeItem;

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { GetCommand, PutCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import bcrypt from "bcryptjs";
 import { z } from "zod";
+import { SHARE_TTL_GRACE_DAYS } from "@clouddrive/contracts";
 import {
   AppError,
   createRouter,
@@ -49,6 +50,8 @@ type ShareItem = {
   GSI1SK: string;
   lockUntil?: string;
   failedAttempts?: number;
+  /** Epoch giây — thuộc tính TTL của bảng */
+  ttl?: number;
 };
 const shareView = (share: ShareItem) => ({
   id: share.id,
@@ -147,6 +150,10 @@ export const handler = createRouter({
       createdAt,
       GSI1PK: keys.sharesGsi1Pk(userId),
       GSI1SK: `${createdAt}#${id}`,
+      // DynamoDB tự xoá link đã hết hạn sau SHARE_TTL_GRACE_DAYS ngày (vẫn kịp báo "hết hạn" cho người nhận)
+      ...(expiresAt
+        ? { ttl: Math.floor(Date.parse(expiresAt) / 1000) + SHARE_TTL_GRACE_DAYS * 86400 }
+        : {}),
     };
     await ddb().send(new PutCommand({ TableName: tableName(), Item: share }));
     return shareView(share);

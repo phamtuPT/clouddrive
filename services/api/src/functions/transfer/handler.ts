@@ -157,7 +157,9 @@ export const handler = createRouter({
     if (!item.storageKey || !item.location)
       throw new AppError("UPLOAD_INCOMPLETE", "Upload thiếu thông tin kho");
     const adapter = getAdapter(item.location);
-    if (item.uploadId) {
+    // Đối tượng đã ghép xong (request trước đã CompleteMultipartUpload) thì bỏ qua bước ghép
+    const assembled = await adapter.head(item.storageKey);
+    if (item.uploadId && !assembled) {
       const uploaded = await adapter.listParts(item.storageKey, item.uploadId);
       const expected = Math.ceil((item.sizeBytes ?? 0) / PART_SIZE);
       if (uploaded.length < expected)
@@ -175,15 +177,40 @@ export const handler = createRouter({
         expected: item.sizeBytes,
         actual: head.size,
       });
-    await commitReservation(uid, item.reservedBytes ?? item.sizeBytes ?? 0, head.size);
-    const ready = await updateNode(uid, item.id, {
-      status: "ready",
-      reservedBytes: 0,
-      uploadId: undefined,
-      updatedAt: new Date().toISOString(),
-      GSI2PK: undefined,
-      GSI2SK: undefined,
-    });
+    // Chuyển pending → ready đúng một lần TRƯỚC khi cộng quota: hai lần bấm complete cùng lúc thì
+    // lượt thua chỉ trả node đã sẵn sàng, không cộng dung lượng lần hai.
+    let ready: NodeItem;
+    try {
+      ready = await updateNode(
+        uid,
+        item.id,
+        {
+          status: "ready",
+          reservedBytes: 0,
+          uploadId: undefined,
+          updatedAt: new Date().toISOString(),
+          GSI2PK: undefined,
+          GSI2SK: undefined,
+        },
+        { expectStatus: "pending" },
+      );
+    } catch (error) {
+      if ((error as { name?: string }).name !== "ConditionalCheckFailedException") throw error;
+      return present(await find(uid, item.id));
+    }
+    try {
+      await commitReservation(uid, item.reservedBytes ?? item.sizeBytes ?? 0, head.size);
+    } catch (error) {
+      // Không cộng được quota: trả node về pending để có thể complete lại
+      await updateNode(uid, item.id, {
+        status: "pending",
+        reservedBytes: item.reservedBytes,
+        uploadId: item.uploadId,
+        GSI2PK: item.GSI2PK,
+        GSI2SK: item.GSI2SK,
+      }).catch(() => undefined);
+      throw error;
+    }
     await requestThumbnail(uid, ready);
     return present(ready);
   },

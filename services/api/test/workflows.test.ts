@@ -332,6 +332,18 @@ describe("transfer", () => {
     expect((await call(trash, "GET", "/me/usage")).data).toMatchObject({ usedBytes: 100 });
   });
 
+  it("bấm complete hai lần cùng lúc chỉ cộng quota một lần", async () => {
+    const { data } = await call(transfer, "POST", "/files/upload-url", {
+      body: { name: "x.txt", sizeBytes: 100, mimeType: "x", parentId: null, visibility: "private" },
+    });
+    objects.set(`f/${data.fileId}/x.txt`, 100);
+    const complete = () =>
+      call(transfer, "POST", "/files/{id}/complete", { params: { id: data.fileId } });
+    const [a, b] = await Promise.all([complete(), complete()]);
+    expect([a.data.status, b.data.status]).toEqual(["ready", "ready"]);
+    expect(usage()).toMatchObject({ usedBytes: 100, reservedBytes: 0 });
+  });
+
   it("vượt quota → STORAGE_QUOTA_EXCEEDED, không giữ chỗ", async () => {
     const upload = (sizeBytes: number) =>
       call(transfer, "POST", "/files/upload-url", {
@@ -360,6 +372,23 @@ describe("transfer", () => {
 });
 
 describe("shares", () => {
+  it("link có hạn ghi ttl = hết hạn + 7 ngày; link không hạn thì không có ttl", async () => {
+    const file = await readyFile("x.txt", null);
+    const timed = await call(shares, "POST", "/files/{id}/shares", {
+      params: { id: file },
+      body: { expiresIn: "1d" },
+    });
+    const forever = await call(shares, "POST", "/files/{id}/shares", {
+      params: { id: file },
+      body: { expiresIn: null },
+    });
+    const item = (id: string) => table.get(`SHARE#${id}|META`);
+    expect(item(timed.data.id)?.ttl).toBe(
+      Math.floor(Date.parse(timed.data.expiresAt) / 1000) + 7 * 86400,
+    );
+    expect(item(forever.data.id)).not.toHaveProperty("ttl");
+  });
+
   it("link có đường dẫn /s/<id>", async () => {
     const file = await readyFile("x.txt", null);
     const { data } = await call(shares, "POST", "/files/{id}/shares", {
