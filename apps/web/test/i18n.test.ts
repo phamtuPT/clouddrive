@@ -38,4 +38,17 @@ describe("i18n translations", () => {
     expect(vi.files.selectedCount).toContain("{count}");
     expect(en.files.selectedCount).toContain("{count}");
   });
+
+  it("should preserve original UI labels in Vietnamese dictionary", () => {
+    expect(vi.files.uploadBtn).toBe("Tải lên tệp");
+    expect(vi.common.searchPlaceholder).toBe("Lọc theo tên...");
+    expect(vi.common.name).toBe("Tên");
+    expect(vi.common.size).toBe("Dung lượng");
+    expect(vi.common.lastModified).toBe("Ngày cập nhật");
+    expect(vi.quota.storageTitle).toBe("Bộ nhớ");
+    expect(vi.files.sortName).toBe("Tên");
+    expect(vi.files.sortDate).toBe("Ngày sửa");
+    expect(vi.files.sortSize).toBe("Kích thước");
+  });
 });
+
