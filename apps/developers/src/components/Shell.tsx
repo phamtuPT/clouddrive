@@ -23,6 +23,8 @@ export function Logo() {
           developers
         </span>
       </span>
+      {/* Dev dùng API, tài khoản và API key riêng, không lẫn với prod */}
+      {config.stage !== "prod" && <span className="badge badge-solid">{config.stage}</span>}
     </Link>
   );
 }

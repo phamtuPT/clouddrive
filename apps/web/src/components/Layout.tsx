@@ -21,6 +21,11 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   // Developer nằm trong menu tài khoản (UserProfileSection), dẫn sang cổng developer
 ];
 
+/** Nhãn môi trường (DEV / LOCAL) cạnh logo; prod không hiện */
+export function StageBadge() {
+  return <span className="badge badge-solid">{config.stage}</span>;
+}
+
 /** Logo đơn sắc: ô vuông đen chứa đám mây trắng */
 export function Logo({ subtitle = true }: { subtitle?: boolean }) {
   return (
@@ -29,8 +34,12 @@ export function Logo({ subtitle = true }: { subtitle?: boolean }) {
         <Icon name="cloud" size={18} strokeWidth={2} />
       </div>
       <div className="leading-tight">
-        <p className="font-display text-base font-extrabold tracking-tight text-ink">
-          CloudDrive<span className="text-ink-3">.</span>
+        <p className="flex items-center gap-1.5 font-display text-base font-extrabold tracking-tight text-ink">
+          <span>
+            CloudDrive<span className="text-ink-3">.</span>
+          </span>
+          {/* Dev và prod là hai hệ thống riêng (dữ liệu, tài khoản, API key) nên đánh dấu rõ */}
+          {config.stage !== "prod" && <StageBadge />}
         </p>
         {subtitle && (
           <p className="font-mono text-[10px] tracking-wider text-ink-3 uppercase">

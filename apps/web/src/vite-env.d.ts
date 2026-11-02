@@ -9,4 +9,5 @@ interface ImportMetaEnv {
   readonly VITE_COGNITO_DOMAIN?: string;
   readonly VITE_REDIRECT_URL?: string;
   readonly VITE_DEVELOPERS_URL?: string;
+  readonly VITE_STAGE?: string;
 }

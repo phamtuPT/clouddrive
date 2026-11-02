@@ -5,6 +5,8 @@ const trim = (url: string) => url.replace(/\/$/, "");
 export const config = {
   /** Gốc API, vd. https://api.clouddrive.io.vn */
   apiUrl: trim(env.VITE_API_URL ?? "https://api-dev.clouddrive.io.vn"),
+  /** Môi trường đang chạy (CI đặt "dev" hoặc "prod"); khác "prod" thì hiện nhãn cạnh logo */
+  stage: env.VITE_STAGE ?? "local",
   /** Web CloudDrive, nơi tạo và quản lý API key */
   appUrl: trim(env.VITE_APP_URL ?? "http://localhost:5173"),
 };

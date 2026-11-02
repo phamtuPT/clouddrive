@@ -80,6 +80,7 @@ jobs:
           export VITE_COGNITO_DOMAIN="$(out cognito_domain)"
           export VITE_REDIRECT_URL="$(out web_url)/"
           export VITE_DEVELOPERS_URL="$(out developers_url)"
+          export VITE_STAGE="${{ inputs.environment }}"
           pnpm --filter clouddrive-sdk build
           pnpm --filter @clouddrive/web build
 
@@ -88,6 +89,7 @@ jobs:
           out() { jq -r ".$1.value" "$RUNNER_TEMP/tf.json"; }
           export VITE_API_URL="$(out api_base_url)"
           export VITE_APP_URL="$(out web_url)"
+          export VITE_STAGE="${{ inputs.environment }}"
           pnpm --filter @clouddrive/developers build
 
       - name: Đẩy web và cổng developer lên S3, làm mới CloudFront
