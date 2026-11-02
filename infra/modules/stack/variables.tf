@@ -89,3 +89,9 @@ variable "r2_public_domain" {
   type        = string
   default     = ""
 }
+
+variable "api_domain" {
+  description = "Tên miền riêng cho API (nằm trong web_domain_zone); rỗng = địa chỉ execute-api"
+  type        = string
+  default     = ""
+}

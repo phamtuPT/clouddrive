@@ -26,7 +26,7 @@ import { CloudDrive, CloudDriveError } from "clouddrive-sdk";
 
 const cd = new CloudDrive({
   apiKey: "cd_live_abcdef1234567890",
-  // baseUrl: "https://..." // Tuỳ chọn nếu đổi sang môi trường prod
+  // baseUrl: "https://api-dev.clouddrive.io.vn/ext/v1", // Tuỳ chọn: mặc định là prod (api.clouddrive.io.vn)
 });
 ```
 

@@ -148,5 +148,18 @@ Cần `google_redirect_uri` từ bước 4.
   6. Đã chỉnh tay trên dashboard (02/11/2026): zone → **Caching → Configuration → Browser Cache TTL =
      Respect Existing Headers**. Mặc định 4 giờ ghi đè `Cache-Control: public, no-cache` của tệp công khai, khiến
      trình duyệt còn xem được tệp sau khi đã chuyển riêng tư / vào thùng rác.
+  7. API dùng `api.clouddrive.io.vn` (prod) / `api-dev.clouddrive.io.vn` (dev): đặt `api_domain`. Terraform tạo
+     chứng chỉ ACM cùng vùng với API (ap-southeast-1), custom domain REGIONAL của API Gateway, mapping gốc tới
+     stage và bản ghi CNAME. Output `api_base_url` đổi sang tên miền này (web build lại theo), `api_invoke_url`
+     vẫn là địa chỉ execute-api. SDK mặc định gọi `https://api.clouddrive.io.vn/ext/v1`.
+- **Phát hành SDK lên npm (tên `clouddrive-sdk`):** cần tài khoản npm (bật 2FA). Chỉ phát hành sau khi prod đã
+  có `api.clouddrive.io.vn`, vì đó là địa chỉ mặc định của SDK. Tăng `version` trong `packages/sdk/package.json`, rồi:
+
+  ```powershell
+  npm login
+  pnpm --filter clouddrive-sdk publish --access public
+  ```
+
+  `prepublishOnly` tự build và chạy test; `pnpm publish` thay `workspace:*` bằng số phiên bản thật.
 - **PR:** CI chạy `terraform plan` cho dev (chỉ đọc) và in kết quả ở trang tóm tắt của job.
 - **Sau khi nộp bài:** `terraform destroy` trong `infra/envs/dev` và `infra/envs/prod` để không phát sinh chi phí.

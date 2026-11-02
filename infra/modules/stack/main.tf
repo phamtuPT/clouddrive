@@ -105,6 +105,9 @@ module "api" {
   invoke_arns    = module.compute.invoke_arns
   function_names = module.compute.function_names
   user_pool_arn  = module.auth.user_pool_arn
+  # Dùng chung zone với web (web_domain_zone)
+  domain      = var.api_domain
+  domain_zone = var.web_domain_zone
 }
 
 module "monitoring" {

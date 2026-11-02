@@ -1,13 +1,32 @@
 {
   "name": "clouddrive-sdk",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "SDK JavaScript cho CloudDrive — lưu trữ và chia sẻ tệp qua REST API",
   "license": "MIT",
+  "author": "CloudDrive contributors",
+  "homepage": "https://github.com/phamtuPT/clouddrive/tree/main/packages/sdk#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/phamtuPT/clouddrive.git",
+    "directory": "packages/sdk"
+  },
+  "bugs": {
+    "url": "https://github.com/phamtuPT/clouddrive/issues"
+  },
+  "keywords": [
+    "clouddrive",
+    "storage",
+    "upload",
+    "multipart",
+    "file-sharing",
+    "sdk"
+  ],
   "type": "module",
   "sideEffects": false,
   "files": [
     "dist",
-    "README.md"
+    "README.md",
+    "LICENSE"
   ],
   "main": "./dist/index.cjs",
   "module": "./dist/index.js",
@@ -40,7 +59,8 @@
   "scripts": {
     "build": "tsup",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run",
+    "prepublishOnly": "pnpm build && pnpm test"
   },
   "devDependencies": {
     "@clouddrive/contracts": "workspace:*",

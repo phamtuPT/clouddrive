@@ -12,6 +12,7 @@ web_domain_zone = "clouddrive.io.vn"
 # Link tệp công khai: https://files.clouddrive.io.vn/f/... thay cho https://pub-….r2.dev/f/...
 # (một cấp tên miền con để chứng chỉ miễn phí của Cloudflare phủ được)
 r2_public_domain = "files.clouddrive.io.vn"
+api_domain       = "api.clouddrive.io.vn"
 
 # Dùng chung OAuth client với dev. Sau lần apply đầu, thêm redirect URI của prod
 # (https://<output cognito_domain>/oauth2/idpresponse) vào client đó trên Google Cloud.

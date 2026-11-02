@@ -30,3 +30,15 @@ variable "stage_burst_limit" {
   type    = number
   default = 200
 }
+
+variable "domain" {
+  description = "Tên miền riêng cho API, vd. api.clouddrive.io.vn; rỗng = chỉ dùng địa chỉ execute-api"
+  type        = string
+  default     = ""
+}
+
+variable "domain_zone" {
+  description = "Zone Cloudflare chứa domain"
+  type        = string
+  default     = ""
+}

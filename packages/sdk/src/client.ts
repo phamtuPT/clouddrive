@@ -12,7 +12,7 @@ import {
 // Kiểu dữ liệu cấu hình khi khởi tạo đối tượng CloudDrive
 export type CloudDriveOptions = {
   apiKey: string; // Khoá API bí mật của nhà phát triển (bắt đầu bằng cd_live_...)
-  baseUrl?: string; // Địa chỉ API cơ sở (tuỳ chọn, mặc định trỏ về máy chủ dev)
+  baseUrl?: string; // Địa chỉ API cơ sở (tuỳ chọn, mặc định là prod: https://api.clouddrive.io.vn/ext/v1)
   fetch?: typeof fetch; // Hàm fetch tuỳ biến nếu cần
 };
 
@@ -54,7 +54,7 @@ export type ShareResult = {
 };
 
 // Địa chỉ cổng API Gateway mặc định cho kênh developer (/ext/v1)
-const DEFAULT_BASE_URL = "https://api.clouddrive.internal/dev/ext/v1";
+const DEFAULT_BASE_URL = "https://api.clouddrive.io.vn/ext/v1";
 
 /**
  * Lớp điều khiển SDK CloudDrive dành cho lập trình viên (Tuân thủ mục 5.5 của tài liệu đặc tả)

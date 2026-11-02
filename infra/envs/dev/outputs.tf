@@ -3,6 +3,7 @@ output "web_url" { value = module.stack.web_url }
 output "web_bucket" { value = module.stack.web_bucket }
 output "cloudfront_distribution_id" { value = module.stack.cloudfront_distribution_id }
 output "api_base_url" { value = module.stack.api_base_url }
+output "api_invoke_url" { value = module.stack.api_invoke_url }
 output "cognito_user_pool_id" { value = module.stack.cognito_user_pool_id }
 output "cognito_client_id" { value = module.stack.cognito_client_id }
 output "cognito_domain" { value = module.stack.cognito_domain }

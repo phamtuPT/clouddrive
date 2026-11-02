@@ -15,6 +15,11 @@ output "api_base_url" {
   value       = module.api.base_url
 }
 
+output "api_invoke_url" {
+  description = "Địa chỉ execute-api của stage (vẫn dùng được khi đã có tên miền riêng)"
+  value       = module.api.invoke_url
+}
+
 output "cognito_user_pool_id" {
   value = module.auth.user_pool_id
 }

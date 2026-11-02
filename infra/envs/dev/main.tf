@@ -44,6 +44,7 @@ module "stack" {
   web_domains           = var.web_domains
   web_domain_zone       = var.web_domain_zone
   r2_public_domain      = var.r2_public_domain
+  api_domain            = var.api_domain
   google_client_id      = var.google_client_id
   google_client_secret  = var.google_client_secret
   budget_email          = var.budget_email
