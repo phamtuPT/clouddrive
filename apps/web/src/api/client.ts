@@ -3,7 +3,7 @@ import type { ErrorCode, ErrorEnvelope, paths } from "@clouddrive/contracts";
 import createClient from "openapi-fetch";
 import { getIdToken } from "../auth/amplify";
 import { config } from "../config";
-import { errorMessages } from "./messages.vi";
+import { errorMessages } from "./messages";
 
 export const api = createClient<paths>({ baseUrl: config.apiUrl });
 

@@ -5,37 +5,50 @@ import { api, unwrap } from "../../api/client";
 import { Icon, nodeIcon } from "../../components/Icon";
 import { Modal } from "../../components/ui";
 import { formatBytes, formatDate } from "../../lib/format";
+import { useI18n } from "../../lib/i18n";
 
 /** "Thông tin về tệp": loại, dung lượng, chế độ, vị trí, ngày tạo/sửa. */
 export function InfoModal({ node, onClose }: { node: Node; onClose: () => void }) {
+  const { t, lang } = useI18n();
   const { data: detail } = useQuery({
     queryKey: ["node-detail", node.id],
     queryFn: () => unwrap(api.GET("/nodes/{id}", { params: { path: { id: node.id } } })),
   });
-  const location = ["Drive của tôi", ...(detail?.breadcrumb ?? []).map((c) => c.name)].join(" / ");
+  const location = [t("nav.myDrive"), ...(detail?.breadcrumb ?? []).map((c) => c.name)].join(
+    " / ",
+  );
 
   const rows: [string, ReactNode][] = [
-    ["Loại", node.type === "folder" ? "Thư mục" : (node.mimeType ?? "Tệp")],
+    [
+      t("common.type"),
+      node.type === "folder"
+        ? lang === "vi"
+          ? "Thư mục"
+          : "Folder"
+        : (node.mimeType ?? (lang === "vi" ? "Tệp" : "File")),
+    ],
     ...(node.type === "file"
       ? ([
-          ["Dung lượng", node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "—"],
+          [t("common.size"), node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "—"],
           [
-            "Chế độ",
+            lang === "vi" ? "Chế độ" : "Storage mode",
             node.moving
-              ? "Đang chuyển kho…"
+              ? lang === "vi"
+                ? "Đang chuyển kho…"
+                : "Moving storage…"
               : node.visibility === "public"
-                ? "Công khai (Cloudflare R2)"
-                : "Riêng tư (Amazon S3)",
+                ? t("upload.publicR2")
+                : t("upload.privateS3"),
           ],
         ] as [string, ReactNode][])
       : []),
-    ["Vị trí", detail ? location : "…"],
-    ["Ngày tạo", formatDate(node.createdAt)],
-    ["Ngày sửa", formatDate(node.updatedAt)],
+    [lang === "vi" ? "Vị trí" : "Location", detail ? location : "…"],
+    [lang === "vi" ? "Ngày tạo" : "Created at", formatDate(node.createdAt)],
+    [t("common.lastModified"), formatDate(node.updatedAt)],
     ...(node.publicUrl
       ? ([
           [
-            "Link công khai",
+            lang === "vi" ? "Link công khai" : "Public link",
             <a
               key="url"
               href={node.publicUrl}

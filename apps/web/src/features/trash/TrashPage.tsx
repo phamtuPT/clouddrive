@@ -8,12 +8,14 @@ import { api, unwrap } from "../../api/client";
 import { formatDate, formatBytes } from "../../lib/format";
 import { Icon, nodeIcon } from "../../components/Icon";
 import { EmptyState, PageHeader, StatusLine, Toast, useDialog } from "../../components/ui";
+import { useI18n } from "../../lib/i18n";
 
 /**
  * Trang quản lý Thùng rác ("Thùng rác") - Phụ trách: Lợi (T09w)
  * Tự động dọn sạch các mục sau 30 ngày. Cho phép khôi phục hoặc xoá vĩnh viễn.
  */
 export function TrashPage() {
+  const { t, lang } = useI18n();
   // Lấy client quản lý cache
   const queryClient = useQueryClient();
   const dialog = useDialog();
@@ -46,11 +48,11 @@ export function TrashPage() {
       );
     },
     onSuccess: () => {
-      showToast("Đã khôi phục mục về vị trí ban đầu thành công");
+      showToast(t("trash.restoreSuccess"));
       queryClient.invalidateQueries({ queryKey: ["trash"] });
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
     },
-    onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
+    onError: (err: Error) => showToast(`${t("common.error")}: ${err.message}`),
   });
 
   // Mutation: Xoá vĩnh viễn mục qua DELETE /trash/:id
@@ -63,20 +65,24 @@ export function TrashPage() {
       );
     },
     onSuccess: () => {
-      showToast("Đã gửi yêu cầu xoá vĩnh viễn tệp");
+      showToast(t("trash.purgeSuccess"));
       queryClient.invalidateQueries({ queryKey: ["trash"] });
       queryClient.invalidateQueries({ queryKey: ["usage"] }); // Giảm dung lượng đã dùng
     },
-    onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
+    onError: (err: Error) => showToast(`${t("common.error")}: ${err.message}`),
   });
 
   // Xử lý xác nhận trước khi khôi phục
   const handleRestore = async (id: string, name: string) => {
     const ok = await dialog.confirm({
-      title: "Khôi phục?",
+      title: `${t("common.restore")}?`,
       icon: "restore",
-      message: <>"{name}" sẽ trở về thư mục cũ của nó.</>,
-      confirmLabel: "Khôi phục",
+      message: (
+        <>
+          "{name}" {lang === "vi" ? "sẽ trở về thư mục cũ của nó." : "will be restored to its original folder."}
+        </>
+      ),
+      confirmLabel: t("common.restore"),
     });
     if (ok) restoreMutation.mutate(id);
   };
@@ -84,14 +90,14 @@ export function TrashPage() {
   // Xử lý xác nhận trước khi xoá vĩnh viễn
   const handlePurge = async (id: string, name: string) => {
     const ok = await dialog.confirm({
-      title: "Xoá vĩnh viễn?",
+      title: `${t("common.permanentDelete")}?`,
       icon: "trash",
       message: (
         <>
-          "{name}" sẽ bị xoá vĩnh viễn. <b>Không thể hoàn tác.</b>
+          "{name}" {lang === "vi" ? "sẽ bị xoá vĩnh viễn." : "will be permanently deleted."} <b>{lang === "vi" ? "Không thể hoàn tác." : "This action cannot be undone."}</b>
         </>
       ),
-      confirmLabel: "Xoá vĩnh viễn",
+      confirmLabel: t("common.permanentDelete"),
       danger: true,
     });
     if (ok) purgeMutation.mutate(id);
@@ -105,19 +111,19 @@ export function TrashPage() {
 
       {/* Tiêu đề trang */}
       <PageHeader
-        title="Thùng rác"
-        description="Các tệp và thư mục trong thùng rác sẽ tự động bị xoá vĩnh viễn sau 30 ngày. Dung lượng trong thùng rác vẫn được tính vào tổng hạn mức quota."
+        title={t("trash.title")}
+        description={t("trash.subtitle")}
       />
 
       {/* Trạng thái tải dữ liệu */}
-      <StatusLine loading={isLoading && "Đang tải thùng rác..."} error={error} />
+      <StatusLine loading={isLoading && t("common.loading")} error={error} />
 
       {/* Khi thùng rác rỗng */}
       {trashItems?.items && trashItems.items.length === 0 && (
         <EmptyState
           icon="trash"
-          title="Thùng rác hiện đang trống"
-          hint="Khi bạn xoá tệp hoặc thư mục, chúng sẽ tạm thời lưu ở đây"
+          title={t("trash.emptyTitle")}
+          hint={t("trash.emptyDesc")}
         />
       )}
 
@@ -127,11 +133,11 @@ export function TrashPage() {
           <table className="w-full text-left text-sm">
             <thead className="table-head">
               <tr>
-                <th className="px-4 py-3">Tên</th>
-                <th className="px-4 py-3">Dung lượng</th>
-                <th className="px-4 py-3">Thời điểm xoá</th>
-                <th className="px-4 py-3">Xoá hẳn vào</th>
-                <th className="px-4 py-3 text-right">Thao tác</th>
+                <th className="px-4 py-3">{t("common.name")}</th>
+                <th className="px-4 py-3">{t("common.size")}</th>
+                <th className="px-4 py-3">{lang === "vi" ? "Thời điểm xoá" : "Deleted at"}</th>
+                <th className="px-4 py-3">{lang === "vi" ? "Xoá hẳn vào" : "Purge after"}</th>
+                <th className="px-4 py-3 text-right">{t("common.actions")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-line">
@@ -170,7 +176,7 @@ export function TrashPage() {
                         onClick={() => handleRestore(item.id, item.name)}
                         className="btn btn-secondary btn-sm"
                       >
-                        <Icon name="restore" size={14} /> Khôi phục
+                        <Icon name="restore" size={14} /> {t("common.restore")}
                       </button>
 
                       {/* Nút Xoá vĩnh viễn */}
@@ -178,7 +184,7 @@ export function TrashPage() {
                         onClick={() => handlePurge(item.id, item.name)}
                         className="btn btn-danger btn-sm"
                       >
-                        <Icon name="trash" size={14} /> Xoá vĩnh viễn
+                        <Icon name="trash" size={14} /> {t("common.permanentDelete")}
                       </button>
                     </div>
                   </td>

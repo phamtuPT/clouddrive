@@ -17,6 +17,8 @@ import {
 import { config } from "../../config";
 import { getIdToken } from "../../auth/amplify";
 import { Icon, type IconName } from "../../components/Icon";
+import { SettingsDropdown } from "../../components/SettingsDropdown";
+import { useI18n } from "../../lib/i18n";
 
 /** Lần đầu đăng nhập Google sau khi gộp với tài khoản email, Cognito báo lỗi này: chỉ cần thử lại (mục 4.3). */
 const LINKED_ACCOUNT_ERROR = "Already found an entry for username";
@@ -32,6 +34,7 @@ type AuthStep = "login" | "signup" | "confirm_code" | "forgot" | "reset_password
  * Hỗ trợ đăng nhập email/mật khẩu, xác thực mã OTP và đăng nhập liên kết Google OAuth.
  */
 export function LoginPage() {
+  const { lang } = useI18n();
   // Khởi tạo hàm điều hướng
   const navigate = useNavigate();
 
@@ -294,7 +297,11 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen bg-canvas">
+    <div className="relative flex min-h-screen bg-canvas">
+      <div className="absolute top-4 right-4 z-20">
+        <SettingsDropdown />
+      </div>
+
       {/* Cột giới thiệu bên trái (ẩn trên màn hình nhỏ), phong cách vibe.j2team.org */}
       <aside className="dot-grid relative hidden w-[52%] flex-col justify-between overflow-hidden border-r border-line p-12 lg:flex">
         <span className="font-display text-base font-extrabold tracking-tight text-ink">
@@ -310,17 +317,21 @@ export function LoginPage() {
             <span className="text-ink-3">.</span>
           </h2>
           <p className="mt-8 max-w-md border-l-2 border-ink pl-4 text-base text-ink">
-            Lưu trữ đám mây cho cá nhân và lập trình viên.
+            {lang === "vi"
+              ? "Lưu trữ đám mây cho cá nhân và lập trình viên."
+              : "Cloud storage for developers and teams."}
             <span className="mt-1 block text-sm text-ink-3">
-              Serverless trên AWS, tệp công khai qua Cloudflare R2, kèm REST API & SDK.
+              {lang === "vi"
+                ? "Serverless trên AWS, tệp công khai qua Cloudflare R2, kèm REST API & SDK."
+                : "Serverless on AWS, public files via Cloudflare R2, with REST API & SDK."}
             </span>
           </p>
           <div className="dotted-rule mt-8 max-w-md" />
           <ul className="mt-6 grid max-w-md grid-cols-2 gap-2 text-sm text-ink-2">
             {[
-              ["lock", "Riêng tư · S3"],
-              ["globe", "Công khai · R2"],
-              ["link", "Link có thời hạn"],
+              ["lock", lang === "vi" ? "Riêng tư · S3" : "Private · S3"],
+              ["globe", lang === "vi" ? "Công khai · R2" : "Public · R2"],
+              ["link", lang === "vi" ? "Link có thời hạn" : "Expiring links"],
               ["code", "REST API & SDK"],
             ].map(([icon, text]) => (
               <li
@@ -348,15 +359,25 @@ export function LoginPage() {
             </div>
             <h1 className="text-3xl font-extrabold tracking-tight text-ink">
               {step === "signup"
-                ? "Tạo tài khoản"
+                ? lang === "vi"
+                  ? "Tạo tài khoản"
+                  : "Create Account"
                 : step === "confirm_code"
-                  ? "Xác thực email"
+                  ? lang === "vi"
+                    ? "Xác thực email"
+                    : "Verify Email"
                   : step === "forgot" || step === "reset_password"
-                    ? "Đặt lại mật khẩu"
-                    : "Chào mừng trở lại"}
+                    ? lang === "vi"
+                      ? "Đặt lại mật khẩu"
+                      : "Reset Password"
+                    : lang === "vi"
+                      ? "Chào mừng trở lại"
+                      : "Welcome Back"}
             </h1>
             <p className="mt-1.5 text-sm text-ink-2">
-              Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên
+              {lang === "vi"
+                ? "Dịch vụ lưu trữ đám mây thông minh cho cá nhân và lập trình viên"
+                : "Smart cloud storage for individuals and developers"}
             </p>
           </div>
 
@@ -381,8 +402,8 @@ export function LoginPage() {
             <div className="mb-6 grid grid-cols-2 gap-1 rounded-lg bg-muted p-1">
               {(
                 [
-                  ["login", "Đăng nhập"],
-                  ["signup", "Đăng ký"],
+                  ["login", lang === "vi" ? "Đăng nhập" : "Sign In"],
+                  ["signup", lang === "vi" ? "Đăng ký" : "Sign Up"],
                 ] as const
               ).map(([value, label]) => (
                 <button
@@ -410,14 +431,14 @@ export function LoginPage() {
               {step === "signup" && (
                 <div>
                   <label className="label" htmlFor="signup-name">
-                    Tên hiển thị
+                    {lang === "vi" ? "Tên hiển thị" : "Display Name"}
                   </label>
                   <input
                     id="signup-name"
                     type="text"
                     autoComplete="name"
                     maxLength={80}
-                    placeholder="Nguyễn Văn A"
+                    placeholder={lang === "vi" ? "Nguyễn Văn A" : "John Doe"}
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                     className="field py-2.5"
@@ -427,7 +448,7 @@ export function LoginPage() {
 
               <div>
                 <label className="label" htmlFor="login-email">
-                  Địa chỉ Email
+                  {lang === "vi" ? "Địa chỉ Email" : "Email Address"}
                 </label>
                 <input
                   id="login-email"
@@ -443,7 +464,7 @@ export function LoginPage() {
 
               <div>
                 <label className="label" htmlFor="login-password">
-                  Mật khẩu
+                  {lang === "vi" ? "Mật khẩu" : "Password"}
                 </label>
                 <input
                   id="login-password"
@@ -452,7 +473,11 @@ export function LoginPage() {
                   minLength={step === "signup" ? 8 : undefined}
                   autoComplete={step === "signup" ? "new-password" : "current-password"}
                   placeholder={
-                    step === "signup" ? "Tối thiểu 8 ký tự, có số và ký tự đặc biệt" : "••••••••"
+                    step === "signup"
+                      ? lang === "vi"
+                        ? "Tối thiểu 8 ký tự, có số và ký tự đặc biệt"
+                        : "Min 8 chars, with numbers & symbols"
+                      : "••••••••"
                   }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
@@ -468,7 +493,7 @@ export function LoginPage() {
                     }}
                     className="mt-1.5 cursor-pointer text-xs text-ink-3 underline-offset-2 hover:text-ink hover:underline"
                   >
-                    Quên mật khẩu?
+                    {lang === "vi" ? "Quên mật khẩu?" : "Forgot password?"}
                   </button>
                 )}
               </div>
@@ -477,11 +502,19 @@ export function LoginPage() {
                 {isLoading && <Icon name="loader" />}
                 {step === "login"
                   ? isLoading
-                    ? "Đang xử lý..."
-                    : "Đăng nhập"
+                    ? lang === "vi"
+                      ? "Đang xử lý..."
+                      : "Processing..."
+                    : lang === "vi"
+                      ? "Đăng nhập"
+                      : "Sign In"
                   : isLoading
-                    ? "Đang gửi mã..."
-                    : "Tạo tài khoản"}
+                    ? lang === "vi"
+                      ? "Đang gửi mã..."
+                      : "Sending code..."
+                    : lang === "vi"
+                      ? "Tạo tài khoản"
+                      : "Create Account"}
               </button>
             </form>
           )}
@@ -491,7 +524,9 @@ export function LoginPage() {
             <form onSubmit={handleConfirmOtp} className="space-y-4">
               <div>
                 <label className="label" htmlFor="login-otp">
-                  Mã 6 chữ số gửi tới {email}
+                  {lang === "vi"
+                    ? `Mã 6 chữ số gửi tới ${email}`
+                    : `6-digit code sent to ${email}`}
                 </label>
                 <input
                   id="login-otp"
@@ -508,11 +543,17 @@ export function LoginPage() {
 
               <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
                 {isLoading && <Icon name="loader" />}
-                {isLoading ? "Đang xác thực..." : "Xác nhận kích hoạt tài khoản"}
+                {isLoading
+                  ? lang === "vi"
+                    ? "Đang xác thực..."
+                    : "Verifying..."
+                  : lang === "vi"
+                    ? "Xác nhận kích hoạt tài khoản"
+                    : "Confirm Account Activation"}
               </button>
 
               <button type="button" onClick={handleResendCode} className="btn btn-secondary w-full">
-                Gửi lại mã
+                {lang === "vi" ? "Gửi lại mã" : "Resend Code"}
               </button>
 
               <button
@@ -520,7 +561,8 @@ export function LoginPage() {
                 onClick={() => setStep("login")}
                 className="btn btn-ghost w-full"
               >
-                <Icon name="arrowLeft" /> Quay lại Đăng nhập
+                <Icon name="arrowLeft" />{" "}
+                {lang === "vi" ? "Quay lại Đăng nhập" : "Back to Sign In"}
               </button>
             </form>
           )}
@@ -530,7 +572,7 @@ export function LoginPage() {
             <form onSubmit={handleForgotPassword} className="space-y-4">
               <div>
                 <label className="label" htmlFor="forgot-email">
-                  Email đã đăng ký
+                  {lang === "vi" ? "Email đã đăng ký" : "Registered Email"}
                 </label>
                 <input
                   id="forgot-email"
@@ -545,14 +587,21 @@ export function LoginPage() {
               </div>
               <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
                 {isLoading && <Icon name="loader" />}
-                {isLoading ? "Đang gửi mã..." : "Gửi mã đặt lại mật khẩu"}
+                {isLoading
+                  ? lang === "vi"
+                    ? "Đang gửi mã..."
+                    : "Sending code..."
+                  : lang === "vi"
+                    ? "Gửi mã đặt lại mật khẩu"
+                    : "Send Password Reset Code"}
               </button>
               <button
                 type="button"
                 onClick={() => setStep("login")}
                 className="btn btn-ghost w-full"
               >
-                <Icon name="arrowLeft" /> Quay lại Đăng nhập
+                <Icon name="arrowLeft" />{" "}
+                {lang === "vi" ? "Quay lại Đăng nhập" : "Back to Sign In"}
               </button>
             </form>
           )}
@@ -562,7 +611,9 @@ export function LoginPage() {
             <form onSubmit={handleResetPassword} className="space-y-4">
               <div>
                 <label className="label" htmlFor="reset-code">
-                  Mã 6 chữ số gửi tới {email}
+                  {lang === "vi"
+                    ? `Mã 6 chữ số gửi tới ${email}`
+                    : `6-digit code sent to ${email}`}
                 </label>
                 <input
                   id="reset-code"
@@ -578,7 +629,7 @@ export function LoginPage() {
               </div>
               <div>
                 <label className="label" htmlFor="reset-password">
-                  Mật khẩu mới
+                  {lang === "vi" ? "Mật khẩu mới" : "New Password"}
                 </label>
                 <input
                   id="reset-password"
@@ -586,7 +637,11 @@ export function LoginPage() {
                   required
                   minLength={8}
                   autoComplete="new-password"
-                  placeholder="Tối thiểu 8 ký tự, có chữ hoa, chữ thường và số"
+                  placeholder={
+                    lang === "vi"
+                      ? "Tối thiểu 8 ký tự, có chữ hoa, chữ thường và số"
+                      : "Min 8 chars, with uppercase, lowercase & number"
+                  }
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="field py-2.5"
@@ -594,14 +649,20 @@ export function LoginPage() {
               </div>
               <button type="submit" disabled={isLoading} className="btn btn-primary w-full py-2.5">
                 {isLoading && <Icon name="loader" />}
-                {isLoading ? "Đang đặt lại..." : "Đặt lại mật khẩu"}
+                {isLoading
+                  ? lang === "vi"
+                    ? "Đang đặt lại..."
+                    : "Resetting..."
+                  : lang === "vi"
+                    ? "Đặt lại mật khẩu"
+                    : "Reset Password"}
               </button>
               <button
                 type="button"
                 onClick={() => setStep("forgot")}
                 className="btn btn-ghost w-full"
               >
-                <Icon name="arrowLeft" /> Gửi lại mã
+                <Icon name="arrowLeft" /> {lang === "vi" ? "Gửi lại mã" : "Resend Code"}
               </button>
             </form>
           )}
@@ -611,7 +672,7 @@ export function LoginPage() {
             <>
               <div className="my-6 flex items-center gap-3 text-xs text-ink-3">
                 <span className="h-px flex-1 bg-line" />
-                HOẶC
+                {lang === "vi" ? "HOẶC" : "OR"}
                 <span className="h-px flex-1 bg-line" />
               </div>
               <button
@@ -627,10 +688,12 @@ export function LoginPage() {
                   <path d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z" />
                   <path d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z" />
                 </svg>
-                Tiếp tục với Google
+                {lang === "vi" ? "Tiếp tục với Google" : "Continue with Google"}
               </button>
               <p className="mt-3 text-center text-xs text-ink-3">
-                Hệ thống tự động gộp tài khoản nếu cùng địa chỉ email.
+                {lang === "vi"
+                  ? "Hệ thống tự động gộp tài khoản nếu cùng địa chỉ email."
+                  : "Accounts with matching email addresses are automatically merged."}
               </p>
             </>
           )}

@@ -5,6 +5,7 @@ import { api, unwrap } from "../api/client";
 import { config } from "../config";
 import { Icon } from "./Icon";
 import { Modal } from "./ui";
+import { useI18n } from "../lib/i18n";
 
 type AvatarType = AvatarUploadRequest["mimeType"];
 const AVATAR_TYPES: readonly string[] = ["image/jpeg", "image/png", "image/webp"];
@@ -26,6 +27,7 @@ async function uploadAvatar(file: File): Promise<string> {
  * Hồ sơ lấy từ GET /me (DynamoDB); "Chỉnh sửa hồ sơ" đổi tên và tải ảnh đại diện lên S3.
  */
 export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
+  const { t } = useI18n();
   const queryClient = useQueryClient();
   const { data } = useQuery({ queryKey: ["profile"], queryFn: () => unwrap(api.GET("/me")) });
   // Chưa tải xong thì hiện khung trống, không hiện tên giả
@@ -227,7 +229,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 }}
                 className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-muted hover:text-ink"
               >
-                <Icon name="pencil" size={14} /> Chỉnh sửa hồ sơ
+                <Icon name="pencil" size={14} /> {t("nav.editProfile")}
               </button>
               {/* Cổng developer (tài liệu, API, SDK); quản lý API key vẫn ở /developer, cổng có nút dẫn về */}
               <a
@@ -235,7 +237,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 onClick={() => setMenuOpen(false)}
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-muted hover:text-ink"
               >
-                <Icon name="code" size={14} /> Developer
+                <Icon name="code" size={14} /> {t("nav.developer")}
               </a>
               <button
                 type="button"
@@ -245,7 +247,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 }}
                 className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-ink hover:text-inverse"
               >
-                <Icon name="logout" size={14} /> Đăng xuất
+                <Icon name="logout" size={14} /> {t("nav.signOut")}
               </button>
             </div>
           </div>
@@ -255,12 +257,12 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
       {/* 2. MODAL CHỈNH SỬA HỒ SƠ TÀI KHOẢN */}
       {isOpen && (
         <Modal
-          title="Hồ sơ tài khoản"
+          title={t("nav.editProfile")}
           onClose={() => setIsOpen(false)}
           footer={
             <>
               <button type="button" onClick={() => setIsOpen(false)} className="btn btn-secondary">
-                Hủy
+                {t("common.cancel")}
               </button>
               <button
                 type="submit"
@@ -268,7 +270,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 className="btn btn-primary"
                 disabled={save.isPending}
               >
-                {save.isPending ? "Đang lưu…" : "Lưu thay đổi"}
+                {save.isPending ? t("common.saving") : t("common.save")}
               </button>
             </>
           }

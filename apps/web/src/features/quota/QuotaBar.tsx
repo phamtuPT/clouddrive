@@ -9,11 +9,13 @@ import { api, unwrap } from "../../api/client";
 // Import hàm định dạng byte thành chuỗi KB, MB, GB dễ đọc
 import { formatBytes } from "../../lib/format";
 import { Icon } from "../../components/Icon";
+import { useI18n } from "../../lib/i18n";
 
 /**
  * Thành phần hiển thị thanh tiến trình hạn mức lưu trữ (Quota) ở góc dưới thanh Sidebar (Tính năng F12 - T09w)
  */
 export function QuotaBar() {
+  const { t, lang } = useI18n();
   // Gửi yêu cầu GET /me/usage để lấy thông tin dung lượng đã dùng của tài khoản
   const { data, isLoading, error } = useQuery({
     queryKey: ["usage"],
@@ -28,10 +30,10 @@ export function QuotaBar() {
     <div className="border border-line bg-canvas p-3 text-xs text-ink-2">
       <div className="mb-2 flex items-center justify-between">
         <span className="flex items-center gap-1.5 font-display text-[11px] font-semibold tracking-[0.12em] text-ink uppercase">
-          <Icon name="harddrive" size={14} /> Bộ nhớ
+          <Icon name="harddrive" size={14} /> {t("quota.storageTitle")}
         </span>
         <span className="font-mono text-[11px]">
-          {data ? `${data.percent.toLocaleString("vi-VN")}%` : "—"}
+          {data ? `${data.percent.toLocaleString(lang === "vi" ? "vi-VN" : "en-US")}%` : "—"}
         </span>
       </div>
 
@@ -52,16 +54,16 @@ export function QuotaBar() {
       {/* Dòng chữ mô tả chi tiết số byte đã dùng trên tổng hạn mức (ví dụ: 120 MB / 1 GB) */}
       <p className="text-[11px] text-ink-3" title={error?.message}>
         {data
-          ? `Đã dùng ${formatBytes(data.usedBytes)} / ${formatBytes(data.quotaBytes)}`
+          ? `${t("quota.used")} ${formatBytes(data.usedBytes)} / ${formatBytes(data.quotaBytes)}`
           : isLoading
-            ? "Đang tải dung lượng..."
-            : "Chưa lấy được dung lượng"}
+            ? t("common.loading")
+            : "—"}
       </p>
 
       {/* Cảnh báo khi dung lượng sắp đầy */}
       {warn && (
         <p className="mt-1.5 flex items-center gap-1 text-[11px] font-semibold text-ink">
-          <Icon name="alert" size={12} /> Dung lượng đã sử dụng hơn 90%!
+          <Icon name="alert" size={12} /> {t("quota.almostFull")}!
         </p>
       )}
     </div>
@@ -70,6 +72,7 @@ export function QuotaBar() {
 
 /** Banner đầu trang khi dung lượng vượt ngưỡng cảnh báo; có thể ẩn trong phiên làm việc */
 export function QuotaBanner() {
+  const { t, lang } = useI18n();
   const [dismissed, setDismissed] = useState(false);
   const { data } = useQuery({
     queryKey: ["usage"],
@@ -85,17 +88,16 @@ export function QuotaBanner() {
       </span>
       <div className="min-w-0 flex-1">
         <p className="font-semibold text-ink">
-          Dung lượng sắp đầy ({data.percent.toLocaleString("vi-VN")}%)
+          {t("quota.almostFull")} ({data.percent.toLocaleString(lang === "vi" ? "vi-VN" : "en-US")}%)
         </p>
         <p className="text-ink-2">
-          Đã dùng {formatBytes(data.usedBytes)} / {formatBytes(data.quotaBytes)}. Khi hết dung lượng
-          bạn sẽ không tải thêm tệp được — hãy dọn Thùng rác hoặc xoá tệp không cần.
+          {t("quota.almostFullDesc")}
         </p>
       </div>
       <Link to="/trash" className="btn btn-primary btn-sm">
-        Dọn thùng rác
+        {t("quota.manageTrash")}
       </Link>
-      <button onClick={() => setDismissed(true)} className="icon-btn" aria-label="Ẩn cảnh báo">
+      <button onClick={() => setDismissed(true)} className="icon-btn" aria-label={t("common.close")}>
         <Icon name="x" />
       </button>
     </div>

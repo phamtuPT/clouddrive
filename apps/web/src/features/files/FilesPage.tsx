@@ -21,6 +21,7 @@ import { Icon } from "../../components/Icon";
 import { FileTypeArt, FileTypeIcon } from "../../components/FileTypeArt";
 import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
 import { EmptyState, StatusLine, Toast, useDialog } from "../../components/ui";
+import { useI18n } from "../../lib/i18n";
 
 type ViewMode = "list" | "grid";
 type SortField = "name" | "date" | "size";
@@ -37,11 +38,11 @@ const loadView = (): ViewMode => {
 };
 
 /** Tên không được chứa / \ và không trùng tên khác trong thư mục */
-const nameError = (name: string, others: string[]) =>
+const nameError = (name: string, others: string[], lang: "vi" | "en" = "vi") =>
   /[\\/]/.test(name)
-    ? "Tên không được chứa ký tự / hoặc \\"
-    : others.some((o) => o.toLocaleLowerCase("vi") === name.toLocaleLowerCase("vi"))
-      ? "Trong thư mục đã có mục cùng tên"
+    ? (lang === "vi" ? "Tên không được chứa ký tự / hoặc \\" : "Name cannot contain / or \\")
+    : others.some((o) => o.toLocaleLowerCase(lang) === name.toLocaleLowerCase(lang))
+      ? (lang === "vi" ? "Trong thư mục đã có mục cùng tên" : "An item with this name already exists in folder")
       : null;
 
 /** Ảnh JPEG/PNG/WebP ≤ 20 MB vừa tải lên (trong 90 giây) mà worker chưa kịp tạo thumbnail */
@@ -91,12 +92,13 @@ const canToggleVisibility = (node: Node) =>
 
 /** Chế độ lưu trữ chỉ bằng icon (chi tiết ở tooltip): đang chuyển / công khai / riêng tư */
 function VisibilityIcon({ node, size = 14 }: { node: Node; size?: number }) {
+  const { lang } = useI18n();
   if (node.type !== "file") return null;
   const [icon, label] = node.moving
-    ? (["loader", "Đang chuyển kho"] as const)
+    ? (["loader", lang === "vi" ? "Đang chuyển kho" : "Moving storage"] as const)
     : node.visibility === "public"
-      ? (["globe", "Công khai — ai có link cũng xem được"] as const)
-      : (["lock", "Riêng tư — chỉ bạn xem được"] as const);
+      ? (["globe", lang === "vi" ? "Công khai — ai có link cũng xem được" : "Public — anyone with link can view"] as const)
+      : (["lock", lang === "vi" ? "Riêng tư — chỉ bạn xem được" : "Private — only you can view"] as const);
   return (
     <span className="inline-flex shrink-0 text-ink-3" title={label} aria-label={label}>
       <Icon name={icon} size={size} />
@@ -113,6 +115,7 @@ type Marquee = { x: number; y: number; w: number; h: number };
  * thả tệp từ máy vào trang để tải lên.
  */
 export function FilesPage() {
+  const { t, lang } = useI18n();
   const { id } = useParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -197,10 +200,10 @@ export function FilesPage() {
     mutationFn: (folderName: string) =>
       unwrap(api.POST("/folders", { body: { name: folderName, parentId: id ?? null } })),
     onSuccess: () => {
-      showToast("Đã tạo thư mục");
+      showToast(lang === "vi" ? "Đã tạo thư mục" : "Folder created");
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
     },
-    onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
+    onError: (err: Error) => showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
   });
 
   const deleteMutation = useMutation({
@@ -215,15 +218,19 @@ export function FilesPage() {
     onSuccess: (failed, nodes) => {
       showToast(
         failed
-          ? `Không chuyển được ${failed}/${nodes.length} mục vào thùng rác`
+          ? (lang === "vi"
+              ? `Không chuyển được ${failed}/${nodes.length} mục vào thùng rác`
+              : `Failed to move ${failed}/${nodes.length} item(s) to trash`)
           : nodes.length === 1
-            ? "Đã chuyển vào thùng rác"
-            : `Đã chuyển ${nodes.length} mục vào thùng rác`,
+            ? (lang === "vi" ? "Đã chuyển vào thùng rác" : "Moved to trash")
+            : (lang === "vi"
+                ? `Đã chuyển ${nodes.length} mục vào thùng rác`
+                : `Moved ${nodes.length} items to trash`),
       );
       setSelected(new Set());
       refresh();
     },
-    onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
+    onError: (err: Error) => showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
   });
 
   const renameMutation = useMutation({
@@ -232,10 +239,10 @@ export function FilesPage() {
         api.PATCH("/nodes/{id}", { params: { path: { id: nodeId } }, body: { name: newName } }),
       ),
     onSuccess: () => {
-      showToast("Đã đổi tên");
+      showToast(t("files.renameSuccess"));
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
     },
-    onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
+    onError: (err: Error) => showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
   });
 
   const changeVisibilityMutation = useMutation({
@@ -247,10 +254,10 @@ export function FilesPage() {
         }),
       ),
     onSuccess: () => {
-      showToast("Đang chuyển đổi kho lưu trữ trong nền...");
+      showToast(t("files.visibilityMoved"));
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
     },
-    onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
+    onError: (err: Error) => showToast(`${lang === "vi" ? "Lỗi" : "Error"}: ${err.message}`),
   });
 
   const moveMutation = useMutation({
@@ -280,27 +287,30 @@ export function FilesPage() {
     onSuccess: ({ failed, firstError }, { nodes }) => {
       showToast(
         failed
-          ? `Không di chuyển được ${failed}/${nodes.length} mục: ${firstError}`
+          ? (lang === "vi"
+              ? `Không di chuyển được ${failed}/${nodes.length} mục: ${firstError}`
+              : `Failed to move ${failed}/${nodes.length} item(s): ${firstError}`)
           : nodes.length === 1
-            ? `Đã di chuyển "${nodes[0]!.name}"`
-            : `Đã di chuyển ${nodes.length} mục`,
+            ? (lang === "vi" ? `Đã di chuyển "${nodes[0]!.name}"` : `Moved "${nodes[0]!.name}"`)
+            : (lang === "vi" ? `Đã di chuyển ${nodes.length} mục` : `Moved ${nodes.length} items`),
       );
       setSelected(new Set());
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
     },
-    onError: (err: Error) => showToast(`Lỗi di chuyển: ${err.message}`),
+    onError: (err: Error) =>
+      showToast(`${lang === "vi" ? "Lỗi di chuyển" : "Move error"}: ${err.message}`),
   });
 
   // Sắp xếp phía client: thư mục luôn trước tệp, rồi theo tiêu chí đã chọn (mục 4.1)
-  const keyword = query.trim().toLocaleLowerCase("vi");
+  const keyword = query.trim().toLocaleLowerCase(lang);
   const allItems = listData?.items ?? [];
   const sortedItems = allItems
-    .filter((node) => !keyword || node.name.toLocaleLowerCase("vi").includes(keyword))
+    .filter((node) => !keyword || node.name.toLocaleLowerCase(lang).includes(keyword))
     .sort((a, b) => {
       if (a.type !== b.type) return a.type === "folder" ? -1 : 1;
       const cmp =
         sortField === "name"
-          ? a.name.localeCompare(b.name, "vi", { sensitivity: "base" })
+          ? a.name.localeCompare(b.name, lang, { sensitivity: "base" })
           : sortField === "date"
             ? new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
             : (a.sizeBytes ?? 0) - (b.sizeBytes ?? 0);
@@ -313,39 +323,52 @@ export function FilesPage() {
 
   const handleCreateFolder = async () => {
     const name = await dialog.prompt({
-      title: "Thư mục mới",
+      title: t("files.newFolderBtn"),
       icon: "folderPlus",
-      initial: "Thư mục không có tiêu đề",
-      confirmLabel: "Tạo",
-      validate: (v) => nameError(v, siblingNames()),
+      initial: lang === "vi" ? "Thư mục không có tiêu đề" : "Untitled folder",
+      confirmLabel: lang === "vi" ? "Tạo" : "Create",
+      validate: (v) => nameError(v, siblingNames(), lang),
     });
     if (name) createFolderMutation.mutate(name);
   };
 
   const handleRename = async (node: Node) => {
     const newName = await dialog.prompt({
-      title: "Đổi tên",
+      title: t("common.rename"),
       icon: "pencil",
       initial: node.name,
-      confirmLabel: "Đổi tên",
+      confirmLabel: t("common.rename"),
       selectStem: node.type === "file",
-      validate: (v) => nameError(v, siblingNames(node)),
+      validate: (v) => nameError(v, siblingNames(node), lang),
     });
     if (newName && newName !== node.name) renameMutation.mutate({ nodeId: node.id, newName });
   };
 
   const handleDelete = async (nodes: Node[]) => {
     if (!nodes.length) return;
-    const label = nodes.length === 1 ? `"${nodes[0]!.name}"` : `${nodes.length} mục đã chọn`;
+    const label =
+      nodes.length === 1
+        ? `"${nodes[0]!.name}"`
+        : lang === "vi"
+          ? `${nodes.length} mục đã chọn`
+          : `${nodes.length} selected items`;
     const ok = await dialog.confirm({
-      title: "Chuyển vào thùng rác?",
+      title: t("files.deleteConfirm"),
       icon: "trash",
       message: (
         <>
-          {label} sẽ được chuyển vào thùng rác. Bạn có thể khôi phục trong mục <b>Thùng rác</b>.
+          {lang === "vi" ? (
+            <>
+              {label} sẽ được chuyển vào thùng rác. Bạn có thể khôi phục trong mục <b>Thùng rác</b>.
+            </>
+          ) : (
+            <>
+              {label} will be moved to trash. You can restore them from <b>Trash</b>.
+            </>
+          )}
         </>
       ),
-      confirmLabel: "Chuyển vào thùng rác",
+      confirmLabel: t("common.delete"),
       danger: true,
     });
     if (ok) deleteMutation.mutate(nodes);
@@ -355,7 +378,11 @@ export function FilesPage() {
   const handleDownload = async (nodes: Node[]) => {
     const ready = nodes.filter((n) => n.type === "file" && n.status === "ready" && !n.moving);
     if (ready.length < nodes.filter((n) => n.type === "file").length)
-      showToast("Bỏ qua các tệp chưa sẵn sàng hoặc đang chuyển kho");
+      showToast(
+        lang === "vi"
+          ? "Bỏ qua các tệp chưa sẵn sàng hoặc đang chuyển kho"
+          : "Skipped files that are not ready or are moving storage",
+      );
     for (const file of ready) {
       try {
         const { url } = await unwrap(
@@ -370,7 +397,11 @@ export function FilesPage() {
         a.remove();
         if (ready.length > 1) await new Promise((r) => setTimeout(r, 400)); // trình duyệt chặn nhiều tải liên tiếp
       } catch (err) {
-        showToast(`Không tải được "${file.name}": ${(err as Error).message}`);
+        showToast(
+          lang === "vi"
+            ? `Không tải được "${file.name}": ${(err as Error).message}`
+            : `Failed to download "${file.name}": ${(err as Error).message}`,
+        );
       }
     }
   };
@@ -378,8 +409,11 @@ export function FilesPage() {
   const handleCopyPublicLink = (node: Node) => {
     if (!node.publicUrl) return;
     navigator.clipboard.writeText(node.publicUrl).then(
-      () => showToast("Đã sao chép link công khai"),
-      () => showToast("Trình duyệt không cho sao chép link"),
+      () => showToast(lang === "vi" ? "Đã sao chép link công khai" : "Copied public link"),
+      () =>
+        showToast(
+          lang === "vi" ? "Trình duyệt không cho sao chép link" : "Clipboard permission denied",
+        ),
     );
   };
 
@@ -479,7 +513,8 @@ export function FilesPage() {
     e.dataTransfer.setData("application/x-clouddrive-nodes", ids.join(","));
     // Ảnh kéo gọn: tên mục hoặc số mục đang kéo
     const ghost = document.createElement("div");
-    ghost.textContent = ids.length === 1 ? node.name : `${ids.length} mục`;
+    ghost.textContent =
+      ids.length === 1 ? node.name : lang === "vi" ? `${ids.length} mục` : `${ids.length} items`;
     ghost.style.cssText =
       "position:fixed;top:-1000px;left:-1000px;padding:6px 12px;background:var(--ink);color:var(--inverse);font:500 13px var(--font-sans);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
     document.body.appendChild(ghost);
@@ -590,7 +625,7 @@ export function FilesPage() {
       ...(!many
         ? ([
             {
-              label: isFile ? "Xem trước" : "Mở",
+              label: isFile ? t("common.preview") : lang === "vi" ? "Mở" : "Open",
               icon: isFile ? "eye" : "folder",
               hint: "Enter",
               onSelect: () => openNode(node),
@@ -600,18 +635,27 @@ export function FilesPage() {
       ...(groupFiles.length
         ? ([
             {
-              label: many ? `Tải xuống ${groupFiles.length} tệp` : "Tải xuống",
+              label: many
+                ? lang === "vi"
+                  ? `Tải xuống ${groupFiles.length} tệp`
+                  : `Download ${groupFiles.length} files`
+                : t("common.download"),
               icon: "download",
               onSelect: () => handleDownload(groupFiles),
               disabled: groupFiles.every((n) => n.moving || n.status !== "ready"),
-              hint: !many && node.moving ? "Tệp đang chuyển kho" : undefined,
+              hint:
+                !many && node.moving
+                  ? lang === "vi"
+                    ? "Tệp đang chuyển kho"
+                    : "File is moving storage"
+                  : undefined,
             },
           ] as MenuItem[])
         : []),
       ...(!many
         ? ([
             {
-              label: "Đổi tên",
+              label: t("common.rename"),
               icon: "pencil",
               hint: "F2",
               onSelect: () => handleRename(node),
@@ -622,11 +666,11 @@ export function FilesPage() {
       "separator",
       ...(isFile && !many
         ? ([
-            { label: "Chia sẻ", icon: "share", onSelect: () => setShareNode(node) },
+            { label: t("common.share"), icon: "share", onSelect: () => setShareNode(node) },
             ...(node.publicUrl
               ? ([
                   {
-                    label: "Sao chép link công khai",
+                    label: lang === "vi" ? "Sao chép link công khai" : "Copy public link",
                     icon: "copy",
                     onSelect: () => handleCopyPublicLink(node),
                   },
@@ -634,14 +678,18 @@ export function FilesPage() {
               : []),
             {
               label:
-                node.visibility === "public" ? "Chuyển sang riêng tư" : "Chuyển sang công khai",
+                node.visibility === "public"
+                  ? t("files.switchToPrivate")
+                  : t("files.switchToPublic"),
               icon: node.visibility === "public" ? "lock" : "globe",
               disabled: !canToggleVisibility(node),
               hint: canToggleVisibility(node)
                 ? undefined
                 : node.moving
-                  ? "Tệp đang chuyển kho"
-                  : "Tệp > 200 MB không chuyển kho được",
+                  ? lang === "vi"
+                    ? "Tệp đang chuyển kho"
+                    : "File is moving storage"
+                  : t("files.visibilityLimitError"),
               onSelect: () =>
                 changeVisibilityMutation.mutate({
                   nodeId: node.id,
@@ -651,17 +699,33 @@ export function FilesPage() {
           ] as MenuItem[])
         : []),
       {
-        label: many ? `Di chuyển ${group.length} mục` : "Di chuyển",
+        label: many
+          ? lang === "vi"
+            ? `Di chuyển ${group.length} mục`
+            : `Move ${group.length} items`
+          : t("common.move"),
         icon: "folderInput",
         onSelect: () => setMoveNodes(group),
         disabled: group.some((n) => n.moving),
       },
       ...(!many
-        ? ([{ label: "Thông tin", icon: "info", onSelect: () => setInfoNode(node) }] as MenuItem[])
+        ? ([
+            {
+              label: t("common.details"),
+              icon: "info",
+              onSelect: () => setInfoNode(node),
+            },
+          ] as MenuItem[])
         : []),
       "separator",
       {
-        label: many ? `Chuyển ${group.length} mục vào thùng rác` : "Chuyển vào thùng rác",
+        label: many
+          ? lang === "vi"
+            ? `Chuyển ${group.length} mục vào thùng rác`
+            : `Move ${group.length} items to trash`
+          : lang === "vi"
+            ? "Chuyển vào thùng rác"
+            : "Move to trash",
         icon: "trash",
         hint: "Delete",
         danger: true,
@@ -676,8 +740,8 @@ export function FilesPage() {
       onClick={(e) => openMenu(e, node)}
       onDoubleClick={(e) => e.stopPropagation()}
       className={`icon-btn ${className}`}
-      title="Thao tác khác"
-      aria-label={`Thao tác với ${node.name}`}
+      title={lang === "vi" ? "Thao tác khác" : "More actions"}
+      aria-label={lang === "vi" ? `Thao tác với ${node.name}` : `Actions for ${node.name}`}
       aria-haspopup="menu"
     >
       <Icon name="more" />
@@ -712,8 +776,8 @@ export function FilesPage() {
     <div className="ml-1 flex border border-line-strong bg-surface p-0.5">
       {(
         [
-          ["list", "Xem dạng danh sách"],
-          ["grid", "Xem dạng lưới"],
+          ["list", t("files.listView")],
+          ["grid", t("files.gridView")],
         ] as const
       ).map(([mode, title]) => (
         <button
@@ -751,7 +815,7 @@ export function FilesPage() {
             {...(id ? crumbDrop(null, "root") : {})}
             className={`px-1 ${id ? "text-ink-3 transition hover:text-ink hover:underline" : "text-ink"} ${crumbClass("root")}`}
           >
-            Drive của tôi
+            {t("nav.myDrive")}
           </Link>
           {detailData?.breadcrumb?.map((crumb) => (
             <span key={crumb.id} className="flex min-w-0 items-center gap-2">
@@ -775,10 +839,10 @@ export function FilesPage() {
 
         <div className="flex items-center gap-2">
           <button onClick={handleCreateFolder} className="btn btn-secondary">
-            <Icon name="folderPlus" /> Thư mục mới
+            <Icon name="folderPlus" /> {t("files.newFolderBtn")}
           </button>
           <button onClick={() => setIsUploadModalOpen(true)} className="btn btn-primary">
-            <Icon name="upload" /> Tải lên tệp
+            <Icon name="upload" /> {t("files.uploadBtn")}
           </button>
         </div>
       </div>
@@ -789,18 +853,20 @@ export function FilesPage() {
           <button
             onClick={clearSelection}
             className="icon-btn"
-            title="Bỏ chọn (Esc)"
-            aria-label="Bỏ chọn"
+            title={lang === "vi" ? "Bỏ chọn (Esc)" : "Deselect (Esc)"}
+            aria-label={lang === "vi" ? "Bỏ chọn" : "Deselect"}
           >
             <Icon name="x" />
           </button>
-          <span className="mr-3 font-medium text-ink">Đã chọn {selectedNodes.length} mục</span>
+          <span className="mr-3 font-medium text-ink">
+            {t("files.selectedCount", { count: selectedNodes.length })}
+          </span>
           {singleSelected?.type === "file" && (
             <button
               onClick={() => setShareNode(singleSelected)}
               className="icon-btn"
-              title="Chia sẻ"
-              aria-label="Chia sẻ"
+              title={t("common.share")}
+              aria-label={t("common.share")}
             >
               <Icon name="share" />
             </button>
@@ -810,9 +876,13 @@ export function FilesPage() {
               onClick={() => handleDownload(selectedFiles)}
               className="icon-btn"
               title={
-                selectedFiles.length > 1 ? `Tải xuống ${selectedFiles.length} tệp` : "Tải xuống"
+                selectedFiles.length > 1
+                  ? lang === "vi"
+                    ? `Tải xuống ${selectedFiles.length} tệp`
+                    : `Download ${selectedFiles.length} files`
+                  : t("common.download")
               }
-              aria-label="Tải xuống"
+              aria-label={t("common.download")}
             >
               <Icon name="download" />
             </button>
@@ -821,16 +891,20 @@ export function FilesPage() {
             onClick={() => setMoveNodes(selectedNodes)}
             disabled={selectedNodes.some((n) => n.moving)}
             className="icon-btn"
-            title="Di chuyển (hoặc kéo thả vào thư mục)"
-            aria-label="Di chuyển"
+            title={
+              lang === "vi"
+                ? "Di chuyển (hoặc kéo thả vào thư mục)"
+                : "Move (or drag & drop to folder)"
+            }
+            aria-label={t("common.move")}
           >
             <Icon name="folderInput" />
           </button>
           <button
             onClick={() => handleDelete(selectedNodes)}
             className="icon-btn hover:bg-ink hover:text-inverse"
-            title="Chuyển vào thùng rác (Delete)"
-            aria-label="Chuyển vào thùng rác"
+            title={lang === "vi" ? "Chuyển vào thùng rác (Delete)" : "Move to trash (Delete)"}
+            aria-label={t("common.delete")}
           >
             <Icon name="trash" />
           </button>
@@ -838,15 +912,17 @@ export function FilesPage() {
             <button
               onClick={() => handleCopyPublicLink(singleSelected)}
               className="icon-btn"
-              title="Sao chép link công khai"
-              aria-label="Sao chép link công khai"
+              title={lang === "vi" ? "Sao chép link công khai" : "Copy public link"}
+              aria-label={lang === "vi" ? "Sao chép link công khai" : "Copy public link"}
             >
               <Icon name="link" />
             </button>
           )}
           {singleSelected && moreButton(singleSelected)}
           <span className="ml-auto hidden pr-2 text-xs text-ink-3 xl:inline">
-            Ctrl/⌘ + bấm: chọn thêm · Shift + bấm: chọn một dải · kéo thả vào thư mục để di chuyển
+            {lang === "vi"
+              ? "Ctrl/⌘ + bấm: chọn thêm · Shift + bấm: chọn một dải · kéo thả vào thư mục để di chuyển"
+              : "Ctrl/⌘ + click: add selection · Shift + click: select range · drag & drop to move"}
           </span>
           <span className="ml-auto xl:ml-0">{viewToggle}</span>
         </div>
@@ -862,19 +938,20 @@ export function FilesPage() {
                 type="search"
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Lọc theo tên..."
-                aria-label="Lọc theo tên"
+                placeholder={t("common.searchPlaceholder")}
+                aria-label={t("common.searchPlaceholder")}
                 className="field py-1.5 pl-9"
               />
             </div>
             <span className="whitespace-nowrap">
-              <span className="font-semibold text-ink">{sortedItems.length}</span> mục
-              {id ? " trong thư mục này" : ""}
+              <span className="font-semibold text-ink">{sortedItems.length}</span>{" "}
+              {lang === "vi" ? "mục" : "item(s)"}
+              {id ? (lang === "vi" ? " trong thư mục này" : " in this folder") : ""}
             </span>
           </div>
           <div className="flex items-center gap-2">
             <label htmlFor="sort-field" className="text-ink-3">
-              Sắp xếp
+              {lang === "vi" ? "Sắp xếp" : "Sort by"}
             </label>
             <select
               id="sort-field"
@@ -882,15 +959,15 @@ export function FilesPage() {
               onChange={(e) => setSortField(e.target.value as SortField)}
               className="field w-auto cursor-pointer py-1.5"
             >
-              <option value="name">Tên</option>
-              <option value="date">Ngày sửa</option>
-              <option value="size">Kích thước</option>
+              <option value="name">{t("files.sortName")}</option>
+              <option value="date">{t("files.sortDate")}</option>
+              <option value="size">{t("files.sortSize")}</option>
             </select>
             <button
               onClick={() => setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"))}
               className="icon-btn h-[34px] w-[34px] border border-line-strong bg-surface"
-              title={sortOrder === "asc" ? "Tăng dần" : "Giảm dần"}
-              aria-label={sortOrder === "asc" ? "Tăng dần" : "Giảm dần"}
+              title={sortOrder === "asc" ? (lang === "vi" ? "Tăng dần" : "Ascending") : (lang === "vi" ? "Giảm dần" : "Descending")}
+              aria-label={sortOrder === "asc" ? (lang === "vi" ? "Tăng dần" : "Ascending") : (lang === "vi" ? "Giảm dần" : "Descending")}
             >
               <Icon name={sortOrder === "asc" ? "arrowUp" : "arrowDown"} />
             </button>
@@ -899,7 +976,10 @@ export function FilesPage() {
         </div>
       )}
 
-      <StatusLine loading={isLoading && "Đang tải dữ liệu..."} error={error} />
+      <StatusLine
+        loading={isLoading && (lang === "vi" ? "Đang tải dữ liệu..." : "Loading data...")}
+        error={error}
+      />
 
       {/* Vùng nội dung: bấm vào chỗ trống để bỏ chọn, kéo trên chỗ trống để quét chọn */}
       <div
@@ -908,16 +988,23 @@ export function FilesPage() {
         className="min-h-[55vh] pb-16"
         role="listbox"
         aria-multiselectable="true"
-        aria-label="Các mục trong thư mục"
+        aria-label={lang === "vi" ? "Các mục trong thư mục" : "Items in folder"}
       >
         {listData && sortedItems.length === 0 && keyword && (
-          <EmptyState icon="search" title={`Không có mục nào khớp "${query.trim()}"`} />
+          <EmptyState
+            icon="search"
+            title={
+              lang === "vi"
+                ? `Không có mục nào khớp "${query.trim()}"`
+                : `No items matching "${query.trim()}"`
+            }
+          />
         )}
         {listData && sortedItems.length === 0 && !keyword && (
           <EmptyState
             icon="folder"
-            title="Thư mục này hiện đang trống"
-            hint='Bấm "Tải lên tệp" hoặc kéo thả tệp từ máy vào đây để bắt đầu'
+            title={t("files.emptyFolderTitle")}
+            hint={t("files.emptyFolderDesc")}
           />
         )}
 
@@ -927,10 +1014,10 @@ export function FilesPage() {
             <table className="w-full text-left text-sm">
               <thead className="table-head">
                 <tr>
-                  <th className="px-4 py-3">Tên</th>
-                  <th className="px-4 py-3">Dung lượng</th>
-                  <th className="px-4 py-3">Ngày cập nhật</th>
-                  <th className="w-12 px-2 py-3" aria-label="Thao tác" />
+                  <th className="px-4 py-3">{t("common.name")}</th>
+                  <th className="px-4 py-3">{t("common.size")}</th>
+                  <th className="px-4 py-3">{t("common.lastModified")}</th>
+                  <th className="w-12 px-2 py-3" aria-label={t("common.actions")} />
                 </tr>
               </thead>
               <tbody className="divide-y divide-line">
@@ -989,7 +1076,9 @@ export function FilesPage() {
           <div className="space-y-6">
             {folders.length > 0 && (
               <section>
-                <h2 className="mb-2.5 text-sm font-medium text-ink-2">Thư mục</h2>
+                <h2 className="mb-2.5 text-sm font-medium text-ink-2">
+                  {lang === "vi" ? "Thư mục" : "Folders"}
+                </h2>
                 <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
                   {folders.map((node) => (
                     <div
@@ -1013,7 +1102,9 @@ export function FilesPage() {
 
             {files.length > 0 && (
               <section>
-                <h2 className="mb-2.5 text-sm font-medium text-ink-2">Tệp</h2>
+                <h2 className="mb-2.5 text-sm font-medium text-ink-2">
+                  {lang === "vi" ? "Tệp" : "Files"}
+                </h2>
                 <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                   {files.map((node) => (
                     <div
@@ -1066,8 +1157,10 @@ export function FilesPage() {
       {fileDragOver && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-10">
           <div className="flex items-center gap-2 border border-ink bg-ink px-5 py-3 text-sm font-medium text-inverse shadow-2xl">
-            <Icon name="upload" /> Thả tệp để tải lên{" "}
-            {id ? `"${detailData?.name ?? "thư mục này"}"` : "Drive của tôi"}
+            <Icon name="upload" /> {lang === "vi" ? "Thả tệp để tải lên " : "Drop files to upload to "}
+            {id
+              ? `"${detailData?.name ?? (lang === "vi" ? "thư mục này" : "this folder")}"`
+              : t("nav.myDrive")}
           </div>
         </div>
       )}
