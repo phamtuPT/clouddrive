@@ -16,17 +16,33 @@ provider "aws" {
   }
 }
 
-# Token đọc từ biến môi trường CLOUDFLARE_API_TOKEN (quyền Workers R2 Storage: Edit).
+# Chứng chỉ ACM cho CloudFront phải tạo ở us-east-1
+provider "aws" {
+  alias  = "us_east_1"
+  region = "us-east-1"
+  default_tags {
+    tags = { Project = "clouddrive", Env = var.env, ManagedBy = "terraform" }
+  }
+}
+
+# Token đọc từ biến môi trường CLOUDFLARE_API_TOKEN: quyền Workers R2 Storage: Edit;
+# có web_domains thì thêm Zone: Read và DNS: Edit cho zone đó (docs/bootstrap.md, mục Tên miền).
 # Chỉ cần khi đã điền cloudflare_account_id.
 provider "cloudflare" {}
 
 module "stack" {
-  source                = "../../modules/stack"
+  source = "../../modules/stack"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
   env                   = var.env
   services_root         = abspath("${path.root}/../../../services")
   protect_data          = var.protect_data
   extra_callback_urls   = var.extra_callback_urls
   web_cdn_enabled       = var.web_cdn_enabled
+  web_domains           = var.web_domains
+  web_domain_zone       = var.web_domain_zone
   google_client_id      = var.google_client_id
   google_client_secret  = var.google_client_secret
   budget_email          = var.budget_email

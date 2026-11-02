@@ -32,6 +32,12 @@ module "web" {
   account_id    = local.account_id
   force_destroy = true
   cdn_enabled   = var.web_cdn_enabled
+  domains       = var.web_domains
+  domain_zone   = var.web_domain_zone
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
 }
 
 module "queues" {

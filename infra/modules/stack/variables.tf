@@ -71,3 +71,15 @@ variable "log_level" {
   type    = string
   default = "INFO"
 }
+
+variable "web_domains" {
+  description = "Tên miền riêng cho web (tên đầu là chính); rỗng = dùng *.cloudfront.net"
+  type        = list(string)
+  default     = []
+}
+
+variable "web_domain_zone" {
+  description = "Zone Cloudflare chứa web_domains"
+  type        = string
+  default     = ""
+}

@@ -131,5 +131,16 @@ Cần `google_redirect_uri` từ bước 4.
   Tuỳ chọn: bật **Required reviewers** cho Environment `prod` để job chờ duyệt (chỉ có với repo public hoặc
   gói Enterprise).
   Lưu ý: khi CloudFront chưa được AWS mở, đặt `web_cdn_enabled = false` trong `infra/envs/prod/terraform.tfvars`.
+- **Tên miền `clouddrive.io.vn` (DNS ở Cloudflare):** prod dùng `clouddrive.io.vn` + `www.clouddrive.io.vn`,
+  dev dùng `dev.clouddrive.io.vn`. Terraform tự tạo chứng chỉ ACM (us-east-1), bản ghi xác thực, alias
+  CloudFront và bản ghi CNAME (DNS only); Cognito callback và link chia sẻ tự đổi theo. Làm tay một lần:
+  1. Cloudflare dashboard → **Add a domain** → `clouddrive.io.vn` → gói **Free**. Ghi lại 2 nameserver
+     Cloudflare đưa (dạng `xxx.ns.cloudflare.com`).
+  2. iNET (portal.inet.vn) → Tên miền → `clouddrive.io.vn` → đổi **Nameserver** sang 2 nameserver trên
+     (tắt DNSSEC trước nếu đang bật). Chờ Cloudflare báo zone **Active** (vài phút tới vài giờ với tên miền .vn).
+  3. Sửa token đang dùng cho `CLOUDFLARE_API_TOKEN`: thêm **Zone · Zone · Read** và **Zone · DNS · Edit**,
+     Zone Resources chọn `clouddrive.io.vn`. Sửa token cũ thì giá trị không đổi, không phải cập nhật GitHub Secret.
+  4. Điền `web_domains` và `web_domain_zone = "clouddrive.io.vn"` trong `terraform.tfvars` của từng môi trường,
+     deploy lại. Lần đầu chờ ACM xác thực và CloudFront cập nhật khoảng 5–15 phút.
 - **PR:** CI chạy `terraform plan` cho dev (chỉ đọc) và in kết quả ở trang tóm tắt của job.
 - **Sau khi nộp bài:** `terraform destroy` trong `infra/envs/dev` và `infra/envs/prod` để không phát sinh chi phí.

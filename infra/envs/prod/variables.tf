@@ -66,3 +66,13 @@ variable "alert_email" {
   type        = string
   default     = ""
 }
+
+variable "web_domains" {
+  type    = list(string)
+  default = []
+}
+
+variable "web_domain_zone" {
+  type    = string
+  default = ""
+}

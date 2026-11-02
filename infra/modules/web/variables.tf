@@ -24,3 +24,15 @@ variable "fallback_url" {
   type        = string
   default     = "http://localhost:5173"
 }
+
+variable "domains" {
+  description = "Tên miền riêng cho web, tên đầu tiên là chính (vd. [\"clouddrive.io.vn\", \"www.clouddrive.io.vn\"]); rỗng = dùng *.cloudfront.net"
+  type        = list(string)
+  default     = []
+}
+
+variable "domain_zone" {
+  description = "Zone Cloudflare chứa các tên miền trên (vd. clouddrive.io.vn)"
+  type        = string
+  default     = ""
+}
