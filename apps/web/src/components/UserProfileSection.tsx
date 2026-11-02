@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AVATAR_MAX_BYTES, type AvatarUploadRequest, type Profile } from "@clouddrive/contracts";
 import { api, unwrap } from "../api/client";
+import { config } from "../config";
 import { Icon } from "./Icon";
 import { Modal } from "./ui";
 
@@ -228,6 +229,14 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
               >
                 <Icon name="pencil" size={14} /> Chỉnh sửa hồ sơ
               </button>
+              {/* Cổng developer (tài liệu, API, SDK); quản lý API key vẫn ở /developer, cổng có nút dẫn về */}
+              <a
+                href={config.developersUrl}
+                onClick={() => setMenuOpen(false)}
+                className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-muted hover:text-ink"
+              >
+                <Icon name="code" size={14} /> Developer
+              </a>
               <button
                 type="button"
                 onClick={() => {

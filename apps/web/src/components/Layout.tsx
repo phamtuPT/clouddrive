@@ -18,7 +18,7 @@ const NAV: { to: string; label: string; icon: IconName }[] = [
   { to: "/", label: "Drive của tôi", icon: "harddrive" },
   { to: "/shared", label: "Đã chia sẻ", icon: "link" },
   { to: "/trash", label: "Thùng rác", icon: "trash" },
-  { to: "/developer", label: "Developer", icon: "code" },
+  // Developer nằm trong menu tài khoản (UserProfileSection), dẫn sang cổng developer
 ];
 
 /** Logo đơn sắc: ô vuông đen chứa đám mây trắng */
