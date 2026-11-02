@@ -142,5 +142,11 @@ Cần `google_redirect_uri` từ bước 4.
      Zone Resources chọn `clouddrive.io.vn`. Sửa token cũ thì giá trị không đổi, không phải cập nhật GitHub Secret.
   4. Điền `web_domains` và `web_domain_zone = "clouddrive.io.vn"` trong `terraform.tfvars` của từng môi trường,
      deploy lại. Lần đầu chờ ACM xác thực và CloudFront cập nhật khoảng 5–15 phút.
+  5. Tệp công khai dùng `files.clouddrive.io.vn` (prod) / `files-dev.clouddrive.io.vn` (dev): đặt `r2_public_domain`.
+     Khoá R2 cho Lambda (Account API token `clouddrive-dev-lambda`, quyền Bucket Item Write) phải gồm cả
+     `clouddrive-prod-public` và `clouddrive-prod-trash`.
+  6. Đã chỉnh tay trên dashboard (02/11/2026): zone → **Caching → Configuration → Browser Cache TTL =
+     Respect Existing Headers**. Mặc định 4 giờ ghi đè `Cache-Control: public, no-cache` của tệp công khai, khiến
+     trình duyệt còn xem được tệp sau khi đã chuyển riêng tư / vào thùng rác.
 - **PR:** CI chạy `terraform plan` cho dev (chỉ đọc) và in kết quả ở trang tóm tắt của job.
 - **Sau khi nộp bài:** `terraform destroy` trong `infra/envs/dev` và `infra/envs/prod` để không phát sinh chi phí.
