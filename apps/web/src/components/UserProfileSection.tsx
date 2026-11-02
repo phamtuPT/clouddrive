@@ -121,11 +121,11 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
     setFormError(null);
 
     if (!AVATAR_TYPES.includes(file.type)) {
-      setFormError("Vui lòng chọn ảnh JPG, PNG hoặc WebP.");
+      setFormError(t("profile.avatarTypeErr"));
       return;
     }
     if (file.size > AVATAR_MAX_BYTES) {
-      setFormError("Ảnh đại diện không được vượt quá 2MB!");
+      setFormError(t("profile.avatarSizeErr"));
       return;
     }
     setPendingFile(file);
@@ -257,7 +257,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
       {/* 2. MODAL CHỈNH SỬA HỒ SƠ TÀI KHOẢN */}
       {isOpen && (
         <Modal
-          title={t("nav.editProfile")}
+          title={t("profile.title")}
           onClose={() => setIsOpen(false)}
           footer={
             <>
@@ -283,7 +283,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                   {tempAvatar ? (
                     <img
                       src={tempAvatar}
-                      alt="Xem trước ảnh đại diện"
+                      alt={t("profile.changeAvatar")}
                       className="h-full w-full object-cover"
                     />
                   ) : (
@@ -296,7 +296,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                   onClick={() => fileInputRef.current?.click()}
                   className="absolute inset-0 flex cursor-pointer items-center justify-center rounded-full bg-black/50 text-xs font-medium text-white opacity-0 transition group-hover/avatar:opacity-100"
                 >
-                  Đổi ảnh
+                  {t("profile.changeAvatar")}
                 </button>
               </div>
 
@@ -314,7 +314,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                   onClick={() => fileInputRef.current?.click()}
                   className="btn btn-secondary btn-sm"
                 >
-                  <Icon name="camera" size={14} /> Tải ảnh mới
+                  <Icon name="camera" size={14} /> {t("profile.uploadNewAvatar")}
                 </button>
                 {tempAvatar && (
                   <button
@@ -322,17 +322,17 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                     onClick={handleRemoveAvatar}
                     className="btn btn-danger btn-sm"
                   >
-                    Xoá ảnh
+                    {t("profile.removeAvatar")}
                   </button>
                 )}
               </div>
-              <p className="text-center text-xs text-ink-3">Hỗ trợ JPG, PNG, WebP (Tối đa 2MB)</p>
+              <p className="text-center text-xs text-ink-3">{t("profile.avatarHint")}</p>
             </div>
 
             {/* Vùng Chỉnh sửa Tên hiển thị */}
             <div>
               <label className="label" htmlFor="profile-name">
-                Tên hiển thị *
+                {t("profile.displayName")} *
               </label>
               <input
                 id="profile-name"
@@ -340,7 +340,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                 required
                 value={tempName}
                 onChange={(e) => setTempName(e.target.value)}
-                placeholder="Nhập họ và tên..."
+                placeholder={t("profile.namePlaceholder")}
                 className="field"
               />
             </div>
@@ -348,7 +348,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
             {/* Email (Chỉ đọc) */}
             <div>
               <label className="label" htmlFor="profile-email">
-                Địa chỉ Email
+                {t("profile.emailAddress")}
               </label>
               <input
                 id="profile-email"
@@ -368,7 +368,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
             {/* Thông báo thành công */}
             {saveSuccess && (
               <div className="alert">
-                <Icon name="check" className="mt-0.5" /> Đã lưu thay đổi thông tin thành công!
+                <Icon name="check" className="mt-0.5" /> {t("profile.saveSuccess")}
               </div>
             )}
           </form>

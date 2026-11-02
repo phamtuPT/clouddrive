@@ -2,13 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Icon } from "@web/components/Icon";
 import { CONSOLE_URL, config } from "../config";
-
-const NAV = [
-  { to: "/docs", label: "Tài liệu" },
-  { to: "/reference", label: "Tra cứu API" },
-  { to: "/sdk", label: "SDK" },
-  { to: "/changelog", label: "Cập nhật mới" },
-];
+import { useI18n } from "../lib/i18n";
 
 /** Logo đơn sắc như web, kèm nhãn Developers */
 export function Logo() {
@@ -30,9 +24,17 @@ export function Logo() {
 }
 
 function Header() {
+  const { lang, toggleLang } = useI18n();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
+
+  const navItems = [
+    { to: "/docs", label: lang === "vi" ? "Tài liệu" : "Docs" },
+    { to: "/reference", label: lang === "vi" ? "Tra cứu API" : "API Reference" },
+    { to: "/sdk", label: "SDK" },
+    { to: "/changelog", label: lang === "vi" ? "Cập nhật mới" : "Changelog" },
+  ];
 
   const link = ({ isActive }: { isActive: boolean }) =>
     `px-3 py-2 text-sm font-medium transition ${isActive ? "text-ink" : "text-ink-2 hover:text-ink"}`;
@@ -42,15 +44,25 @@ function Header() {
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
         <Logo />
         <nav className="ml-4 hidden items-center md:flex">
-          {NAV.map((n) => (
+          {navItems.map((n) => (
             <NavLink key={n.to} to={n.to} className={link}>
               {n.label}
             </NavLink>
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleLang}
+            className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
+            title={lang === "vi" ? "Chuyển sang English" : "Chuyển sang Tiếng Việt"}
+            aria-label="Toggle language"
+          >
+            <Icon name="globe" size={13} />
+            <span>{lang === "vi" ? "EN" : "VI"}</span>
+          </button>
           <a href={CONSOLE_URL} className="btn btn-primary btn-sm">
-            <Icon name="key" size={14} /> Lấy API key
+            <Icon name="key" size={14} /> {lang === "vi" ? "Lấy API key" : "Get API key"}
           </a>
           <button
             className="icon-btn md:hidden"
@@ -64,7 +76,7 @@ function Header() {
       </div>
       {open && (
         <nav className="flex flex-col border-t border-line px-2 py-2 md:hidden">
-          {NAV.map((n) => (
+          {navItems.map((n) => (
             <NavLink key={n.to} to={n.to} className={link}>
               {n.label}
             </NavLink>
@@ -76,29 +88,33 @@ function Header() {
 }
 
 function Footer() {
+  const { lang } = useI18n();
   const columns = [
     {
-      title: "Nhà phát triển",
+      title: lang === "vi" ? "Nhà phát triển" : "Developers",
       links: [
-        { label: "Bắt đầu nhanh", to: "/docs#bat-dau" },
-        { label: "Tài liệu", to: "/docs" },
-        { label: "Tra cứu API", to: "/reference" },
-        { label: "Cập nhật mới", to: "/changelog" },
+        { label: lang === "vi" ? "Bắt đầu nhanh" : "Quickstart", to: "/docs#bat-dau" },
+        { label: lang === "vi" ? "Tài liệu" : "Docs", to: "/docs" },
+        { label: lang === "vi" ? "Tra cứu API" : "API Reference", to: "/reference" },
+        { label: lang === "vi" ? "Cập nhật mới" : "Changelog", to: "/changelog" },
       ],
     },
     {
-      title: "Công cụ",
+      title: lang === "vi" ? "Công cụ" : "Tools",
       links: [
-        { label: "SDK JavaScript", to: "/sdk" },
-        { label: "clouddrive-sdk trên npm", href: "https://www.npmjs.com/package/clouddrive-sdk" },
+        { label: lang === "vi" ? "SDK JavaScript" : "JavaScript SDK", to: "/sdk" },
+        {
+          label: lang === "vi" ? "clouddrive-sdk trên npm" : "clouddrive-sdk on npm",
+          href: "https://www.npmjs.com/package/clouddrive-sdk",
+        },
         { label: "Developer Console", href: CONSOLE_URL },
       ],
     },
     {
       title: "CloudDrive",
       links: [
-        { label: "Mở CloudDrive", href: config.appUrl },
-        { label: "Trạng thái API", to: "/docs#gioi-han" },
+        { label: lang === "vi" ? "Mở CloudDrive" : "Open CloudDrive", href: config.appUrl },
+        { label: lang === "vi" ? "Trạng thái API" : "API Status", to: "/docs#gioi-han" },
       ],
     },
   ];
@@ -108,7 +124,9 @@ function Footer() {
         <div>
           <Logo />
           <p className="mt-3 max-w-xs text-sm text-ink-3">
-            Lưu trữ và chia sẻ tệp từ ứng dụng của bạn qua REST API và SDK JavaScript.
+            {lang === "vi"
+              ? "Lưu trữ và chia sẻ tệp từ ứng dụng của bạn qua REST API và SDK JavaScript."
+              : "Store and share files from your applications via REST API and JavaScript SDK."}
           </p>
         </div>
         {columns.map((col) => (

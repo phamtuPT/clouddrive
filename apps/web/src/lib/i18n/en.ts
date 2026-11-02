@@ -173,5 +173,18 @@ export const en: Translations = {
     revokedTitle: "Link Has Been Revoked",
     incorrectPassword: "Incorrect password",
   },
+  profile: {
+    title: "Account Profile",
+    avatarHint: "Supports JPG, PNG, WebP (Max 2MB)",
+    changeAvatar: "Change photo",
+    uploadNewAvatar: "Upload photo",
+    removeAvatar: "Remove photo",
+    displayName: "Display name",
+    namePlaceholder: "Enter full name...",
+    emailAddress: "Email address",
+    saveSuccess: "Profile updated successfully!",
+    avatarTypeErr: "Please choose a JPG, PNG, or WebP image.",
+    avatarSizeErr: "Avatar image must not exceed 2MB!",
+  },
 };
 

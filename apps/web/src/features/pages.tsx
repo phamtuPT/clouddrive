@@ -1,4 +1,5 @@
 import { Icon } from "../components/Icon";
+import { useI18n } from "../lib/i18n";
 
 // Xuất khẩu trang Đã chia sẻ từ thư mục shares
 export { SharedPage } from "./shares/SharedPage";
@@ -20,15 +21,20 @@ export { PublicSharePage } from "./public-share/PublicSharePage";
 
 // Component thông báo khi người dùng truy cập vào đường dẫn không tồn tại (Lỗi 404)
 export function NotFoundPage() {
+  const { lang, t } = useI18n();
   return (
     <div className="dot-grid flex min-h-screen flex-col items-center justify-center bg-canvas p-8 text-center">
       <p className="font-mono text-[120px] leading-none font-bold tracking-tighter text-ink">404</p>
-      <h2 className="mt-4 text-xl font-semibold text-ink">Không tìm thấy trang</h2>
+      <h2 className="mt-4 text-xl font-semibold text-ink">
+        {lang === "vi" ? "Không tìm thấy trang" : "Page not found"}
+      </h2>
       <p className="mt-2 max-w-sm text-sm text-ink-2">
-        Đường dẫn bạn yêu cầu không tồn tại hoặc đã được chuyển sang vị trí khác.
+        {lang === "vi"
+          ? "Đường dẫn bạn yêu cầu không tồn tại hoặc đã được chuyển sang vị trí khác."
+          : "The requested page does not exist or has been moved to another location."}
       </p>
       <a href="/" className="btn btn-primary mt-6">
-        <Icon name="arrowLeft" /> Về Drive của tôi
+        <Icon name="arrowLeft" /> {lang === "vi" ? "Về Drive của tôi" : `Back to ${t("nav.myDrive")}`}
       </a>
     </div>
   );

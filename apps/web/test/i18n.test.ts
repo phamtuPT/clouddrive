@@ -49,6 +49,10 @@ describe("i18n translations", () => {
     expect(vi.files.sortName).toBe("Tên");
     expect(vi.files.sortDate).toBe("Ngày sửa");
     expect(vi.files.sortSize).toBe("Kích thước");
+    expect(vi.profile.displayName).toBe("Tên hiển thị");
+    expect(en.profile.displayName).toBe("Display name");
+    expect(vi.profile.emailAddress).toBe("Địa chỉ Email");
+    expect(en.profile.emailAddress).toBe("Email address");
   });
 });
 

@@ -5,7 +5,7 @@ export const vi: Translations = {
     appName: "CloudDrive",
     loading: "Đang tải...",
     saving: "Đang lưu...",
-    cancel: "Hủy bỏ",
+    cancel: "Huỷ",
     confirm: "Xác nhận",
     understood: "Đã hiểu",
     close: "Đóng",
@@ -172,6 +172,19 @@ export const vi: Translations = {
     exhaustedTitle: "Liên kết đã hết lượt tải",
     revokedTitle: "Liên kết đã bị thu hồi",
     incorrectPassword: "Mật khẩu không chính xác",
+  },
+  profile: {
+    title: "Hồ sơ tài khoản",
+    avatarHint: "Hỗ trợ JPG, PNG, WebP (Tối đa 2MB)",
+    changeAvatar: "Đổi ảnh",
+    uploadNewAvatar: "Tải ảnh mới",
+    removeAvatar: "Xoá ảnh",
+    displayName: "Tên hiển thị",
+    namePlaceholder: "Nhập họ và tên...",
+    emailAddress: "Địa chỉ Email",
+    saveSuccess: "Đã lưu thay đổi thông tin thành công!",
+    avatarTypeErr: "Vui lòng chọn ảnh JPG, PNG hoặc WebP.",
+    avatarSizeErr: "Ảnh đại diện không được vượt quá 2MB!",
   },
 };
 

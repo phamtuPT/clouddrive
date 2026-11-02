@@ -173,5 +173,18 @@ export interface Translations {
     revokedTitle: string;
     incorrectPassword: string;
   };
+  profile: {
+    title: string;
+    avatarHint: string;
+    changeAvatar: string;
+    uploadNewAvatar: string;
+    removeAvatar: string;
+    displayName: string;
+    namePlaceholder: string;
+    emailAddress: string;
+    saveSuccess: string;
+    avatarTypeErr: string;
+    avatarSizeErr: string;
+  };
 }
 
