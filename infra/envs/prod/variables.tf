@@ -86,3 +86,8 @@ variable "api_domain" {
   type    = string
   default = ""
 }
+
+variable "developers_domains" {
+  type    = list(string)
+  default = []
+}

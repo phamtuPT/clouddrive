@@ -36,6 +36,7 @@ export default defineConfig(
     "**/playwright-report/**",
     "**/test-results/**",
     "apps/web/public/**",
+    "apps/developers/public/**",
     "services/workers/layers/**",
     "tests/load/**",
   ]),
@@ -51,7 +52,7 @@ export default defineConfig(
     },
   },
   {
-    files: ["apps/web/src/**"],
+    files: ["apps/web/src/**", "apps/developers/src/**"],
     languageOptions: { globals: globals.browser },
   },
   {
@@ -88,7 +89,7 @@ export default defineConfig(
     rules: forbid(["@clouddrive/api", "@clouddrive/platform", "@clouddrive/web", "clouddrive-sdk"]),
   },
   {
-    files: ["apps/web/src/**"],
+    files: ["apps/web/src/**", "apps/developers/src/**"],
     rules: forbid(BACKEND, noNodeOnlyContracts),
   },
 );

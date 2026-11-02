@@ -95,3 +95,9 @@ variable "api_domain" {
   type        = string
   default     = ""
 }
+
+variable "developers_domains" {
+  description = "Tên miền cho cổng developer (nằm trong web_domain_zone); rỗng = *.cloudfront.net"
+  type        = list(string)
+  default     = []
+}

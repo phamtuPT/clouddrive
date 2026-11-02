@@ -1,0 +1,3 @@
+/* Cùng hệ giao diện đơn sắc với web; quét thêm thư mục components của web vì portal dùng lại Icon, CodeWindow */
+@import "../../web/src/index.css";
+@source "../../web/src/components";

@@ -1,24 +1,24 @@
-// Import React và hook useState
 import { useState } from "react";
-// Import Link từ React Router
-import { Link } from "react-router";
-// Danh sách endpoint kênh ext, sinh lúc build từ packages/contracts/openapi.yaml (xem apps/web/extApiSpec.ts)
+// Danh sách endpoint kênh ext, sinh lúc build từ packages/contracts/openapi.yaml (xem apps/developers/extApiSpec.ts)
 import operations from "virtual:ext-api";
-import type { ExtField, ExtOperation } from "../../../extApiSpec";
-// Import địa chỉ base API
-import { config } from "../../config";
-import { Icon } from "../../components/Icon";
-import { CodeWindow, PageHeader } from "../../components/ui";
+import { Icon } from "@web/components/Icon";
+import { CodeWindow, PageHeader } from "@web/components/ui";
+import type { ExtField, ExtOperation } from "../../extApiSpec";
+import { CONSOLE_URL, EXT_BASE } from "../config";
+import { DocLayout } from "../components/Shell";
 
-// Gốc của Developer API: cùng API Gateway với web, tiền tố /ext/v1 thay cho /v1
-const EXT_BASE = `${config.apiUrl.replace(/\/v1$/, "")}/ext/v1`;
-
-// Tên nhóm hiển thị theo tag trong openapi.yaml
-const TAG_TITLES: Record<string, string> = {
-  nodes: "Tệp & thư mục",
-  transfer: "Tải lên / tải xuống",
-  shares: "Chia sẻ",
-  trash: "Tài khoản",
+/** Tên và mô tả nhóm theo tag trong openapi.yaml (trang chủ dùng chung) */
+export const TAGS: Record<string, { title: string; blurb: string }> = {
+  nodes: {
+    title: "Tệp & thư mục",
+    blurb: "Liệt kê, xem chi tiết, tạo thư mục theo đường dẫn, xoá.",
+  },
+  transfer: {
+    title: "Tải lên / tải xuống",
+    blurb: "Upload một lần hoặc nhiều phần, tải tiếp, link tải.",
+  },
+  shares: { title: "Chia sẻ", blurb: "Link có hạn, mật khẩu và giới hạn lượt tải." },
+  trash: { title: "Tài khoản", blurb: "Dung lượng đã dùng và hạn mức của tài khoản." },
 };
 
 // Ghi chú thêm cho một số endpoint mà summary trong hợp đồng chưa nói hết
@@ -133,12 +133,15 @@ function Endpoint({ op, apiKey }: { op: ExtOperation; apiKey: string }) {
     `curl -X ${op.method} "${EXT_BASE}${op.path}"`,
     `  -H "x-api-key: $CLOUDDRIVE_API_KEY"`,
     ...(op.bodyFields.length
-      ? [`  -H "Content-Type: application/json"`, `  -d '${(op.bodyExample ?? "{}").replace(/\s+/g, " ")}'`]
+      ? [
+          `  -H "Content-Type: application/json"`,
+          `  -d '${(op.bodyExample ?? "{}").replace(/\s+/g, " ")}'`,
+        ]
       : []),
   ].join(" \\\n");
 
   return (
-    <details id={op.operationId} className="group scroll-mt-4">
+    <details id={op.operationId} className="group scroll-mt-20">
       <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2.5 p-4 select-none hover:bg-muted">
         <MethodBadge method={op.method} />
         <span className="font-mono text-sm font-medium text-ink">/ext/v1{op.path}</span>
@@ -232,10 +235,8 @@ function Endpoint({ op, apiKey }: { op: ExtOperation; apiKey: string }) {
   );
 }
 
-/**
- * Trang Tài liệu REST API dành cho Lập trình viên (/developer/docs) - Phụ trách: Lợi (T16)
- */
-export function ApiDocsPage() {
+/** Trang Tra cứu API (/reference): mọi endpoint kênh ext, gọi thử bằng API key người dùng nhập */
+export function ReferencePage() {
   // API key chỉ giữ trong bộ nhớ của trang, không lưu lại
   const [apiKey, setApiKey] = useState("");
   const groups = Object.entries(
@@ -244,31 +245,24 @@ export function ApiDocsPage() {
       return acc;
     }, {}),
   );
+  const toc = groups.map(([tag]) => ({ id: tag, label: TAGS[tag]?.title ?? tag }));
 
   return (
-    <div>
-      {/* Tiêu đề trang */}
-      <Link
-        to="/developer"
-        className="mb-3 inline-flex items-center gap-1.5 text-sm text-ink-2 hover:text-ink"
-      >
-        <Icon name="arrowLeft" size={14} /> Developer Console
-      </Link>
+    <DocLayout toc={[{ id: "goi-thu", label: "Gọi thử" }, ...toc]}>
       <PageHeader
-        title="Tài liệu REST API"
+        title="Tra cứu API"
         description={
           <>
-            Giao diện API REST (<code className="font-mono">/ext/v1</code>) tương thích với mọi ngôn
-            ngữ lập trình qua tiêu đề xác thực{" "}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">x-api-key</code>. Danh
-            sách dưới đây sinh trực tiếp từ hợp đồng OpenAPI của hệ thống.
+            REST API dưới <code className="font-mono">/ext/v1</code>, xác thực bằng header{" "}
+            <code className="bg-muted px-1 py-0.5 font-mono text-xs">x-api-key</code>. Danh sách
+            sinh trực tiếp từ hợp đồng OpenAPI nên luôn khớp với hệ thống.
           </>
         }
       />
 
-      <div className="space-y-6">
+      <div className="space-y-8">
         {/* Khung nhập API Key để gọi thử nghiệm */}
-        <section className="card p-5">
+        <section id="goi-thu" className="card scroll-mt-20 p-5">
           <label className="label flex items-center gap-1.5" htmlFor="docs-api-key">
             <Icon name="key" size={12} /> API key để gọi thử
           </label>
@@ -282,17 +276,19 @@ export function ApiDocsPage() {
             className="field w-full font-mono text-xs"
           />
           <p className="mt-2 text-xs text-ink-3">
-            Gốc API: <code className="font-mono">{EXT_BASE}</code>. Mọi phản hồi có dạng{" "}
-            <code className="font-mono">{"{ success, data }"}</code> hoặc{" "}
-            <code className="font-mono">{"{ success: false, error: { code, message } }"}</code>.
-            Key chỉ dùng trong trang này và không được lưu lại.
+            Gốc API: <code className="font-mono">{EXT_BASE}</code>. Chưa có key? Tạo ở{" "}
+            <a href={CONSOLE_URL} className="text-ink underline underline-offset-2">
+              Developer Console
+            </a>
+            . Key chỉ dùng trong trang này và không được lưu lại.
           </p>
         </section>
 
         {/* Các endpoint theo nhóm */}
         {groups.map(([tag, ops]) => (
-          <section key={tag}>
-            <h3 className="section-title mb-3">{TAG_TITLES[tag] ?? tag}</h3>
+          <section key={tag} id={tag} className="scroll-mt-20">
+            <h3 className="section-title mb-1">{TAGS[tag]?.title ?? tag}</h3>
+            <p className="mb-3 text-sm text-ink-3">{TAGS[tag]?.blurb}</p>
             <div className="card divide-y divide-line overflow-hidden">
               {ops.map((op) => (
                 <Endpoint key={op.operationId} op={op} apiKey={apiKey} />
@@ -301,6 +297,6 @@ export function ApiDocsPage() {
           </section>
         ))}
       </div>
-    </div>
+    </DocLayout>
   );
 }

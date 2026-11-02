@@ -4,7 +4,7 @@
   "description": "SDK JavaScript cho CloudDrive — lưu trữ và chia sẻ tệp qua REST API",
   "license": "MIT",
   "author": "CloudDrive contributors",
-  "homepage": "https://github.com/phamtuPT/clouddrive/tree/main/packages/sdk#readme",
+  "homepage": "https://developers.clouddrive.io.vn/sdk",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/phamtuPT/clouddrive.git",

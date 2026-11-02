@@ -9,8 +9,8 @@ export { TrashPage } from "./trash/TrashPage";
 // Xuất khẩu trang Developer Console từ thư mục developer
 export { DeveloperPage } from "./developer/DeveloperPage";
 
-// Xuất khẩu trang Tài liệu Swagger API từ thư mục docs
-export { ApiDocsPage } from "./docs/ApiDocsPage";
+// /developer/docs cũ: tài liệu đã chuyển sang cổng developers.clouddrive.io.vn
+export { DeveloperDocsRedirect } from "./developer/DeveloperDocsRedirect";
 
 // Xuất khẩu trang Đăng nhập từ thư mục auth
 export { LoginPage } from "./auth/LoginPage";

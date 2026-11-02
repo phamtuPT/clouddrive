@@ -10,6 +10,18 @@ output "cloudfront_distribution_id" {
   value = module.web.distribution_id
 }
 
+output "developers_url" {
+  value = module.developers.url
+}
+
+output "developers_bucket" {
+  value = module.developers.bucket_name
+}
+
+output "developers_distribution_id" {
+  value = module.developers.distribution_id
+}
+
 output "api_base_url" {
   description = "Web dùng {api_base_url}/v1, SDK dùng {api_base_url}/ext/v1"
   value       = module.api.base_url

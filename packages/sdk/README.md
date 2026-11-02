@@ -4,6 +4,8 @@ SDK JavaScript chính thức cho **CloudDrive** — Dịch vụ lưu trữ và c
 
 Thư viện hỗ trợ chạy đa nền tảng trên cả **Node.js (>= 20)** và **Trình duyệt Web**.
 
+Tài liệu đầy đủ, tra cứu REST API và gọi thử: https://developers.clouddrive.io.vn
+
 ## Cài đặt
 
 ```bash

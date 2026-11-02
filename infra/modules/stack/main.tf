@@ -40,6 +40,22 @@ module "web" {
   }
 }
 
+# Cổng tài liệu cho developer (apps/developers): cùng module với web, bucket + CloudFront riêng.
+module "developers" {
+  source        = "../web"
+  name          = "${local.name}-developers"
+  account_id    = local.account_id
+  force_destroy = true
+  cdn_enabled   = var.web_cdn_enabled
+  domains       = var.developers_domains
+  domain_zone   = var.web_domain_zone
+  fallback_url  = "http://localhost:5175"
+  providers = {
+    aws           = aws
+    aws.us_east_1 = aws.us_east_1
+  }
+}
+
 module "queues" {
   source = "../queues"
   name   = local.name

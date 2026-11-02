@@ -2,8 +2,6 @@
 import { useState } from "react";
 // Import hook truy vấn và mutation từ TanStack Query
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-// Import Link từ React Router
-import { Link } from "react-router";
 // Import client gọi API và hàm unwrap
 import { api, unwrap } from "../../api/client";
 // Import hàm định dạng ngày tháng
@@ -131,9 +129,9 @@ export function DeveloperPage() {
         title="Developer Console"
         description="Quản lý khoá API, theo dõi hạn mức sử dụng và tích hợp CloudDrive vào ứng dụng riêng của bạn."
         actions={
-          <Link to="/developer/docs" className="btn btn-secondary">
+          <a href={`${config.developersUrl}/docs`} className="btn btn-secondary">
             <Icon name="book" /> Tài liệu API
-          </Link>
+          </a>
         }
       />
 

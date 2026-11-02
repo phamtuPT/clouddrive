@@ -5,6 +5,8 @@ export const config = {
   /** Chỉ bật mock khi chạy dev; bản build luôn gọi API thật. */
   useMock: env.DEV && env.VITE_USE_MOCK === "true",
   apiUrl: env.VITE_API_URL ?? "http://localhost:5173/mock-api/v1",
+  /** Cổng tài liệu cho developer (apps/developers) */
+  developersUrl: (env.VITE_DEVELOPERS_URL ?? "http://localhost:5175").replace(/\/$/, ""),
   cognito: {
     userPoolId: env.VITE_COGNITO_USER_POOL_ID ?? "",
     clientId: env.VITE_COGNITO_CLIENT_ID ?? "",

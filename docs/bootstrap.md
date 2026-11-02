@@ -152,6 +152,10 @@ Cần `google_redirect_uri` từ bước 4.
      chứng chỉ ACM cùng vùng với API (ap-southeast-1), custom domain REGIONAL của API Gateway, mapping gốc tới
      stage và bản ghi CNAME. Output `api_base_url` đổi sang tên miền này (web build lại theo), `api_invoke_url`
      vẫn là địa chỉ execute-api. SDK mặc định gọi `https://api.clouddrive.io.vn/ext/v1`.
+  8. Cổng developer (`apps/developers`: tài liệu, tra cứu API, SDK, nhật ký thay đổi) ở
+     `developers.clouddrive.io.vn` (prod) / `developers-dev.clouddrive.io.vn` (dev): đặt `developers_domains`.
+     Terraform dựng bucket + CloudFront riêng bằng chính module `web`; CI build và đẩy lên cùng lúc với web.
+     Web đọc `VITE_DEVELOPERS_URL` cho nút "Tài liệu API"; `/developer/docs` cũ chuyển sang `/reference`.
 - **Phát hành SDK lên npm (tên `clouddrive-sdk`):** cần tài khoản npm (bật 2FA). Chỉ phát hành sau khi prod đã
   có `api.clouddrive.io.vn`, vì đó là địa chỉ mặc định của SDK. Tăng `version` trong `packages/sdk/package.json`, rồi:
 

@@ -8,7 +8,7 @@ import { Layout } from "./components/Layout";
 import { FilesPage } from "./features/files/FilesPage";
 // Import các trang tính năng từ thư mục pages
 import {
-  ApiDocsPage,
+  DeveloperDocsRedirect,
   DeveloperPage,
   LoginPage,
   NotFoundPage,
@@ -49,8 +49,8 @@ export const router = createBrowserRouter([
       // Trang Developer Console: tạo khoá API và theo dõi biểu đồ 30 ngày
       { path: "/developer", element: <DeveloperPage /> },
 
-      // Trang Tài liệu Swagger API dành cho lập trình viên
-      { path: "/developer/docs", element: <ApiDocsPage /> },
+      // Đường dẫn cũ của trang tài liệu API: chuyển sang cổng developer
+      { path: "/developer/docs", element: <DeveloperDocsRedirect /> },
     ],
   },
 

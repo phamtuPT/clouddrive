@@ -79,27 +79,40 @@ jobs:
           export VITE_COGNITO_CLIENT_ID="$(out cognito_client_id)"
           export VITE_COGNITO_DOMAIN="$(out cognito_domain)"
           export VITE_REDIRECT_URL="$(out web_url)/"
+          export VITE_DEVELOPERS_URL="$(out developers_url)"
           pnpm --filter clouddrive-sdk build
           pnpm --filter @clouddrive/web build
 
-      - name: Đẩy web lên S3 và làm mới CloudFront
+      - name: Build cổng developer theo output Terraform
         run: |
-          BUCKET=$(jq -r .web_bucket.value "$RUNNER_TEMP/tf.json")
-          DIST_ID=$(jq -r .cloudfront_distribution_id.value "$RUNNER_TEMP/tf.json")
-          # Tệp có hash trong tên: cache lâu; index.html: luôn kiểm tra lại
-          aws s3 sync apps/web/dist "s3://$BUCKET" --delete --exclude index.html \
-            --cache-control "public,max-age=31536000,immutable"
-          aws s3 cp apps/web/dist/index.html "s3://$BUCKET/index.html" --cache-control "no-cache"
-          # Rỗng khi chưa bật CloudFront (web_cdn_enabled = false)
-          if [ -n "$DIST_ID" ]; then
-            aws cloudfront create-invalidation --distribution-id "$DIST_ID" --paths /index.html
-          fi
+          out() { jq -r ".$1.value" "$RUNNER_TEMP/tf.json"; }
+          export VITE_API_URL="$(out api_base_url)"
+          export VITE_APP_URL="$(out web_url)"
+          pnpm --filter @clouddrive/developers build
+
+      - name: Đẩy web và cổng developer lên S3, làm mới CloudFront
+        run: |
+          out() { jq -r ".$1.value" "$RUNNER_TEMP/tf.json"; }
+          publish() {
+            local dist_dir=$1 bucket=$2 dist_id=$3
+            # Tệp có hash trong tên: cache lâu; index.html: luôn kiểm tra lại
+            aws s3 sync "$dist_dir" "s3://$bucket" --delete --exclude index.html \
+              --cache-control "public,max-age=31536000,immutable"
+            aws s3 cp "$dist_dir/index.html" "s3://$bucket/index.html" --cache-control "no-cache"
+            # Rỗng khi chưa bật CloudFront (web_cdn_enabled = false)
+            if [ -n "$dist_id" ]; then
+              aws cloudfront create-invalidation --distribution-id "$dist_id" --paths /index.html
+            fi
+          }
+          publish apps/web/dist "$(out web_bucket)" "$(out cloudfront_distribution_id)"
+          publish apps/developers/dist "$(out developers_bucket)" "$(out developers_distribution_id)"
 
       - name: Tóm tắt
         run: |
           {
             echo "### ${{ inputs.environment }} đã cập nhật"
             echo "- Web: $(jq -r .web_url.value "$RUNNER_TEMP/tf.json")"
+            echo "- Developers: $(jq -r .developers_url.value "$RUNNER_TEMP/tf.json")"
             echo "- API: $(jq -r .api_base_url.value "$RUNNER_TEMP/tf.json")/v1"
             echo "- Dashboard: $(jq -r .dashboard_url.value "$RUNNER_TEMP/tf.json")"
           } >> "$GITHUB_STEP_SUMMARY"
