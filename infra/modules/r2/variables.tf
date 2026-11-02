@@ -30,3 +30,15 @@ variable "secret_access_key" {
   type        = string
   sensitive   = true
 }
+
+variable "public_domain" {
+  description = "Tên miền riêng cho bucket công khai, vd. files.clouddrive.io.vn; rỗng = dùng r2.dev"
+  type        = string
+  default     = ""
+}
+
+variable "public_domain_zone" {
+  description = "Zone Cloudflare chứa public_domain (cùng tài khoản với R2)"
+  type        = string
+  default     = ""
+}

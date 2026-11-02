@@ -76,3 +76,8 @@ variable "web_domain_zone" {
   type    = string
   default = ""
 }
+
+variable "r2_public_domain" {
+  type    = string
+  default = ""
+}

@@ -83,3 +83,9 @@ variable "web_domain_zone" {
   type        = string
   default     = ""
 }
+
+variable "r2_public_domain" {
+  description = "Tên miền riêng cho tệp công khai trên R2 (nằm trong web_domain_zone); rỗng = r2.dev"
+  type        = string
+  default     = ""
+}

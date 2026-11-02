@@ -43,6 +43,7 @@ module "stack" {
   web_cdn_enabled       = var.web_cdn_enabled
   web_domains           = var.web_domains
   web_domain_zone       = var.web_domain_zone
+  r2_public_domain      = var.r2_public_domain
   google_client_id      = var.google_client_id
   google_client_secret  = var.google_client_secret
   budget_email          = var.budget_email

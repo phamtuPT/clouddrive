@@ -7,8 +7,11 @@ output "trash_bucket" {
 }
 
 output "public_base_url" {
-  description = "Ví dụ https://pub-xxxx.r2.dev"
-  value       = "https://${cloudflare_r2_managed_domain.public.domain}"
+  description = "Ví dụ https://files.clouddrive.io.vn, hoặc https://pub-xxxx.r2.dev khi chưa có tên miền riêng"
+  value = (
+    var.public_domain != "" ? "https://${cloudflare_r2_custom_domain.public[0].domain}"
+    : "https://${cloudflare_r2_managed_domain.public.domain}"
+  )
 }
 
 output "credentials_param" {

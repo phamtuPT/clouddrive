@@ -53,6 +53,9 @@ module "r2" {
   credentials_param = local.r2_credentials_param
   access_key_id     = var.r2_access_key_id
   secret_access_key = var.r2_secret_access_key
+  # Dùng chung zone với web (web_domain_zone)
+  public_domain      = var.r2_public_domain
+  public_domain_zone = var.web_domain_zone
 }
 
 module "compute" {

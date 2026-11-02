@@ -20,6 +20,24 @@ resource "cloudflare_r2_managed_domain" "public" {
   enabled     = true
 }
 
+# Tên miền riêng cho bucket công khai (vd. files.clouddrive.io.vn): link ngắn, đúng thương hiệu, có cache
+# CDN và không bị giới hạn tốc độ như r2.dev. Zone phải nằm cùng tài khoản Cloudflare. r2.dev vẫn bật để
+# link cũ đã chia sẻ không chết; app luôn trả link theo public_base_url mới.
+data "cloudflare_zone" "public" {
+  count  = var.public_domain != "" ? 1 : 0
+  filter = { name = var.public_domain_zone }
+}
+
+resource "cloudflare_r2_custom_domain" "public" {
+  count       = var.public_domain != "" ? 1 : 0
+  account_id  = var.account_id
+  bucket_name = cloudflare_r2_bucket.public.name
+  domain      = var.public_domain
+  zone_id     = data.cloudflare_zone.public[0].zone_id
+  enabled     = true
+  min_tls     = "1.2"
+}
+
 # CORS "*" an toàn vì mọi thao tác ghi đều cần URL đã ký; cần "*" cho SDK chạy trên tên miền của developer.
 resource "cloudflare_r2_bucket_cors" "public" {
   account_id  = var.account_id
