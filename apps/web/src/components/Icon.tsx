@@ -141,6 +141,19 @@ const PATHS = {
     </>
   ),
   plus: <path d="M5 12h14M12 5v14" />,
+  more: (
+    <>
+      <circle cx="12" cy="5" r="1" fill="currentColor" />
+      <circle cx="12" cy="12" r="1" fill="currentColor" />
+      <circle cx="12" cy="19" r="1" fill="currentColor" />
+    </>
+  ),
+  folderInput: (
+    <>
+      <path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-1" />
+      <path d="M2 13h10M9 16l3-3-3-3" />
+    </>
+  ),
   code: <path d="m16 18 6-6-6-6M8 6l-6 6 6 6" />,
   menu: <path d="M4 12h16M4 6h16M4 18h16" />,
   search: (
