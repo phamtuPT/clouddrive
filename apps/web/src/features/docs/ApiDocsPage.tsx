@@ -2,102 +2,248 @@
 import { useState } from "react";
 // Import Link từ React Router
 import { Link } from "react-router";
+// Danh sách endpoint kênh ext, sinh lúc build từ packages/contracts/openapi.yaml (xem apps/web/extApiSpec.ts)
+import operations from "virtual:ext-api";
+import type { ExtField, ExtOperation } from "../../../extApiSpec";
 // Import địa chỉ base API
 import { config } from "../../config";
 import { Icon } from "../../components/Icon";
 import { CodeWindow, PageHeader } from "../../components/ui";
 
-// Danh sách các endpoint developer chính (/ext/v1) để hiển thị tài liệu
-const EXT_ENDPOINTS = [
-  {
-    method: "GET",
-    path: "/ext/v1/nodes",
-    description: "Liệt kê danh sách tệp và thư mục con (có hỗ trợ phân trang theo con trỏ cursor)",
-    params: "?parentId=&limit=50&cursor=",
-  },
-  {
-    method: "POST",
-    path: "/ext/v1/folders/resolve",
-    description:
-      "Chuyển đổi đường dẫn (ví dụ /products/shoes) thành ID thư mục, tự tạo thư mục nếu chưa có",
-    body: '{\n  "path": "/products",\n  "create": true\n}',
-  },
-  {
-    method: "POST",
-    path: "/ext/v1/files/upload-url",
-    description:
-      "Đăng ký tải lên tệp mới và nhận Presigned URL (tự động chọn single hoặc multipart theo ngưỡng 100 MB)",
-    body: '{\n  "name": "image.png",\n  "sizeBytes": 1048576,\n  "mimeType": "image/png",\n  "parentId": null,\n  "visibility": "public"\n}',
-  },
-  {
-    method: "POST",
-    path: "/ext/v1/files/{id}/parts",
-    description:
-      "Kiểm tra các phần đã tải lên kho và xin cấp lại URL mới cho các phần còn thiếu (dùng khi ngắt mạng / tải tiếp)",
-    body: '{\n  "partNumbers": [1, 2, 3]\n}',
-  },
-  {
-    method: "POST",
-    path: "/ext/v1/files/{id}/complete",
-    description:
-      "Hoàn tất tệp tải lên: kiểm tra kích thước thật, cộng quota tài khoản và kích hoạt tạo ảnh thu nhỏ",
-    body: "{}",
-  },
-  {
-    method: "GET",
-    path: "/ext/v1/files/{id}/download-url",
-    description: "Lấy Presigned URL tải tệp riêng tư có thời hạn trong 5 phút",
-    params: "",
-  },
-  {
-    method: "POST",
-    path: "/ext/v1/files/{id}/shares",
-    description:
-      "Tạo liên kết chia sẻ tệp có thời hạn (1h/1d/7d/vĩnh viễn), mật khẩu bảo vệ và giới hạn số lượt tải",
-    body: '{\n  "expiresIn": "7d",\n  "password": "secret_password",\n  "maxDownloads": 5\n}',
-  },
-  {
-    method: "DELETE",
-    path: "/ext/v1/nodes/{id}",
-    description: "Chuyển tệp hoặc thư mục vào thùng rác (tự động dọn sạch sau 30 ngày)",
-    body: "",
-  },
-];
+// Gốc của Developer API: cùng API Gateway với web, tiền tố /ext/v1 thay cho /v1
+const EXT_BASE = `${config.apiUrl.replace(/\/v1$/, "")}/ext/v1`;
+
+// Tên nhóm hiển thị theo tag trong openapi.yaml
+const TAG_TITLES: Record<string, string> = {
+  nodes: "Tệp & thư mục",
+  transfer: "Tải lên / tải xuống",
+  shares: "Chia sẻ",
+  trash: "Tài khoản",
+};
+
+// Ghi chú thêm cho một số endpoint mà summary trong hợp đồng chưa nói hết
+const NOTES: Record<string, string> = {
+  createUploadUrl:
+    "Tệp ≤ 100 MB trả mode single (một URL PUT); lớn hơn trả mode multipart, mỗi phần 10 MB. PUT dữ liệu thẳng lên URL kèm đúng các header trả về, rồi gọi complete.",
+  signUploadParts:
+    "Dùng khi mất mạng hoặc URL hết hạn: trả các phần đã có trên kho và URL mới cho phần còn thiếu. Bản upload dở bị dọn sau 24 giờ.",
+  getDownloadUrl: "URL có hạn 5 phút. inline=true để trình duyệt mở xem thay vì tải về.",
+  deleteNode: "Chuyển vào thùng rác; tự xoá hẳn sau 30 ngày.",
+};
+
+// Kiểu viền theo phương thức (giao diện đơn sắc): GET viền mảnh, POST nền đặc, DELETE viền nét đứt
+function MethodBadge({ method }: { method: string }) {
+  const style =
+    method === "GET"
+      ? "border border-ink text-ink"
+      : method === "DELETE"
+        ? "border border-dashed border-ink text-ink"
+        : "border border-ink bg-ink text-inverse";
+  return (
+    <span
+      className={`w-16 shrink-0 rounded px-2 py-0.5 text-center font-mono text-[11px] font-semibold ${style}`}
+    >
+      {method}
+    </span>
+  );
+}
+
+function FieldTable({ fields }: { fields: ExtField[] }) {
+  return (
+    <table className="w-full text-left text-xs">
+      <tbody className="divide-y divide-line">
+        {fields.map((f) => (
+          <tr key={f.name}>
+            <td className="py-1.5 pr-3 align-top font-mono text-ink">
+              {f.name}
+              {f.required && <span className="text-ink-3">*</span>}
+            </td>
+            <td className="py-1.5 pr-3 align-top font-mono text-ink-3">{f.type}</td>
+            <td className="py-1.5 align-top text-ink-2">{f.description}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+type CallResult = { status: number | null; body: string };
+
+// Một endpoint: mô tả, tham số, body và khung "Gọi thử" bằng API key người dùng nhập ở đầu trang
+function Endpoint({ op, apiKey }: { op: ExtOperation; apiKey: string }) {
+  const [values, setValues] = useState<Record<string, string>>({});
+  const [body, setBody] = useState(op.bodyExample ?? "");
+  const [result, setResult] = useState<CallResult | null>(null);
+  const [calling, setCalling] = useState(false);
+
+  const missing = op.params.filter((p) => p.required && !values[p.name]?.trim());
+  const url = () => {
+    const pathPart = op.path.replace(/\{(\w+)\}/g, (_, name: string) =>
+      encodeURIComponent(values[name]?.trim() ?? ""),
+    );
+    const query = new URLSearchParams(
+      op.params
+        .filter((p) => p.in === "query")
+        .map((p) => [p.name, values[p.name]?.trim() ?? ""])
+        .filter(([, value]) => value),
+    ).toString();
+    return `${EXT_BASE}${pathPart}${query ? `?${query}` : ""}`;
+  };
+
+  const call = async () => {
+    if (!apiKey.trim()) {
+      setResult({ status: null, body: "// Nhập API key ở đầu trang để gọi thử" });
+      return;
+    }
+    if (body.trim()) {
+      try {
+        JSON.parse(body);
+      } catch {
+        setResult({ status: null, body: "// Body không phải JSON hợp lệ" });
+        return;
+      }
+    }
+    setCalling(true);
+    setResult(null);
+    try {
+      const res = await fetch(url(), {
+        method: op.method,
+        headers: {
+          "x-api-key": apiKey.trim(),
+          ...(op.bodyFields.length ? { "Content-Type": "application/json" } : {}),
+        },
+        body: op.bodyFields.length ? body.trim() || "{}" : undefined,
+      });
+      const text = await res.text();
+      let pretty = text;
+      try {
+        pretty = JSON.stringify(JSON.parse(text), null, 2);
+      } catch {
+        // Không phải JSON: hiện nguyên văn
+      }
+      setResult({ status: res.status, body: pretty || "(trống)" });
+    } catch (err: unknown) {
+      setResult({ status: null, body: `Lỗi mạng: ${(err as Error)?.message}` });
+    } finally {
+      setCalling(false);
+    }
+  };
+
+  const curl = [
+    `curl -X ${op.method} "${EXT_BASE}${op.path}"`,
+    `  -H "x-api-key: $CLOUDDRIVE_API_KEY"`,
+    ...(op.bodyFields.length
+      ? [`  -H "Content-Type: application/json"`, `  -d '${(op.bodyExample ?? "{}").replace(/\s+/g, " ")}'`]
+      : []),
+  ].join(" \\\n");
+
+  return (
+    <details id={op.operationId} className="group scroll-mt-4">
+      <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2.5 p-4 select-none hover:bg-muted">
+        <MethodBadge method={op.method} />
+        <span className="font-mono text-sm font-medium text-ink">/ext/v1{op.path}</span>
+        <span className="min-w-0 flex-1 text-sm text-ink-2">{op.summary}</span>
+        <Icon
+          name="chevronRight"
+          size={14}
+          className="text-ink-3 transition-transform group-open:rotate-90"
+        />
+      </summary>
+
+      <div className="space-y-4 px-4 pb-5">
+        {(NOTES[op.operationId] || op.description) && (
+          <p className="text-sm text-ink-2">{NOTES[op.operationId] ?? op.description}</p>
+        )}
+
+        {op.params.length > 0 && (
+          <div>
+            <h4 className="label">Tham số</h4>
+            <div className="grid gap-2 sm:grid-cols-2">
+              {op.params.map((p) => (
+                <label key={p.name} className="block text-xs">
+                  <span className="font-mono text-ink">
+                    {p.name}
+                    {p.required && "*"}
+                  </span>{" "}
+                  <span className="text-ink-3">
+                    ({p.in}, {p.type})
+                  </span>
+                  <input
+                    value={values[p.name] ?? ""}
+                    onChange={(e) => setValues((v) => ({ ...v, [p.name]: e.target.value }))}
+                    placeholder={p.description ?? (p.name === "id" ? "fil_… / fld_…" : "")}
+                    className="field mt-1 w-full font-mono text-xs"
+                  />
+                </label>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {op.bodyFields.length > 0 && (
+          <div>
+            <h4 className="label">Request body (JSON)</h4>
+            <FieldTable fields={op.bodyFields} />
+            <textarea
+              value={body}
+              onChange={(e) => setBody(e.target.value)}
+              rows={Math.min(10, body.split("\n").length + 1)}
+              spellCheck={false}
+              className="field mt-2 w-full font-mono text-xs"
+            />
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center gap-3">
+          <button
+            onClick={call}
+            disabled={calling || missing.length > 0}
+            className="btn btn-primary btn-sm"
+          >
+            {calling && <Icon name="loader" />}
+            {calling ? "Đang gọi..." : "Gọi thử"}
+          </button>
+          {missing.length > 0 && (
+            <span className="text-xs text-ink-3">
+              Cần nhập: {missing.map((p) => p.name).join(", ")}
+            </span>
+          )}
+          {op.response && (
+            <span className="text-xs text-ink-3">
+              Trả về <code className="font-mono">{`{ success: true, data: ${op.response} }`}</code>
+            </span>
+          )}
+        </div>
+
+        {result && (
+          <CodeWindow
+            tabs={[
+              {
+                label: result.status ? `HTTP ${result.status}` : "response",
+                code: result.body,
+              },
+            ]}
+            maxHeight="18rem"
+          />
+        )}
+        <CodeWindow tabs={[{ label: "curl", code: curl }]} />
+      </div>
+    </details>
+  );
+}
 
 /**
  * Trang Tài liệu REST API dành cho Lập trình viên (/developer/docs) - Phụ trách: Lợi (T16)
  */
 export function ApiDocsPage() {
-  // Trạng thái khoá API key dùng để thử nghiệm
+  // API key chỉ giữ trong bộ nhớ của trang, không lưu lại
   const [apiKey, setApiKey] = useState("");
-  // Trạng thái kết quả thử gọi API
-  const [testResponse, setTestResponse] = useState<string | null>(null);
-  // Trạng thái đang gọi thử
-  const [isCalling, setIsCalling] = useState(false);
-
-  // Hàm gọi thử endpoint GET /ext/v1/nodes với API key
-  const handleTestCall = async () => {
-    if (!apiKey.trim()) {
-      setTestResponse("// Hãy nhập API Key ở ô bên trên để gọi thử");
-      return;
-    }
-    setIsCalling(true);
-    setTestResponse(null);
-
-    try {
-      const res = await fetch(`${config.apiUrl.replace(/\/v1$/, "")}/ext/v1/nodes?limit=10`, {
-        headers: {
-          "x-api-key": apiKey.trim(),
-        },
-      });
-      const data = await res.json();
-      setTestResponse(JSON.stringify(data, null, 2));
-    } catch (err: unknown) {
-      setTestResponse(`Lỗi mạng: ${(err as Error)?.message}`);
-    } finally {
-      setIsCalling(false);
-    }
-  };
+  const groups = Object.entries(
+    operations.reduce<Record<string, ExtOperation[]>>((acc, op) => {
+      (acc[op.tag] ??= []).push(op);
+      return acc;
+    }, {}),
+  );
 
   return (
     <div>
@@ -114,7 +260,8 @@ export function ApiDocsPage() {
           <>
             Giao diện API REST (<code className="font-mono">/ext/v1</code>) tương thích với mọi ngôn
             ngữ lập trình qua tiêu đề xác thực{" "}
-            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">x-api-key</code>.
+            <code className="rounded bg-muted px-1 py-0.5 font-mono text-xs">x-api-key</code>. Danh
+            sách dưới đây sinh trực tiếp từ hợp đồng OpenAPI của hệ thống.
           </>
         }
       />
@@ -123,73 +270,36 @@ export function ApiDocsPage() {
         {/* Khung nhập API Key để gọi thử nghiệm */}
         <section className="card p-5">
           <label className="label flex items-center gap-1.5" htmlFor="docs-api-key">
-            <Icon name="key" size={12} /> Gọi thử với API Key của bạn
+            <Icon name="key" size={12} /> API key để gọi thử
           </label>
-          <div className="flex flex-wrap gap-2">
-            <input
-              id="docs-api-key"
-              type="text"
-              placeholder="cd_live_xxxxxxxxxxxxxxxx"
-              value={apiKey}
-              onChange={(e) => setApiKey(e.target.value)}
-              className="field min-w-0 flex-1 font-mono text-xs"
-            />
-            <button onClick={handleTestCall} disabled={isCalling} className="btn btn-primary">
-              {isCalling && <Icon name="loader" />}
-              {isCalling ? "Đang gọi..." : "GET /ext/v1/nodes"}
-            </button>
-          </div>
+          <input
+            id="docs-api-key"
+            type="password"
+            autoComplete="off"
+            placeholder="cd_live_xxxxxxxxxxxxxxxx"
+            value={apiKey}
+            onChange={(e) => setApiKey(e.target.value)}
+            className="field w-full font-mono text-xs"
+          />
+          <p className="mt-2 text-xs text-ink-3">
+            Gốc API: <code className="font-mono">{EXT_BASE}</code>. Mọi phản hồi có dạng{" "}
+            <code className="font-mono">{"{ success, data }"}</code> hoặc{" "}
+            <code className="font-mono">{"{ success: false, error: { code, message } }"}</code>.
+            Key chỉ dùng trong trang này và không được lưu lại.
+          </p>
+        </section>
 
-          {/* Kết quả phản hồi thử nghiệm */}
-          {testResponse && (
-            <div className="mt-4">
-              <CodeWindow tabs={[{ label: "response", code: testResponse }]} maxHeight="16rem" />
+        {/* Các endpoint theo nhóm */}
+        {groups.map(([tag, ops]) => (
+          <section key={tag}>
+            <h3 className="section-title mb-3">{TAG_TITLES[tag] ?? tag}</h3>
+            <div className="card divide-y divide-line overflow-hidden">
+              {ops.map((op) => (
+                <Endpoint key={op.operationId} op={op} apiKey={apiKey} />
+              ))}
             </div>
-          )}
-        </section>
-
-        {/* Danh sách các Endpoint được tài liệu hoá */}
-        <section>
-          <h3 className="section-title mb-4">Danh mục Endpoints</h3>
-          <div className="card divide-y divide-line">
-            {EXT_ENDPOINTS.map((ep, idx) => (
-              <div key={idx} className="p-4">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  {/* Phương thức HTTP phân biệt bằng kiểu viền: GET viền mảnh, POST nền đặc, DELETE viền nét đứt */}
-                  <span
-                    className={`w-16 rounded px-2 py-0.5 text-center font-mono text-[11px] font-semibold ${
-                      ep.method === "GET"
-                        ? "border border-ink text-ink"
-                        : ep.method === "POST"
-                          ? "border border-ink bg-ink text-inverse"
-                          : "border border-dashed border-ink text-ink"
-                    }`}
-                  >
-                    {ep.method}
-                  </span>
-                  <span className="font-mono text-sm font-medium text-ink">{ep.path}</span>
-                  {ep.params && <span className="font-mono text-xs text-ink-3">{ep.params}</span>}
-                </div>
-                <p className="mt-2 text-sm text-ink-2">{ep.description}</p>
-
-                {/* Phần thân mẫu */}
-                {ep.body && (
-                  <details className="group mt-3">
-                    <summary className="flex cursor-pointer list-none items-center gap-1 text-xs font-medium text-ink-2 select-none hover:text-ink">
-                      <Icon
-                        name="chevronRight"
-                        size={14}
-                        className="transition-transform group-open:rotate-90"
-                      />
-                      Request body mẫu (JSON)
-                    </summary>
-                    <pre className="code-block mt-2 p-3 text-xs">{ep.body}</pre>
-                  </details>
-                )}
-              </div>
-            ))}
-          </div>
-        </section>
+          </section>
+        ))}
       </div>
     </div>
   );

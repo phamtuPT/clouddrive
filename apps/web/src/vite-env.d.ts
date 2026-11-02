@@ -9,3 +9,8 @@ interface ImportMetaEnv {
   readonly VITE_COGNITO_DOMAIN?: string;
   readonly VITE_REDIRECT_URL?: string;
 }
+
+declare module "virtual:ext-api" {
+  const operations: import("../extApiSpec").ExtOperation[];
+  export default operations;
+}
