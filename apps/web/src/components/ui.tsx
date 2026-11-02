@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Icon, type IconName } from "./Icon";
 
 /** Thẻ số liệu kiểu dashboard: nhãn + icon phía trên, con số lớn, chú thích nhỏ */
@@ -246,5 +246,178 @@ export function Modal({
         )}
       </div>
     </div>
+  );
+}
+
+type PromptOptions = {
+  title: string;
+  label?: string;
+  initial?: string;
+  confirmLabel?: string;
+  icon?: IconName;
+  /** Bôi đen phần tên trước phần mở rộng (đổi tên tệp như Drive) */
+  selectStem?: boolean;
+  /** Trả về thông báo lỗi khi giá trị không hợp lệ */
+  validate?: (value: string) => string | null;
+};
+type ConfirmOptions = {
+  title: string;
+  message: ReactNode;
+  confirmLabel?: string;
+  danger?: boolean;
+  icon?: IconName;
+};
+type DialogState =
+  | ({ kind: "prompt"; resolve: (value: string | null) => void } & PromptOptions)
+  | ({ kind: "confirm"; resolve: (ok: boolean) => void } & ConfirmOptions);
+
+/**
+ * Hộp thoại nhập / xác nhận theo giao diện của trang, thay cho window.prompt / window.confirm của trình duyệt.
+ * Dùng: const dialog = useDialog(); … const name = await dialog.prompt({ title: "Thư mục mới" }); … {dialog.element}
+ */
+export function useDialog() {
+  const [state, setState] = useState<DialogState | null>(null);
+  const prompt = useCallback(
+    (options: PromptOptions) =>
+      new Promise<string | null>((resolve) => setState({ kind: "prompt", resolve, ...options })),
+    [],
+  );
+  const confirm = useCallback(
+    (options: ConfirmOptions) =>
+      new Promise<boolean>((resolve) => setState({ kind: "confirm", resolve, ...options })),
+    [],
+  );
+  const element = state ? (
+    state.kind === "prompt" ? (
+      <PromptDialog
+        options={state}
+        onDone={(value) => {
+          setState(null);
+          state.resolve(value);
+        }}
+      />
+    ) : (
+      <ConfirmDialog
+        options={state}
+        onDone={(ok) => {
+          setState(null);
+          state.resolve(ok);
+        }}
+      />
+    )
+  ) : null;
+  return { prompt, confirm, element };
+}
+
+function PromptDialog({
+  options,
+  onDone,
+}: {
+  options: PromptOptions;
+  onDone: (value: string | null) => void;
+}) {
+  const [value, setValue] = useState(options.initial ?? "");
+  const [touched, setTouched] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    el.focus();
+    const dot = options.selectStem ? el.value.lastIndexOf(".") : -1;
+    el.setSelectionRange(0, dot > 0 ? dot : el.value.length);
+  }, [options.selectStem]);
+
+  const trimmed = value.trim();
+  const error = !trimmed ? "Tên không được để trống" : (options.validate?.(trimmed) ?? null);
+  const submit = () => {
+    setTouched(true);
+    if (!error) onDone(trimmed);
+  };
+
+  return (
+    <Modal
+      title={options.title}
+      icon={options.icon}
+      size="sm"
+      onClose={() => onDone(null)}
+      footer={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={() => onDone(null)}>
+            Huỷ
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary"
+            onClick={submit}
+            disabled={touched && !!error}
+          >
+            {options.confirmLabel ?? "OK"}
+          </button>
+        </>
+      }
+    >
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        {options.label && (
+          <label htmlFor="cd-prompt" className="mb-2 block text-sm text-ink-2">
+            {options.label}
+          </label>
+        )}
+        <input
+          id="cd-prompt"
+          ref={inputRef}
+          value={value}
+          onChange={(e) => {
+            setValue(e.target.value);
+            setTouched(true);
+          }}
+          className="field"
+          autoComplete="off"
+          spellCheck={false}
+        />
+        {touched && error && <p className="mt-2 text-xs text-ink-2">{error}</p>}
+      </form>
+    </Modal>
+  );
+}
+
+function ConfirmDialog({
+  options,
+  onDone,
+}: {
+  options: ConfirmOptions;
+  onDone: (ok: boolean) => void;
+}) {
+  const okRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => okRef.current?.focus(), []);
+  return (
+    <Modal
+      title={options.title}
+      icon={options.icon}
+      size="sm"
+      onClose={() => onDone(false)}
+      footer={
+        <>
+          <button type="button" className="btn btn-secondary" onClick={() => onDone(false)}>
+            Huỷ
+          </button>
+          <button
+            ref={okRef}
+            type="button"
+            className={`btn ${options.danger ? "btn-danger" : "btn-primary"}`}
+            onClick={() => onDone(true)}
+          >
+            {options.confirmLabel ?? "Đồng ý"}
+          </button>
+        </>
+      }
+    >
+      <div className="text-sm leading-relaxed text-ink-2">{options.message}</div>
+    </Modal>
   );
 }

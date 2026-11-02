@@ -1,154 +1,272 @@
-// Import React và hook useState
-import { useState, useEffect } from "react";
-// Import kiểu đối tượng Node
+import { useEffect, useState } from "react";
 import type { Node } from "@clouddrive/contracts";
-// Import các hàm định dạng dung lượng và ngày tháng
 import { formatBytes, formatDate } from "../../lib/format";
-// Import client gọi API và unwrap
 import { api, unwrap } from "../../api/client";
 import { Icon, nodeIcon } from "../../components/Icon";
 
-// Kiểu thuộc tính đầu vào của Modal Xem Trước
+/** Loại tệp xem được trên trình duyệt và giới hạn dung lượng để xem (quá giới hạn thì chỉ cho tải về) */
+type PreviewKind = "image" | "pdf" | "video" | "audio" | "text";
+const MB = 1024 * 1024;
+export const PREVIEW_LIMITS: Record<PreviewKind, number> = {
+  image: 25 * MB,
+  pdf: 50 * MB,
+  video: 500 * MB, // video / âm thanh phát theo luồng, nhưng tệp quá lớn vẫn nặng cho trình duyệt và băng thông
+  audio: 100 * MB,
+  text: 1 * MB, // văn bản được tải trọn rồi mới hiện
+};
+const KIND_LABEL: Record<PreviewKind, string> = {
+  image: "ảnh",
+  pdf: "PDF",
+  video: "video",
+  audio: "âm thanh",
+  text: "văn bản",
+};
+
+const TEXT_EXT =
+  /\.(txt|md|csv|tsv|json|xml|ya?ml|log|ini|toml|js|jsx|ts|tsx|py|java|c|cpp|h|cs|go|rs|php|rb|sh|sql|css|html?)$/i;
+
+export function previewKind(node: Pick<Node, "name" | "mimeType">): PreviewKind | null {
+  const mime = node.mimeType ?? "";
+  if (mime.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg|bmp|avif)$/i.test(node.name))
+    return "image";
+  if (mime === "application/pdf" || /\.pdf$/i.test(node.name)) return "pdf";
+  if (mime.startsWith("video/") || /\.(mp4|webm|mov|m4v|ogv)$/i.test(node.name)) return "video";
+  if (mime.startsWith("audio/") || /\.(mp3|wav|ogg|m4a|aac|flac)$/i.test(node.name)) return "audio";
+  if (mime.startsWith("text/") || mime === "application/json" || TEXT_EXT.test(node.name))
+    return "text";
+  return null;
+}
+
 export type PreviewModalProps = {
-  node: Node | null; // Tệp cần xem trước
-  isOpen: boolean; // Trạng thái mở/đóng modal
-  onClose: () => void; // Hàm đóng modal
+  node: Node | null;
+  /** Các tệp cùng thư mục, theo thứ tự đang hiển thị: dùng cho nút ‹ › và phím ← → */
+  siblings?: Node[];
+  onNavigate?: (node: Node) => void;
+  onDownload: (node: Node) => void;
+  onClose: () => void;
 };
 
 /**
- * Hộp thoại xem trước ảnh (JPEG, PNG, WebP) và tài liệu PDF trực tiếp trên trình duyệt (Tính năng F5 - T07)
+ * Trình xem tệp (Tính năng F5 - T07): ảnh, PDF, video, âm thanh, văn bản / mã nguồn.
+ * Tệp vượt giới hạn dung lượng của loại đó không được tải để xem (giữ tốc độ và băng thông), chỉ cho tải về.
  */
-export function PreviewModal({ node, isOpen, onClose }: PreviewModalProps) {
-  // Trạng thái lưu đường dẫn xem tệp (nếu là riêng tư thì cần xin presigned download URL)
+export function PreviewModal({
+  node,
+  siblings = [],
+  onNavigate,
+  onDownload,
+  onClose,
+}: PreviewModalProps) {
   const [fileUrl, setFileUrl] = useState<string | null>(null);
-  // Trạng thái đang tải URL
+  const [text, setText] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  // Trạng thái lỗi nếu không lấy được URL
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  // Effect chạy mỗi khi mở modal hoặc thay đổi tệp được chọn
+  const kind = node ? previewKind(node) : null;
+  const size = node?.sizeBytes ?? 0;
+  const tooLarge = kind !== null && size > PREVIEW_LIMITS[kind];
+  const viewable = Boolean(node && kind && !tooLarge && node.status === "ready" && !node.moving);
+
+  const index = node ? siblings.findIndex((n) => n.id === node.id) : -1;
+  const prev = index > 0 ? siblings[index - 1] : undefined;
+  const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : undefined;
+
+  // Lấy link xem trực tiếp (công khai: link R2; riêng tư: presigned 5 phút không ép tải về)
   useEffect(() => {
-    // Nếu modal đóng hoặc không có tệp thì thoát
-    if (!isOpen || !node) {
-      setFileUrl(null);
-      return;
-    }
-
-    // Nếu là tệp công khai đã có sẵn URL R2
-    if (node.publicUrl) {
-      setFileUrl(node.publicUrl);
-      return;
-    }
-
-    // Nếu là tệp riêng tư, gửi yêu cầu GET /files/:id/download-url để xin link xem tạm thời 5 phút
-    setIsLoading(true);
+    setFileUrl(null);
+    setText(null);
     setErrorMsg(null);
-    unwrap(
-      api.GET("/files/{id}/download-url", {
-        params: { path: { id: node.id } },
-      }),
-    )
-      .then((res) => setFileUrl(res.url))
-      .catch((err: unknown) =>
-        setErrorMsg((err as Error)?.message || "Không thể tải nội dung xem trước"),
-      )
-      .finally(() => setIsLoading(false));
-  }, [isOpen, node]);
+    if (!node || !viewable) return;
+    let cancelled = false;
+    setIsLoading(true);
+    (async () => {
+      try {
+        const url =
+          node.publicUrl ??
+          (
+            await unwrap(
+              api.GET("/files/{id}/download-url", {
+                params: { path: { id: node.id }, query: { inline: true } },
+              }),
+            )
+          ).url;
+        if (cancelled) return;
+        if (kind === "text") {
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`Máy chủ lưu trữ trả về lỗi ${res.status}`);
+          const body = await res.text();
+          if (!cancelled) setText(body);
+        }
+        if (!cancelled) setFileUrl(url);
+      } catch (err) {
+        if (!cancelled) setErrorMsg((err as Error)?.message || "Không thể tải nội dung xem trước");
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [node, viewable, kind]);
 
-  // Nếu modal không mở hoặc không có tệp thì không vẽ gì
-  if (!isOpen || !node) return null;
+  // Phím tắt: Esc đóng, ← → chuyển tệp
+  useEffect(() => {
+    if (!node) return;
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement).closest("input, textarea, select, video, audio")) return;
+      if (e.key === "Escape") onClose();
+      else if (e.key === "ArrowLeft" && prev) onNavigate?.(prev);
+      else if (e.key === "ArrowRight" && next) onNavigate?.(next);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [node, prev, next, onClose, onNavigate]);
 
-  // Kiểm tra định dạng có phải là ảnh không
-  const isImage =
-    node.mimeType?.startsWith("image/") || /\.(png|jpe?g|webp|gif|svg)$/i.test(node.name);
-  // Kiểm tra định dạng có phải là PDF không
-  const isPdf = node.mimeType === "application/pdf" || /\.pdf$/i.test(node.name);
+  if (!node) return null;
+
+  const notice = (title: string, hint: string) => (
+    <div className="max-w-md p-8 text-center">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center border border-line-strong bg-surface text-ink-2">
+        <Icon name={nodeIcon(node)} size={24} />
+      </div>
+      <p className="text-sm font-medium text-ink">{title}</p>
+      <p className="mt-1 text-sm text-ink-3">{hint}</p>
+      {node.status === "ready" && !node.moving && (
+        <button type="button" onClick={() => onDownload(node)} className="btn btn-primary mt-5">
+          <Icon name="download" /> Tải xuống
+        </button>
+      )}
+    </div>
+  );
+
+  let body;
+  if (node.moving) body = notice("Tệp đang được chuyển kho", "Vui lòng thử lại sau ít phút");
+  else if (node.status !== "ready")
+    body = notice("Tệp chưa sẵn sàng", "Tệp đang được tải lên hoặc xử lý");
+  else if (!kind)
+    body = notice(
+      "Định dạng này không xem trước được trên trình duyệt",
+      "Tải tệp về máy để mở bằng ứng dụng tương ứng",
+    );
+  else if (tooLarge)
+    body = notice(
+      `Tệp quá lớn để xem trước (${formatBytes(size)})`,
+      `Chỉ xem trước ${KIND_LABEL[kind]} đến ${formatBytes(PREVIEW_LIMITS[kind])} để giữ tốc độ; hãy tải tệp về máy.`,
+    );
+  else if (isLoading)
+    body = (
+      <p className="flex items-center gap-2 text-sm text-ink-3">
+        <Icon name="loader" /> Đang tải bản xem trước...
+      </p>
+    );
+  else if (errorMsg) body = notice("Không tải được bản xem trước", errorMsg);
+  else if (fileUrl && kind === "image")
+    body = (
+      <img
+        src={fileUrl}
+        alt={node.name}
+        className="max-h-full max-w-full object-contain shadow-sm"
+        onError={() => setErrorMsg("Không tải được ảnh (link đã hết hạn hoặc tệp hỏng)")}
+      />
+    );
+  else if (fileUrl && kind === "pdf")
+    body = (
+      <iframe
+        src={fileUrl}
+        title={node.name}
+        className="h-full w-full border border-line bg-white"
+      />
+    );
+  else if (fileUrl && kind === "video")
+    body = <video src={fileUrl} controls autoPlay className="max-h-full max-w-full bg-black" />;
+  else if (fileUrl && kind === "audio")
+    body = (
+      <div className="w-full max-w-lg border border-line bg-surface p-6">
+        <p className="mb-4 truncate text-sm text-ink">{node.name}</p>
+        <audio src={fileUrl} controls autoPlay className="w-full" />
+      </div>
+    );
+  else if (text !== null)
+    body = (
+      <pre className="h-full w-full overflow-auto border border-line bg-surface p-4 font-mono text-[13px] leading-relaxed whitespace-pre-wrap text-ink">
+        {text}
+      </pre>
+    );
+  else body = null;
+
+  const navButton = (target: Node | undefined, dir: "prev" | "next") =>
+    target && (
+      <button
+        type="button"
+        onClick={() => onNavigate?.(target)}
+        className={`absolute top-1/2 ${dir === "prev" ? "left-3" : "right-3"} z-10 flex h-10 w-10 -translate-y-1/2 cursor-pointer items-center justify-center border border-line-strong bg-surface/90 text-ink transition hover:bg-ink hover:text-inverse`}
+        title={`${dir === "prev" ? "Tệp trước (←)" : "Tệp sau (→)"}: ${target.name}`}
+        aria-label={dir === "prev" ? "Tệp trước" : "Tệp sau"}
+      >
+        <Icon name={dir === "prev" ? "chevronLeft" : "chevronRight"} size={20} />
+      </button>
+    );
 
   return (
-    // Lớp phủ nền mờ cố định
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-[2px]">
-      {/* Khung nội dung chính của Modal với kích thước lớn */}
-      <div className="flex h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-2xl">
-        {/* Thanh tiêu đề Modal */}
-        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3.5">
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-[2px]"
+      onMouseDown={(e) => e.target === e.currentTarget && onClose()}
+    >
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-label={`Xem trước ${node.name}`}
+        className="flex h-[88vh] w-full max-w-5xl flex-col overflow-hidden border border-line bg-surface shadow-2xl"
+      >
+        <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-3">
           <div className="flex min-w-0 items-center gap-2.5">
             <Icon name={nodeIcon(node)} size={18} />
-            <span className="truncate font-semibold text-ink">{node.name}</span>
-            <span className="text-sm whitespace-nowrap text-ink-3">
-              {formatBytes(node.sizeBytes ?? 0)}
+            <span className="truncate font-semibold text-ink" title={node.name}>
+              {node.name}
             </span>
-          </div>
-          <div className="flex items-center gap-2">
-            {/* Nút tải xuống tệp */}
-            {fileUrl && (
-              <a
-                href={fileUrl}
-                download={node.name}
-                target="_blank"
-                rel="noreferrer"
-                className="btn btn-secondary btn-sm"
-              >
-                <Icon name="download" size={14} /> Tải về
-              </a>
+            {index >= 0 && siblings.length > 1 && (
+              <span className="text-xs whitespace-nowrap text-ink-3 tabular-nums">
+                {index + 1}/{siblings.length}
+              </span>
             )}
-            {/* Nút đóng modal */}
-            <button onClick={onClose} className="icon-btn" aria-label="Đóng">
+          </div>
+          <div className="flex items-center gap-1">
+            {node.status === "ready" && !node.moving && (
+              <button
+                type="button"
+                onClick={() => onDownload(node)}
+                className="icon-btn"
+                title="Tải xuống"
+                aria-label="Tải xuống"
+              >
+                <Icon name="download" />
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={onClose}
+              className="icon-btn"
+              title="Đóng (Esc)"
+              aria-label="Đóng"
+            >
               <Icon name="x" />
             </button>
           </div>
         </div>
 
-        {/* Khu vực hiển thị nội dung xem trước */}
-        <div className="flex flex-1 items-center justify-center overflow-auto bg-muted p-4">
-          {isLoading ? (
-            <p className="flex items-center gap-2 text-sm text-ink-3">
-              <Icon name="loader" /> Đang tải bản xem trước...
-            </p>
-          ) : errorMsg ? (
-            <div className="alert alert-error">
-              <Icon name="alert" className="mt-0.5" />
-              {errorMsg}
-            </div>
-          ) : isImage && fileUrl ? (
-            // Hiển thị ảnh
-            <img
-              src={fileUrl}
-              alt={node.name}
-              className="max-h-full max-w-full rounded object-contain shadow-sm"
-            />
-          ) : isPdf && fileUrl ? (
-            // Hiển thị tệp PDF qua thẻ iframe
-            <iframe
-              src={fileUrl}
-              title={node.name}
-              className="h-full w-full rounded border border-line bg-white"
-            />
-          ) : (
-            // Trường hợp tệp không hỗ trợ xem trực tiếp
-            <div className="p-8 text-center">
-              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center border border-line-strong bg-surface text-ink-2">
-                <Icon name="file" size={24} />
-              </div>
-              <p className="text-sm font-medium text-ink">
-                Định dạng tệp này không hỗ trợ xem trước trên trình duyệt
-              </p>
-              <p className="mt-1 text-sm text-ink-3">
-                Vui lòng tải tệp về máy tính để mở bằng ứng dụng tương ứng
-              </p>
-              {fileUrl && (
-                <a href={fileUrl} download={node.name} className="btn btn-primary mt-5">
-                  <Icon name="download" /> Tải xuống ngay
-                </a>
-              )}
-            </div>
-          )}
+        <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto bg-muted p-4">
+          {navButton(prev, "prev")}
+          {body}
+          {navButton(next, "next")}
         </div>
 
-        {/* Thanh chân trang hiển thị metadata của tệp */}
         <div className="flex justify-between gap-4 border-t border-line px-5 py-2.5 text-xs text-ink-2">
-          <span className="flex items-center gap-1.5">
+          <span
+            className="flex items-center gap-1.5"
+            title={node.visibility === "public" ? "Công khai" : "Riêng tư"}
+          >
             <Icon name={node.visibility === "public" ? "globe" : "lock"} size={13} />
-            {node.visibility === "public" ? "Công khai" : "Riêng tư"}
+            {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : ""}
           </span>
           <span>Cập nhật lần cuối: {formatDate(node.updatedAt)}</span>
         </div>

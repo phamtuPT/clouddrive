@@ -7,7 +7,7 @@ import { api, unwrap } from "../../api/client";
 // Import hàm định dạng ngày tháng và dung lượng byte
 import { formatDate, formatBytes } from "../../lib/format";
 import { Icon, nodeIcon } from "../../components/Icon";
-import { EmptyState, PageHeader, StatusLine, Toast } from "../../components/ui";
+import { EmptyState, PageHeader, StatusLine, Toast, useDialog } from "../../components/ui";
 
 /**
  * Trang quản lý Thùng rác ("Thùng rác") - Phụ trách: Lợi (T09w)
@@ -16,6 +16,7 @@ import { EmptyState, PageHeader, StatusLine, Toast } from "../../components/ui";
 export function TrashPage() {
   // Lấy client quản lý cache
   const queryClient = useQueryClient();
+  const dialog = useDialog();
   // Trạng thái thông báo Toast
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -70,23 +71,35 @@ export function TrashPage() {
   });
 
   // Xử lý xác nhận trước khi khôi phục
-  const handleRestore = (id: string, name: string) => {
-    if (window.confirm(`Bạn có muốn khôi phục "${name}" không?`)) {
-      restoreMutation.mutate(id);
-    }
+  const handleRestore = async (id: string, name: string) => {
+    const ok = await dialog.confirm({
+      title: "Khôi phục?",
+      icon: "restore",
+      message: <>"{name}" sẽ trở về thư mục cũ của nó.</>,
+      confirmLabel: "Khôi phục",
+    });
+    if (ok) restoreMutation.mutate(id);
   };
 
   // Xử lý xác nhận trước khi xoá vĩnh viễn
-  const handlePurge = (id: string, name: string) => {
-    if (
-      window.confirm(`Bạn có chắc muốn xoá VĨNH VIỄN "${name}"? Hành động này KHÔNG thể hoàn tác!`)
-    ) {
-      purgeMutation.mutate(id);
-    }
+  const handlePurge = async (id: string, name: string) => {
+    const ok = await dialog.confirm({
+      title: "Xoá vĩnh viễn?",
+      icon: "trash",
+      message: (
+        <>
+          "{name}" sẽ bị xoá vĩnh viễn. <b>Không thể hoàn tác.</b>
+        </>
+      ),
+      confirmLabel: "Xoá vĩnh viễn",
+      danger: true,
+    });
+    if (ok) purgeMutation.mutate(id);
   };
 
   return (
     <div>
+      {dialog.element}
       {/* Thông báo Toast dạng popup nổi */}
       <Toast message={toastMessage} />
 

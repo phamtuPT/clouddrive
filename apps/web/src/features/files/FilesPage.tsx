@@ -1,35 +1,28 @@
-// Import React và các hook cần thiết
-import { useCallback, useEffect, useState, type MouseEvent as ReactMouseEvent } from "react";
-// Import hook useQuery và useMutation từ TanStack Query để quản lý dữ liệu server
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type DragEvent as ReactDragEvent,
+  type MouseEvent as ReactMouseEvent,
+} from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-// Import các hook điều hướng từ React Router
 import { useParams, useNavigate, Link } from "react-router";
-// Import client gọi API và hàm unwrap
 import { api, unwrap } from "../../api/client";
-// Import các hàm định dạng hiển thị dung lượng và ngày giờ
 import { formatBytes, formatDate } from "../../lib/format";
-// Import hằng số giới hạn đổi chế độ kho (200 MB)
 import { VISIBILITY_MOVE_LIMIT } from "@clouddrive/contracts";
-// Import kiểu dữ liệu Node
 import type { Node } from "@clouddrive/contracts";
-// Import Modal tải lên
 import { UploadModal } from "../upload/UploadModal";
-// Import Modal chia sẻ
 import { ShareModal } from "../shares/ShareModal";
-// Import Modal xem trước ảnh/PDF
 import { PreviewModal } from "./PreviewModal";
-// Import hộp chọn thư mục đích và hộp thông tin tệp
 import { MoveModal } from "./MoveModal";
 import { InfoModal } from "./InfoModal";
-// Import bộ icon đơn sắc, menu chuột phải và các thành phần giao diện dùng chung
 import { Icon, nodeIcon } from "../../components/Icon";
 import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
-import { EmptyState, StatusLine, Toast } from "../../components/ui";
+import { EmptyState, StatusLine, Toast, useDialog } from "../../components/ui";
 
-// Kiểu chế độ xem: danh sách (list) hoặc lưới (grid)
 type ViewMode = "list" | "grid";
 type SortField = "name" | "date" | "size";
-// Kiểu thứ tự sắp xếp: tăng dần hoặc giảm dần
 type SortOrder = "asc" | "desc";
 
 // Chế độ xem được nhớ theo trình duyệt (chỉ là tiện ích, đọc/ghi lỗi thì bỏ qua)
@@ -41,6 +34,14 @@ const loadView = (): ViewMode => {
     return "list";
   }
 };
+
+/** Tên không được chứa / \ và không trùng tên khác trong thư mục */
+const nameError = (name: string, others: string[]) =>
+  /[\\/]/.test(name)
+    ? "Tên không được chứa ký tự / hoặc \\"
+    : others.some((o) => o.toLocaleLowerCase("vi") === name.toLocaleLowerCase("vi"))
+      ? "Trong thư mục đã có mục cùng tên"
+      : null;
 
 /** Ảnh thumbnail; chưa có hoặc tải lỗi (URL hết hạn, ảnh bị xoá) thì hiện icon theo loại tệp */
 function Thumbnail({
@@ -60,6 +61,7 @@ function Thumbnail({
       src={node.thumbnailUrl}
       alt=""
       loading="lazy"
+      draggable={false}
       onError={() => setFailed(true)}
       className={className}
     />
@@ -72,20 +74,35 @@ const canToggleVisibility = (node: Node) =>
   !node.moving &&
   !(node.sizeBytes !== undefined && node.sizeBytes > VISIBILITY_MOVE_LIMIT);
 
+/** Chế độ lưu trữ chỉ bằng icon (chi tiết ở tooltip): đang chuyển / công khai / riêng tư */
+function VisibilityIcon({ node, size = 14 }: { node: Node; size?: number }) {
+  if (node.type !== "file") return null;
+  const [icon, label] = node.moving
+    ? (["loader", "Đang chuyển kho"] as const)
+    : node.visibility === "public"
+      ? (["globe", "Công khai — ai có link cũng xem được"] as const)
+      : (["lock", "Riêng tư — chỉ bạn xem được"] as const);
+  return (
+    <span className="inline-flex shrink-0 text-ink-3" title={label} aria-label={label}>
+      <Icon name={icon} size={size} />
+    </span>
+  );
+}
+
+type Marquee = { x: number; y: number; w: number; h: number };
+
 /**
  * Trang quản lý tệp và thư mục chính ("Drive của tôi" và "/folders/:id") - Phụ trách: Lợi (T07)
- * Bố cục theo Google Drive: chọn nhiều mục + thanh công cụ, menu chuột phải (hoặc nút ⋮) cho từng mục,
- * chế độ lưới có ảnh xem trước.
+ * Thao tác theo Google Drive: bấm một lần chọn một mục, Ctrl/⌘ để chọn thêm, Shift để chọn một dải,
+ * kéo trên vùng trống để quét chọn, nhấp đúp để mở; kéo các mục thả vào thư mục (hoặc thanh đường dẫn) để di chuyển;
+ * thả tệp từ máy vào trang để tải lên.
  */
 export function FilesPage() {
-  // Lấy id thư mục cha từ thanh địa chỉ URL (nếu ở thư mục gốc thì id là undefined)
   const { id } = useParams();
-  // Khởi tạo hàm điều hướng trang
   const navigate = useNavigate();
-  // Lấy client quản lý cache của TanStack Query
   const queryClient = useQueryClient();
+  const dialog = useDialog();
 
-  // Trạng thái chế độ hiển thị: danh sách hoặc lưới
   const [viewMode, setViewModeState] = useState<ViewMode>(loadView);
   const setViewMode = (mode: ViewMode) => {
     setViewModeState(mode);
@@ -95,44 +112,48 @@ export function FilesPage() {
       // trình duyệt chặn lưu trữ: chỉ không nhớ được lựa chọn
     }
   };
-  // Trạng thái trường sắp xếp hiện tại (mặc định theo tên)
   const [sortField, setSortField] = useState<SortField>("name");
-  // Trạng thái hướng sắp xếp (mặc định tăng dần)
   const [sortOrder, setSortOrder] = useState<SortOrder>("asc");
-  // Từ khoá lọc theo tên trong thư mục hiện tại
   const [query, setQuery] = useState("");
 
-  // Các mục đang được chọn (theo id)
+  // Lựa chọn: tập id + mục làm mốc cho Shift
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  // Menu chuột phải đang mở: toạ độ và mục được bấm
+  const anchorRef = useRef<string | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; node: Node } | null>(null);
 
-  // Trạng thái mở/đóng modal tải lên tệp
-  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
-  // Trạng thái tệp đang được chọn để chia sẻ (mở ShareModal)
-  const [shareNode, setShareNode] = useState<Node | null>(null);
-  // Trạng thái tệp đang được chọn để xem trước (mở PreviewModal)
-  const [previewNode, setPreviewNode] = useState<Node | null>(null);
-  // Các mục đang chờ chọn thư mục đích để di chuyển
-  const [moveNodes, setMoveNodes] = useState<Node[] | null>(null);
-  // Mục đang xem thông tin
-  const [infoNode, setInfoNode] = useState<Node | null>(null);
-  // Trạng thái thông báo tạm thời (Toast message)
-  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  // Quét chọn bằng chuột (khung chữ nhật) trên vùng trống
+  const areaRef = useRef<HTMLDivElement>(null);
+  const [marquee, setMarquee] = useState<Marquee | null>(null);
 
-  // Hàm hiển thị thông báo toast tự tắt sau 3 giây
+  // Kéo thả để di chuyển: các id đang kéo + đích đang được rê vào ("root" = Drive của tôi)
+  const dragIdsRef = useRef<string[]>([]);
+  const [isDraggingItems, setIsDraggingItems] = useState(false);
+  const [dropTarget, setDropTarget] = useState<string | null>(null);
+  // Thả tệp từ máy vào trang để tải lên
+  const [fileDragOver, setFileDragOver] = useState(false);
+  const [droppedFiles, setDroppedFiles] = useState<File[] | null>(null);
+
+  const [isUploadModalOpen, setIsUploadModalOpen] = useState(false);
+  const [shareNode, setShareNode] = useState<Node | null>(null);
+  const [previewNode, setPreviewNode] = useState<Node | null>(null);
+  const [moveNodes, setMoveNodes] = useState<Node[] | null>(null);
+  const [infoNode, setInfoNode] = useState<Node | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+
   const showToast = (msg: string) => {
     setToastMessage(msg);
-    setTimeout(() => setToastMessage(null), 3000);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToastMessage(null), 3000);
   };
 
   // Đổi thư mục thì bỏ chọn và đóng menu
   useEffect(() => {
     setSelected(new Set());
+    anchorRef.current = null;
     setMenu(null);
   }, [id]);
 
-  // 1. Truy vấn danh sách các mục trong thư mục hiện tại
   const {
     data: listData,
     isLoading,
@@ -140,43 +161,32 @@ export function FilesPage() {
   } = useQuery({
     queryKey: ["nodes", id ?? "root"],
     queryFn: () => unwrap(api.GET("/nodes", { params: { query: { parentId: id } } })),
-    // Tự động làm mới mỗi 3 giây nếu trong danh sách có tệp nào đang ở trạng thái moving (chuyển kho)
-    refetchInterval: (query) => {
-      const hasMoving = query.state.data?.items?.some((node) => node.moving);
-      return hasMoving ? 3000 : false;
-    },
+    // Tự làm mới mỗi 3 giây khi còn tệp đang chuyển kho
+    refetchInterval: (q) => (q.state.data?.items?.some((node) => node.moving) ? 3000 : false),
   });
 
-  // 2. Truy vấn chi tiết thư mục hiện tại để lấy đường dẫn breadcrumb (nếu đang ở trong thư mục con)
   const { data: detailData } = useQuery({
     queryKey: ["node-detail", id],
     queryFn: () => unwrap(api.GET("/nodes/{id}", { params: { path: { id: id! } } })),
-    enabled: Boolean(id), // Chỉ gọi khi có id thư mục
+    enabled: Boolean(id),
   });
 
   const refresh = () => {
     queryClient.invalidateQueries({ queryKey: ["nodes"] });
-    queryClient.invalidateQueries({ queryKey: ["usage"] }); // Cập nhật thanh dung lượng
+    queryClient.invalidateQueries({ queryKey: ["usage"] });
     queryClient.invalidateQueries({ queryKey: ["profile"] });
   };
 
-  // 3. Mutation: Tạo thư mục mới
   const createFolderMutation = useMutation({
-    mutationFn: async (folderName: string) => {
-      return unwrap(
-        api.POST("/folders", {
-          body: { name: folderName, parentId: id ?? null },
-        }),
-      );
-    },
+    mutationFn: (folderName: string) =>
+      unwrap(api.POST("/folders", { body: { name: folderName, parentId: id ?? null } })),
     onSuccess: () => {
-      showToast("Đã tạo thư mục thành công");
+      showToast("Đã tạo thư mục");
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
     },
     onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
   });
 
-  // 4. Mutation: Xoá vào thùng rác (một hoặc nhiều mục)
   const deleteMutation = useMutation({
     mutationFn: async (nodes: Node[]) => {
       const results = await Promise.allSettled(
@@ -200,33 +210,26 @@ export function FilesPage() {
     onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
   });
 
-  // 5. Mutation: Đổi tên tệp hoặc thư mục
   const renameMutation = useMutation({
-    mutationFn: async ({ nodeId, newName }: { nodeId: string; newName: string }) => {
-      return unwrap(
-        api.PATCH("/nodes/{id}", {
-          params: { path: { id: nodeId } },
-          body: { name: newName },
-        }),
-      );
-    },
+    mutationFn: ({ nodeId, newName }: { nodeId: string; newName: string }) =>
+      unwrap(
+        api.PATCH("/nodes/{id}", { params: { path: { id: nodeId } }, body: { name: newName } }),
+      ),
     onSuccess: () => {
-      showToast("Đã đổi tên thành công");
+      showToast("Đã đổi tên");
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
     },
     onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
   });
 
-  // 6. Mutation: Đổi chế độ Công khai ↔ Riêng tư (F7)
   const changeVisibilityMutation = useMutation({
-    mutationFn: async ({ nodeId, newVis }: { nodeId: string; newVis: "public" | "private" }) => {
-      return unwrap(
+    mutationFn: ({ nodeId, newVis }: { nodeId: string; newVis: "public" | "private" }) =>
+      unwrap(
         api.PATCH("/files/{id}/visibility", {
           params: { path: { id: nodeId } },
           body: { visibility: newVis },
         }),
-      );
-    },
+      ),
     onSuccess: () => {
       showToast("Đang chuyển đổi kho lưu trữ trong nền...");
       queryClient.invalidateQueries({ queryKey: ["nodes"] });
@@ -234,7 +237,6 @@ export function FilesPage() {
     onError: (err: Error) => showToast(`Lỗi: ${err.message}`),
   });
 
-  // 7. Mutation: Di chuyển một hoặc nhiều mục sang thư mục khác (hoặc ra gốc)
   const moveMutation = useMutation({
     mutationFn: async ({
       nodes,
@@ -264,7 +266,7 @@ export function FilesPage() {
         failed
           ? `Không di chuyển được ${failed}/${nodes.length} mục: ${firstError}`
           : nodes.length === 1
-            ? "Đã di chuyển thành công"
+            ? `Đã di chuyển "${nodes[0]!.name}"`
             : `Đã di chuyển ${nodes.length} mục`,
       );
       setSelected(new Set());
@@ -273,34 +275,72 @@ export function FilesPage() {
     onError: (err: Error) => showToast(`Lỗi di chuyển: ${err.message}`),
   });
 
-  // Xử lý tạo thư mục bằng hộp thoại nhắc (prompt)
-  const handleCreateFolder = () => {
-    const name = window.prompt("Nhập tên thư mục mới:");
-    if (name && name.trim()) {
-      createFolderMutation.mutate(name.trim());
-    }
+  // Sắp xếp phía client: thư mục luôn trước tệp, rồi theo tiêu chí đã chọn (mục 4.1)
+  const keyword = query.trim().toLocaleLowerCase("vi");
+  const allItems = listData?.items ?? [];
+  const sortedItems = allItems
+    .filter((node) => !keyword || node.name.toLocaleLowerCase("vi").includes(keyword))
+    .sort((a, b) => {
+      if (a.type !== b.type) return a.type === "folder" ? -1 : 1;
+      const cmp =
+        sortField === "name"
+          ? a.name.localeCompare(b.name, "vi", { sensitivity: "base" })
+          : sortField === "date"
+            ? new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()
+            : (a.sizeBytes ?? 0) - (b.sizeBytes ?? 0);
+      return sortOrder === "asc" ? cmp : -cmp;
+    });
+  const selectedNodes = sortedItems.filter((n) => selected.has(n.id));
+  const folders = sortedItems.filter((n) => n.type === "folder");
+  const files = sortedItems.filter((n) => n.type === "file");
+  const siblingNames = (except?: Node) => allItems.filter((n) => n !== except).map((n) => n.name);
+
+  const handleCreateFolder = async () => {
+    const name = await dialog.prompt({
+      title: "Thư mục mới",
+      icon: "folderPlus",
+      initial: "Thư mục không có tiêu đề",
+      confirmLabel: "Tạo",
+      validate: (v) => nameError(v, siblingNames()),
+    });
+    if (name) createFolderMutation.mutate(name);
   };
 
-  // Xử lý đổi tên tệp/thư mục
-  const handleRename = (node: Node) => {
-    const newName = window.prompt("Đổi tên thành:", node.name);
-    if (newName && newName.trim() && newName !== node.name) {
-      renameMutation.mutate({ nodeId: node.id, newName: newName.trim() });
-    }
+  const handleRename = async (node: Node) => {
+    const newName = await dialog.prompt({
+      title: "Đổi tên",
+      icon: "pencil",
+      initial: node.name,
+      confirmLabel: "Đổi tên",
+      selectStem: node.type === "file",
+      validate: (v) => nameError(v, siblingNames(node)),
+    });
+    if (newName && newName !== node.name) renameMutation.mutate({ nodeId: node.id, newName });
   };
 
-  // Xử lý xoá (một hoặc nhiều mục)
-  const handleDelete = (nodes: Node[]) => {
+  const handleDelete = async (nodes: Node[]) => {
+    if (!nodes.length) return;
     const label = nodes.length === 1 ? `"${nodes[0]!.name}"` : `${nodes.length} mục đã chọn`;
-    if (window.confirm(`Bạn có chắc muốn chuyển ${label} vào thùng rác không?`)) {
-      deleteMutation.mutate(nodes);
-    }
+    const ok = await dialog.confirm({
+      title: "Chuyển vào thùng rác?",
+      icon: "trash",
+      message: (
+        <>
+          {label} sẽ được chuyển vào thùng rác. Bạn có thể khôi phục trong mục <b>Thùng rác</b>.
+        </>
+      ),
+      confirmLabel: "Chuyển vào thùng rác",
+      danger: true,
+    });
+    if (ok) deleteMutation.mutate(nodes);
   };
 
-  // Tải xuống: xin URL (presigned 5 phút hoặc link R2) rồi để trình duyệt tải
+  // Tải xuống: xin URL (presigned 5 phút, ép tải về) rồi để trình duyệt tải; nhiều tệp thì tải lần lượt
   const handleDownload = async (nodes: Node[]) => {
-    const files = nodes.filter((n) => n.type === "file" && n.status === "ready");
-    for (const file of files) {
+    const ready = nodes.filter((n) => n.type === "file" && n.status === "ready" && !n.moving);
+    if (ready.length < nodes.filter((n) => n.type === "file").length)
+      showToast("Bỏ qua các tệp chưa sẵn sàng hoặc đang chuyển kho");
+    for (const file of ready) {
       try {
         const { url } = await unwrap(
           api.GET("/files/{id}/download-url", { params: { path: { id: file.id } } }),
@@ -312,75 +352,209 @@ export function FilesPage() {
         document.body.appendChild(a);
         a.click();
         a.remove();
+        if (ready.length > 1) await new Promise((r) => setTimeout(r, 400)); // trình duyệt chặn nhiều tải liên tiếp
       } catch (err) {
         showToast(`Không tải được "${file.name}": ${(err as Error).message}`);
       }
     }
   };
 
-  // Sao chép link công khai R2
   const handleCopyPublicLink = (node: Node) => {
-    if (node.publicUrl) {
-      navigator.clipboard.writeText(node.publicUrl);
-      showToast("Đã sao chép link công khai vĩnh viễn!");
-    }
+    if (!node.publicUrl) return;
+    navigator.clipboard.writeText(node.publicUrl).then(
+      () => showToast("Đã sao chép link công khai"),
+      () => showToast("Trình duyệt không cho sao chép link"),
+    );
   };
 
-  // Mở mục: thư mục thì đi vào, tệp thì xem trước
   const openNode = (node: Node) =>
     node.type === "folder" ? navigate(`/folders/${node.id}`) : setPreviewNode(node);
 
-  // Sắp xếp các mục ở phía Client (Theo yêu cầu mục 4.1: Thư mục luôn xếp trước tệp, rồi sắp theo tiêu chí)
-  const keyword = query.trim().toLocaleLowerCase("vi");
-  const sortedItems = (listData?.items ?? [])
-    .filter((node) => !keyword || node.name.toLocaleLowerCase("vi").includes(keyword))
-    .sort((a, b) => {
-      // Thư mục luôn đứng trước tệp
-      if (a.type !== b.type) {
-        return a.type === "folder" ? -1 : 1;
-      }
-      // So sánh theo tiêu chí được chọn
-      let cmp = 0;
-      if (sortField === "name") {
-        cmp = a.name.localeCompare(b.name, "vi", { sensitivity: "base" });
-      } else if (sortField === "date") {
-        cmp = new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime();
-      } else if (sortField === "size") {
-        cmp = (a.sizeBytes ?? 0) - (b.sizeBytes ?? 0);
-      }
-      // Đảo ngược nếu chọn giảm dần
-      return sortOrder === "asc" ? cmp : -cmp;
-    });
-  const selectedNodes = sortedItems.filter((n) => selected.has(n.id));
-  const allSelected = sortedItems.length > 0 && selectedNodes.length === sortedItems.length;
+  const clearSelection = useCallback(() => {
+    setSelected(new Set());
+    anchorRef.current = null;
+  }, []);
 
-  const toggleSelect = (nodeId: string) =>
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(nodeId)) next.delete(nodeId);
-      else next.add(nodeId);
-      return next;
-    });
-  const clearSelection = useCallback(() => setSelected(new Set()), []);
+  // ---------------------------------------------------------------- chọn mục kiểu Drive
+  const handleItemClick = (e: ReactMouseEvent, node: Node) => {
+    e.stopPropagation();
+    const additive = e.ctrlKey || e.metaKey;
+    const anchorIndex = sortedItems.findIndex((n) => n.id === anchorRef.current);
+    if (e.shiftKey && anchorIndex >= 0) {
+      const index = sortedItems.findIndex((n) => n.id === node.id);
+      const [lo, hi] = anchorIndex < index ? [anchorIndex, index] : [index, anchorIndex];
+      const range = sortedItems.slice(lo, hi + 1).map((n) => n.id);
+      setSelected((prev) => new Set(additive ? [...prev, ...range] : range));
+      return; // Shift giữ nguyên mốc để kéo dài / thu ngắn dải
+    }
+    anchorRef.current = node.id;
+    if (additive)
+      setSelected((prev) => {
+        const next = new Set(prev);
+        if (next.has(node.id)) next.delete(node.id);
+        else next.add(node.id);
+        return next;
+      });
+    else setSelected(new Set([node.id]));
+  };
 
-  // Phím tắt: Esc bỏ chọn, Delete chuyển các mục đã chọn vào thùng rác
+  // Quét chọn: nhấn chuột trên vùng trống rồi kéo; Ctrl/Shift giữ các mục đã chọn trước đó
+  const handleAreaMouseDown = (e: ReactMouseEvent) => {
+    if (e.button !== 0) return;
+    const target = e.target as HTMLElement;
+    if (target.closest("[data-node-id], button, a, input, select, label, textarea, [role=dialog]"))
+      return;
+    const area = areaRef.current;
+    if (!area) return;
+    e.preventDefault();
+    const keep = e.ctrlKey || e.metaKey || e.shiftKey;
+    const base = keep ? new Set(selected) : new Set<string>();
+    if (!keep) clearSelection();
+    const start = { x: e.clientX, y: e.clientY };
+    let moved = false;
+
+    const onMove = (ev: MouseEvent) => {
+      const w = ev.clientX - start.x;
+      const h = ev.clientY - start.y;
+      if (!moved && Math.abs(w) + Math.abs(h) < 5) return;
+      moved = true;
+      const rect = {
+        x: Math.min(start.x, ev.clientX),
+        y: Math.min(start.y, ev.clientY),
+        w: Math.abs(w),
+        h: Math.abs(h),
+      };
+      setMarquee(rect);
+      const hits = new Set(base);
+      area.querySelectorAll<HTMLElement>("[data-node-id]").forEach((el) => {
+        const r = el.getBoundingClientRect();
+        if (
+          r.right > rect.x &&
+          r.left < rect.x + rect.w &&
+          r.bottom > rect.y &&
+          r.top < rect.y + rect.h
+        )
+          hits.add(el.dataset.nodeId!);
+      });
+      setSelected(hits);
+    };
+    const onUp = () => {
+      document.removeEventListener("mousemove", onMove);
+      document.removeEventListener("mouseup", onUp);
+      setMarquee(null);
+    };
+    document.addEventListener("mousemove", onMove);
+    document.addEventListener("mouseup", onUp);
+  };
+
+  // ---------------------------------------------------------------- kéo thả để di chuyển
+  const startDrag = (e: ReactDragEvent, node: Node) => {
+    const ids = selected.has(node.id)
+      ? sortedItems.filter((n) => selected.has(n.id)).map((n) => n.id)
+      : [node.id];
+    if (!selected.has(node.id)) {
+      setSelected(new Set([node.id]));
+      anchorRef.current = node.id;
+    }
+    dragIdsRef.current = ids;
+    setIsDraggingItems(true);
+    setMenu(null);
+    e.dataTransfer.effectAllowed = "move";
+    e.dataTransfer.setData("application/x-clouddrive-nodes", ids.join(","));
+    // Ảnh kéo gọn: tên mục hoặc số mục đang kéo
+    const ghost = document.createElement("div");
+    ghost.textContent = ids.length === 1 ? node.name : `${ids.length} mục`;
+    ghost.style.cssText =
+      "position:fixed;top:-1000px;left:-1000px;padding:6px 12px;background:var(--ink);color:var(--inverse);font:500 13px var(--font-sans);max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap";
+    document.body.appendChild(ghost);
+    e.dataTransfer.setDragImage(ghost, 12, 12);
+    setTimeout(() => ghost.remove(), 0);
+  };
+  const endDrag = () => {
+    dragIdsRef.current = [];
+    setIsDraggingItems(false);
+    setDropTarget(null);
+  };
+  /** Đích thả: một thư mục (id) hoặc gốc (null). key dùng để tô sáng. */
+  const dropProps = (targetFolderId: string | null, key: string) => ({
+    onDragOver: (e: ReactDragEvent) => {
+      if (!isDraggingItems || (targetFolderId && dragIdsRef.current.includes(targetFolderId)))
+        return;
+      e.preventDefault();
+      e.stopPropagation();
+      e.dataTransfer.dropEffect = "move";
+      if (dropTarget !== key) setDropTarget(key);
+    },
+    onDragLeave: (e: ReactDragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Element | null) && dropTarget === key)
+        setDropTarget(null);
+    },
+    onDrop: (e: ReactDragEvent) => {
+      if (!isDraggingItems) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const ids = dragIdsRef.current;
+      const nodes = sortedItems.filter((n) => ids.includes(n.id));
+      endDrag();
+      if (nodes.length && !(targetFolderId && ids.includes(targetFolderId)))
+        moveMutation.mutate({ nodes, targetFolderId });
+    },
+  });
+
+  // Thả tệp từ máy (không phải mục đang kéo trong trang) → tải lên thư mục hiện tại
+  const isFileDrag = (e: ReactDragEvent) =>
+    !isDraggingItems && e.dataTransfer.types.includes("Files");
+  const pageDropProps = {
+    onDragOver: (e: ReactDragEvent) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = "copy";
+      if (!fileDragOver) setFileDragOver(true);
+    },
+    onDragLeave: (e: ReactDragEvent) => {
+      if (!e.currentTarget.contains(e.relatedTarget as Element | null)) setFileDragOver(false);
+    },
+    onDrop: (e: ReactDragEvent) => {
+      if (!isFileDrag(e)) return;
+      e.preventDefault();
+      setFileDragOver(false);
+      const dropped = Array.from(e.dataTransfer.files);
+      if (dropped.length) {
+        setDroppedFiles(dropped);
+        setIsUploadModalOpen(true);
+      }
+    },
+  };
+
+  // ---------------------------------------------------------------- phím tắt
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const target = e.target as HTMLElement;
-      if (target.closest("input, textarea, select, [role=dialog]")) return;
+      if (target.closest("input, textarea, select, [role=dialog]") || previewNode || dialog.element)
+        return;
+      const single = selectedNodes.length === 1 ? selectedNodes[0]! : null;
       if (e.key === "Escape") clearSelection();
-      if (e.key === "Delete" && selectedNodes.length > 0) handleDelete(selectedNodes);
+      else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "a") {
+        e.preventDefault();
+        setSelected(new Set(sortedItems.map((n) => n.id)));
+      } else if (e.key === "Delete" && selectedNodes.length > 0) handleDelete(selectedNodes);
+      else if (e.key === "F2" && single && !single.moving) {
+        e.preventDefault();
+        handleRename(single);
+      } else if (e.key === "Enter" && single) openNode(single);
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   });
 
-  // Mở menu: chuột phải tại vị trí con trỏ, hoặc nút ⋮ thì ngay dưới nút
+  // Menu: chuột phải tại vị trí con trỏ, hoặc nút ⋮ thì ngay dưới nút
   const openMenu = (e: ReactMouseEvent, node: Node) => {
     e.preventDefault();
     e.stopPropagation();
-    // Như Drive: chuột phải vào mục chưa chọn thì chỉ chọn mục đó
-    if (!selected.has(node.id)) setSelected(new Set([node.id]));
+    if (!selected.has(node.id)) {
+      setSelected(new Set([node.id]));
+      anchorRef.current = node.id;
+    }
     const rect = (e.currentTarget as HTMLElement).getBoundingClientRect();
     const fromButton = e.type === "click";
     setMenu({
@@ -390,34 +564,47 @@ export function FilesPage() {
     });
   };
 
-  // Các thao tác của một mục (dùng cho menu chuột phải và nút ⋮)
+  // Thao tác của mục; khi nhiều mục đang chọn, các lệnh áp dụng được cho nhiều mục sẽ áp cho cả nhóm
   const menuItems = (node: Node): MenuItem[] => {
+    const group = selected.has(node.id) && selectedNodes.length > 1 ? selectedNodes : [node];
+    const many = group.length > 1;
     const isFile = node.type === "file";
+    const groupFiles = group.filter((n) => n.type === "file");
     return [
-      {
-        label: isFile ? "Xem trước" : "Mở",
-        icon: isFile ? "eye" : "folder",
-        onSelect: () => openNode(node),
-      },
-      ...(isFile
+      ...(!many
         ? ([
             {
-              label: "Tải xuống",
-              icon: "download",
-              onSelect: () => handleDownload([node]),
-              disabled: node.moving || node.status !== "ready",
-              hint: node.moving ? "Tệp đang chuyển kho" : undefined,
+              label: isFile ? "Xem trước" : "Mở",
+              icon: isFile ? "eye" : "folder",
+              hint: "Enter",
+              onSelect: () => openNode(node),
             },
           ] as MenuItem[])
         : []),
-      {
-        label: "Đổi tên",
-        icon: "pencil",
-        onSelect: () => handleRename(node),
-        disabled: node.moving,
-      },
+      ...(groupFiles.length
+        ? ([
+            {
+              label: many ? `Tải xuống ${groupFiles.length} tệp` : "Tải xuống",
+              icon: "download",
+              onSelect: () => handleDownload(groupFiles),
+              disabled: groupFiles.every((n) => n.moving || n.status !== "ready"),
+              hint: !many && node.moving ? "Tệp đang chuyển kho" : undefined,
+            },
+          ] as MenuItem[])
+        : []),
+      ...(!many
+        ? ([
+            {
+              label: "Đổi tên",
+              icon: "pencil",
+              hint: "F2",
+              onSelect: () => handleRename(node),
+              disabled: node.moving,
+            },
+          ] as MenuItem[])
+        : []),
       "separator",
-      ...(isFile
+      ...(isFile && !many
         ? ([
             { label: "Chia sẻ", icon: "share", onSelect: () => setShareNode(node) },
             ...(node.publicUrl
@@ -448,58 +635,30 @@ export function FilesPage() {
           ] as MenuItem[])
         : []),
       {
-        label: "Di chuyển",
+        label: many ? `Di chuyển ${group.length} mục` : "Di chuyển",
         icon: "folderInput",
-        onSelect: () => setMoveNodes([node]),
-        disabled: node.moving,
+        onSelect: () => setMoveNodes(group),
+        disabled: group.some((n) => n.moving),
       },
-      { label: "Thông tin về tệp", icon: "info", onSelect: () => setInfoNode(node) },
+      ...(!many
+        ? ([{ label: "Thông tin", icon: "info", onSelect: () => setInfoNode(node) }] as MenuItem[])
+        : []),
       "separator",
       {
-        label: "Chuyển vào thùng rác",
+        label: many ? `Chuyển ${group.length} mục vào thùng rác` : "Chuyển vào thùng rác",
         icon: "trash",
         hint: "Delete",
         danger: true,
-        onSelect: () => handleDelete([node]),
+        onSelect: () => handleDelete(group),
       },
     ];
   };
 
-  // Nhãn chế độ lưu trữ: đang chuyển kho / công khai (nền đặc) / riêng tư (viền)
-  const visibilityBadge = (node: Node) =>
-    node.moving ? (
-      <span className="badge animate-pulse">
-        <Icon name="loader" size={11} /> Đang chuyển
-      </span>
-    ) : node.visibility === "public" ? (
-      <span className="badge badge-solid">
-        <Icon name="globe" size={11} /> Công khai
-      </span>
-    ) : node.type === "file" ? (
-      <span className="badge">
-        <Icon name="lock" size={11} /> Riêng tư
-      </span>
-    ) : (
-      <span className="text-ink-3">—</span>
-    );
-
-  // Ô chọn dùng chung cho danh sách và lưới
-  const checkbox = (node: Node, className = "") => (
-    <input
-      type="checkbox"
-      checked={selected.has(node.id)}
-      onChange={() => toggleSelect(node.id)}
-      onClick={(e) => e.stopPropagation()}
-      aria-label={`Chọn ${node.name}`}
-      className={`h-4 w-4 cursor-pointer accent-current ${className}`}
-    />
-  );
-
-  // Nút ⋮ mở menu thao tác
   const moreButton = (node: Node, className = "") => (
     <button
       type="button"
       onClick={(e) => openMenu(e, node)}
+      onDoubleClick={(e) => e.stopPropagation()}
       className={`icon-btn ${className}`}
       title="Thao tác khác"
       aria-label={`Thao tác với ${node.name}`}
@@ -509,22 +668,72 @@ export function FilesPage() {
     </button>
   );
 
+  // Thuộc tính chung của một mục (dòng danh sách hoặc thẻ lưới)
+  const itemProps = (node: Node) => ({
+    "data-node-id": node.id,
+    role: "option" as const,
+    "aria-selected": selected.has(node.id),
+    tabIndex: -1,
+    draggable: !node.moving,
+    onClick: (e: ReactMouseEvent) => handleItemClick(e, node),
+    onDoubleClick: () => openNode(node),
+    onContextMenu: (e: ReactMouseEvent) => openMenu(e, node),
+    onDragStart: (e: ReactDragEvent) => startDrag(e, node),
+    onDragEnd: endDrag,
+    ...(node.type === "folder" ? dropProps(node.id, node.id) : {}),
+  });
+  const itemState = (node: Node) =>
+    dropTarget === node.id
+      ? "border-ink bg-ink/15 outline outline-2 outline-ink"
+      : selected.has(node.id)
+        ? "border-ink bg-muted outline outline-1 outline-ink"
+        : "border-line bg-surface hover:border-line-strong hover:bg-muted/50";
+  const dimmed = (node: Node) =>
+    isDraggingItems && dragIdsRef.current.includes(node.id) ? "opacity-40" : "";
+
+  // Nút chuyển danh sách / lưới: luôn hiện, cả khi đang chọn mục
+  const viewToggle = (
+    <div className="ml-1 flex border border-line-strong bg-surface p-0.5">
+      {(
+        [
+          ["list", "Xem dạng danh sách"],
+          ["grid", "Xem dạng lưới"],
+        ] as const
+      ).map(([mode, title]) => (
+        <button
+          key={mode}
+          onClick={() => setViewMode(mode)}
+          className={`flex h-7 w-8 cursor-pointer items-center justify-center transition ${
+            viewMode === mode ? "bg-ink text-inverse" : "text-ink-3 hover:text-ink"
+          }`}
+          title={title}
+          aria-label={title}
+          aria-pressed={viewMode === mode}
+        >
+          <Icon name={mode} size={15} />
+        </button>
+      ))}
+    </div>
+  );
+
   const singleSelected = selectedNodes.length === 1 ? selectedNodes[0]! : null;
   const selectedFiles = selectedNodes.filter((n) => n.type === "file");
-  const folders = sortedItems.filter((n) => n.type === "folder");
-  const files = sortedItems.filter((n) => n.type === "file");
+  const crumbDrop = (targetId: string | null, key: string) =>
+    isDraggingItems ? dropProps(targetId, key) : {};
+  const crumbClass = (key: string) =>
+    dropTarget === key ? "outline outline-2 outline-ink bg-ink/15" : "";
 
   return (
-    <div className="relative">
-      {/* Thông báo Toast dạng popup nổi */}
+    <div className="relative" {...pageDropProps}>
       <Toast message={toastMessage} />
 
-      {/* Thanh tiêu đề: đường dẫn Breadcrumb và các nút hành động chính */}
+      {/* Đường dẫn (thả mục vào đây để chuyển lên thư mục cha) và các nút chính */}
       <div className="mb-7 flex flex-wrap items-end justify-between gap-4 border-b border-dashed border-line-strong pb-6">
         <nav className="flex min-w-0 flex-wrap items-center gap-2 font-display text-2xl font-bold tracking-tight md:text-3xl">
           <Link
             to="/"
-            className={id ? "text-ink-3 transition hover:text-ink hover:underline" : "text-ink"}
+            {...(id ? crumbDrop(null, "root") : {})}
+            className={`px-1 ${id ? "text-ink-3 transition hover:text-ink hover:underline" : "text-ink"} ${crumbClass("root")}`}
           >
             Drive của tôi
           </Link>
@@ -533,7 +742,8 @@ export function FilesPage() {
               <Icon name="chevronRight" size={18} className="text-ink-3" />
               <Link
                 to={`/folders/${crumb.id}`}
-                className="truncate text-ink-3 transition hover:text-ink hover:underline"
+                {...crumbDrop(crumb.id, `crumb:${crumb.id}`)}
+                className={`truncate px-1 text-ink-3 transition hover:text-ink hover:underline ${crumbClass(`crumb:${crumb.id}`)}`}
               >
                 {crumb.name}
               </Link>
@@ -542,27 +752,24 @@ export function FilesPage() {
           {id && (
             <span className="flex min-w-0 items-center gap-2">
               <Icon name="chevronRight" size={18} className="text-ink-3" />
-              <span className="truncate text-ink">{detailData?.name ?? "..."}</span>
+              <span className="truncate px-1 text-ink">{detailData?.name ?? "..."}</span>
             </span>
           )}
         </nav>
 
         <div className="flex items-center gap-2">
-          {/* Nút Tạo thư mục mới */}
           <button onClick={handleCreateFolder} className="btn btn-secondary">
             <Icon name="folderPlus" /> Thư mục mới
           </button>
-
-          {/* Nút Tải tệp lên */}
           <button onClick={() => setIsUploadModalOpen(true)} className="btn btn-primary">
             <Icon name="upload" /> Tải lên tệp
           </button>
         </div>
       </div>
 
-      {/* Thanh công cụ khi đã chọn mục (thay cho thanh bộ lọc), giống "đã chọn 1 mục" của Drive */}
+      {/* Thanh công cụ khi đã chọn ("Đã chọn N mục" như Drive) hoặc thanh lọc / sắp xếp */}
       {selectedNodes.length > 0 ? (
-        <div className="mb-4 flex min-h-[38px] flex-wrap items-center gap-1 border border-line bg-muted/60 px-2 py-1 text-sm">
+        <div className="mb-4 flex min-h-[42px] flex-wrap items-center gap-1 border border-line bg-muted/60 px-2 py-1 text-sm">
           <button
             onClick={clearSelection}
             className="icon-btn"
@@ -598,7 +805,7 @@ export function FilesPage() {
             onClick={() => setMoveNodes(selectedNodes)}
             disabled={selectedNodes.some((n) => n.moving)}
             className="icon-btn"
-            title="Di chuyển"
+            title="Di chuyển (hoặc kéo thả vào thư mục)"
             aria-label="Di chuyển"
           >
             <Icon name="folderInput" />
@@ -622,10 +829,13 @@ export function FilesPage() {
             </button>
           )}
           {singleSelected && moreButton(singleSelected)}
+          <span className="ml-auto hidden pr-2 text-xs text-ink-3 xl:inline">
+            Ctrl/⌘ + bấm: chọn thêm · Shift + bấm: chọn một dải · kéo thả vào thư mục để di chuyển
+          </span>
+          <span className="ml-auto xl:ml-0">{viewToggle}</span>
         </div>
       ) : (
-        /* Thanh bộ lọc: số mục, sắp xếp và chế độ xem */
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
+        <div className="mb-4 flex min-h-[42px] flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <div className="relative w-full max-w-xs">
               <Icon
@@ -668,248 +878,184 @@ export function FilesPage() {
             >
               <Icon name={sortOrder === "asc" ? "arrowUp" : "arrowDown"} />
             </button>
-
-            {/* Chuyển đổi chế độ Lưới / Danh sách */}
-            <div className="ml-1 flex rounded-lg border border-line-strong bg-surface p-0.5">
-              {(
-                [
-                  ["list", "Xem dạng danh sách"],
-                  ["grid", "Xem dạng lưới"],
-                ] as const
-              ).map(([mode, title]) => (
-                <button
-                  key={mode}
-                  onClick={() => setViewMode(mode)}
-                  className={`flex h-7 w-8 cursor-pointer items-center justify-center rounded-md transition ${
-                    viewMode === mode ? "bg-ink text-inverse" : "text-ink-3 hover:text-ink"
-                  }`}
-                  title={title}
-                  aria-label={title}
-                  aria-pressed={viewMode === mode}
-                >
-                  <Icon name={mode} size={15} />
-                </button>
-              ))}
-            </div>
+            {viewToggle}
           </div>
         </div>
       )}
 
-      {/* Khu vực hiển thị nội dung chính */}
       <StatusLine loading={isLoading && "Đang tải dữ liệu..."} error={error} />
 
-      {/* Khi danh sách rỗng */}
-      {listData && sortedItems.length === 0 && keyword && (
-        <EmptyState icon="search" title={`Không có mục nào khớp "${query.trim()}"`} />
-      )}
-      {listData && sortedItems.length === 0 && !keyword && (
-        <EmptyState
-          icon="folder"
-          title="Thư mục này hiện đang trống"
-          hint='Bấm "Tải lên tệp" hoặc kéo thả tệp vào đây để bắt đầu'
-        />
-      )}
+      {/* Vùng nội dung: bấm vào chỗ trống để bỏ chọn, kéo trên chỗ trống để quét chọn */}
+      <div
+        ref={areaRef}
+        onMouseDown={handleAreaMouseDown}
+        className="min-h-[55vh] pb-16"
+        role="listbox"
+        aria-multiselectable="true"
+        aria-label="Các mục trong thư mục"
+      >
+        {listData && sortedItems.length === 0 && keyword && (
+          <EmptyState icon="search" title={`Không có mục nào khớp "${query.trim()}"`} />
+        )}
+        {listData && sortedItems.length === 0 && !keyword && (
+          <EmptyState
+            icon="folder"
+            title="Thư mục này hiện đang trống"
+            hint='Bấm "Tải lên tệp" hoặc kéo thả tệp từ máy vào đây để bắt đầu'
+          />
+        )}
 
-      {/* 1. HIỂN THỊ DẠNG DANH SÁCH (BẢNG) */}
-      {listData && sortedItems.length > 0 && viewMode === "list" && (
-        <div className="card overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead className="table-head">
-              <tr>
-                <th className="w-10 py-3 pl-4">
-                  <input
-                    type="checkbox"
-                    checked={allSelected}
-                    ref={(el) => {
-                      if (el) el.indeterminate = selectedNodes.length > 0 && !allSelected;
-                    }}
-                    onChange={() =>
-                      setSelected(allSelected ? new Set() : new Set(sortedItems.map((n) => n.id)))
-                    }
-                    aria-label="Chọn tất cả"
-                    className="h-4 w-4 cursor-pointer accent-current"
-                  />
-                </th>
-                <th className="px-4 py-3">Tên</th>
-                <th className="px-4 py-3">Chế độ</th>
-                <th className="px-4 py-3">Dung lượng</th>
-                <th className="px-4 py-3">Ngày cập nhật</th>
-                <th className="w-12 px-2 py-3" aria-label="Thao tác" />
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-line">
-              {sortedItems.map((node) => (
-                <tr
-                  key={node.id}
-                  onContextMenu={(e) => openMenu(e, node)}
-                  onClick={() => toggleSelect(node.id)}
-                  onDoubleClick={() => openNode(node)}
-                  className={`cursor-default transition select-none ${
-                    selected.has(node.id) ? "bg-muted" : "hover:bg-muted/50"
-                  }`}
-                >
-                  <td className="py-2.5 pl-4">{checkbox(node)}</td>
-
-                  {/* Tên mục: bấm vào tên để mở */}
-                  <td className="px-4 py-2.5">
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openNode(node);
-                      }}
-                      className="flex max-w-xs cursor-pointer items-center gap-3 text-left text-ink"
-                    >
-                      <span
-                        className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-md ${
-                          node.type === "folder"
-                            ? "bg-ink text-inverse"
-                            : "border border-line text-ink-2"
-                        }`}
-                      >
-                        <Thumbnail
-                          node={node}
-                          iconSize={16}
-                          className="h-full w-full object-cover"
-                        />
-                      </span>
-                      <span
-                        className={`truncate hover:underline ${node.type === "folder" ? "font-medium" : ""}`}
-                      >
-                        {node.name}
-                      </span>
-                    </button>
-                  </td>
-
-                  {/* Chế độ & Nhãn "Đang chuyển" */}
-                  <td className="px-4 py-2.5 whitespace-nowrap">{visibilityBadge(node)}</td>
-
-                  {/* Dung lượng */}
-                  <td className="px-4 py-2.5 whitespace-nowrap text-ink-2 tabular-nums">
-                    {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "—"}
-                  </td>
-
-                  {/* Ngày cập nhật */}
-                  <td className="px-4 py-2.5 whitespace-nowrap text-ink-2 tabular-nums">
-                    {formatDate(node.updatedAt)}
-                  </td>
-
-                  {/* Nút ⋮ mở menu thao tác */}
-                  <td className="px-2 py-2.5 text-right">{moreButton(node)}</td>
+        {/* 1. DẠNG DANH SÁCH */}
+        {listData && sortedItems.length > 0 && viewMode === "list" && (
+          <div className="card overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead className="table-head">
+                <tr>
+                  <th className="px-4 py-3">Tên</th>
+                  <th className="px-4 py-3">Dung lượng</th>
+                  <th className="px-4 py-3">Ngày cập nhật</th>
+                  <th className="w-12 px-2 py-3" aria-label="Thao tác" />
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      {/* 2. HIỂN THỊ DẠNG LƯỚI: thư mục ở trên dạng thẻ gọn, tệp bên dưới dạng thẻ lớn có ảnh xem trước */}
-      {listData && sortedItems.length > 0 && viewMode === "grid" && (
-        <div className="space-y-6">
-          {folders.length > 0 && (
-            <section>
-              <h2 className="mb-2.5 text-sm font-medium text-ink-2">Thư mục</h2>
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-                {folders.map((node) => (
-                  <div
+              </thead>
+              <tbody className="divide-y divide-line">
+                {sortedItems.map((node) => (
+                  <tr
                     key={node.id}
-                    onContextMenu={(e) => openMenu(e, node)}
-                    onClick={() => toggleSelect(node.id)}
-                    onDoubleClick={() => openNode(node)}
-                    className={`group flex cursor-default items-center gap-3 border px-3 py-2.5 transition select-none ${
-                      selected.has(node.id)
-                        ? "border-ink bg-muted"
-                        : "border-line bg-surface hover:border-ink"
+                    {...itemProps(node)}
+                    className={`cursor-default transition select-none ${dimmed(node)} ${
+                      dropTarget === node.id
+                        ? "bg-ink/15 outline outline-2 -outline-offset-2 outline-ink"
+                        : selected.has(node.id)
+                          ? "bg-muted outline outline-1 -outline-offset-1 outline-ink"
+                          : "hover:bg-muted/50"
                     }`}
                   >
-                    <Icon name="folder" size={18} className="text-ink" />
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openNode(node);
-                      }}
-                      className="min-w-0 flex-1 cursor-pointer truncate text-left text-sm font-medium text-ink hover:underline"
-                      title={node.name}
-                    >
-                      {node.name}
-                    </button>
-                    {moreButton(node, "h-7 w-7")}
-                  </div>
+                    <td className="px-4 py-2">
+                      <div className="flex max-w-md min-w-0 items-center gap-3 text-ink">
+                        <span
+                          className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden ${
+                            node.type === "folder"
+                              ? "bg-ink text-inverse"
+                              : "border border-line text-ink-2"
+                          }`}
+                        >
+                          <Thumbnail
+                            node={node}
+                            iconSize={16}
+                            className="h-full w-full object-cover"
+                          />
+                        </span>
+                        <span
+                          className={`truncate ${node.type === "folder" ? "font-medium" : ""}`}
+                          title={node.name}
+                        >
+                          {node.name}
+                        </span>
+                        <VisibilityIcon node={node} />
+                      </div>
+                    </td>
+                    <td className="px-4 py-2 whitespace-nowrap text-ink-2 tabular-nums">
+                      {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "—"}
+                    </td>
+                    <td className="px-4 py-2 whitespace-nowrap text-ink-2 tabular-nums">
+                      {formatDate(node.updatedAt)}
+                    </td>
+                    <td className="px-2 py-2 text-right">{moreButton(node)}</td>
+                  </tr>
                 ))}
-              </div>
-            </section>
-          )}
+              </tbody>
+            </table>
+          </div>
+        )}
 
-          {files.length > 0 && (
-            <section>
-              <h2 className="mb-2.5 text-sm font-medium text-ink-2">Tệp</h2>
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
-                {files.map((node) => (
-                  <div
-                    key={node.id}
-                    onContextMenu={(e) => openMenu(e, node)}
-                    onClick={() => toggleSelect(node.id)}
-                    onDoubleClick={() => openNode(node)}
-                    className={`group flex cursor-default flex-col border transition select-none ${
-                      selected.has(node.id)
-                        ? "border-ink bg-muted"
-                        : "border-line bg-surface hover:border-ink"
-                    }`}
-                  >
-                    {/* Đầu thẻ: ô chọn + icon + tên + ⋮ */}
-                    <div className="flex items-center gap-2 px-2.5 py-2">
-                      {checkbox(
-                        node,
-                        selected.has(node.id)
-                          ? ""
-                          : "hidden group-focus-within:block group-hover:block",
-                      )}
-                      <Icon
-                        name={nodeIcon(node)}
-                        size={15}
-                        className={`text-ink-2 ${selected.has(node.id) ? "hidden" : "group-focus-within:hidden group-hover:hidden"}`}
-                      />
-                      <p
+        {/* 2. DẠNG LƯỚI: thư mục dạng thẻ gọn, tệp dạng thẻ lớn có ảnh xem trước */}
+        {listData && sortedItems.length > 0 && viewMode === "grid" && (
+          <div className="space-y-6">
+            {folders.length > 0 && (
+              <section>
+                <h2 className="mb-2.5 text-sm font-medium text-ink-2">Thư mục</h2>
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
+                  {folders.map((node) => (
+                    <div
+                      key={node.id}
+                      {...itemProps(node)}
+                      className={`group flex cursor-default items-center gap-3 border px-3 py-2.5 transition select-none ${itemState(node)} ${dimmed(node)}`}
+                    >
+                      <Icon name="folder" size={18} className="text-ink" />
+                      <span
                         className="min-w-0 flex-1 truncate text-sm font-medium text-ink"
                         title={node.name}
                       >
                         {node.name}
-                      </p>
+                      </span>
                       {moreButton(node, "h-7 w-7")}
                     </div>
+                  ))}
+                </div>
+              </section>
+            )}
 
-                    {/* Ảnh xem trước (thumbnail) hoặc icon lớn */}
-                    <button
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        openNode(node);
-                      }}
-                      className="mx-2.5 flex aspect-[4/3] cursor-pointer items-center justify-center overflow-hidden border border-line bg-muted/60 text-ink-3"
-                      aria-label={`Xem trước ${node.name}`}
+            {files.length > 0 && (
+              <section>
+                <h2 className="mb-2.5 text-sm font-medium text-ink-2">Tệp</h2>
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                  {files.map((node) => (
+                    <div
+                      key={node.id}
+                      {...itemProps(node)}
+                      className={`group flex cursor-default flex-col border transition select-none ${itemState(node)} ${dimmed(node)}`}
                     >
-                      <Thumbnail
-                        node={node}
-                        iconSize={44}
-                        className="h-full w-full object-cover grayscale transition duration-200 group-hover:grayscale-0"
-                      />
-                    </button>
-
-                    {/* Chân thẻ: chế độ, dung lượng, ngày sửa */}
-                    <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[11px] text-ink-3">
-                      {visibilityBadge(node)}
-                      <span className="truncate tabular-nums">
-                        {node.sizeBytes !== undefined ? `${formatBytes(node.sizeBytes)} · ` : ""}
-                        {formatDate(node.updatedAt)}
-                      </span>
+                      <div className="flex items-center gap-2 px-2.5 py-2">
+                        <Icon name={nodeIcon(node)} size={15} className="text-ink-2" />
+                        <p
+                          className="min-w-0 flex-1 truncate text-sm font-medium text-ink"
+                          title={node.name}
+                        >
+                          {node.name}
+                        </p>
+                        {moreButton(node, "h-7 w-7")}
+                      </div>
+                      <div className="pointer-events-none mx-2.5 flex aspect-[4/3] items-center justify-center overflow-hidden border border-line bg-muted/60 text-ink-3">
+                        <Thumbnail
+                          node={node}
+                          iconSize={44}
+                          className="h-full w-full object-cover grayscale transition duration-200 group-hover:grayscale-0"
+                        />
+                      </div>
+                      <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[11px] text-ink-3">
+                        <VisibilityIcon node={node} size={13} />
+                        <span className="truncate tabular-nums">
+                          {node.sizeBytes !== undefined ? `${formatBytes(node.sizeBytes)} · ` : ""}
+                          {formatDate(node.updatedAt)}
+                        </span>
+                      </div>
                     </div>
-                  </div>
-                ))}
-              </div>
-            </section>
-          )}
+                  ))}
+                </div>
+              </section>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Khung quét chọn */}
+      {marquee && (
+        <div
+          className="pointer-events-none fixed z-40 border border-ink bg-ink/10"
+          style={{ left: marquee.x, top: marquee.y, width: marquee.w, height: marquee.h }}
+        />
+      )}
+
+      {/* Lớp báo thả tệp từ máy để tải lên */}
+      {fileDragOver && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-end justify-center bg-black/40 p-10">
+          <div className="flex items-center gap-2 border border-ink bg-ink px-5 py-3 text-sm font-medium text-inverse shadow-2xl">
+            <Icon name="upload" /> Thả tệp để tải lên{" "}
+            {id ? `"${detailData?.name ?? "thư mục này"}"` : "Drive của tôi"}
+          </div>
         </div>
       )}
 
-      {/* Menu chuột phải / nút ⋮ */}
       {menu && (
         <ContextMenu
           x={menu.x}
@@ -919,25 +1065,29 @@ export function FilesPage() {
         />
       )}
 
-      {/* Modal Tải lên tệp */}
       <UploadModal
         isOpen={isUploadModalOpen}
         onClose={() => setIsUploadModalOpen(false)}
         parentId={id ?? null}
         onUploadSuccess={refresh}
+        initialFiles={droppedFiles}
+        onInitialFilesTaken={() => setDroppedFiles(null)}
       />
 
-      {/* Modal Chia sẻ tệp */}
       <ShareModal node={shareNode} isOpen={Boolean(shareNode)} onClose={() => setShareNode(null)} />
 
-      {/* Modal Xem trước ảnh và PDF */}
       <PreviewModal
         node={previewNode}
-        isOpen={Boolean(previewNode)}
+        siblings={files}
+        onNavigate={(n) => {
+          setPreviewNode(n);
+          setSelected(new Set([n.id]));
+          anchorRef.current = n.id;
+        }}
+        onDownload={(n) => handleDownload([n])}
         onClose={() => setPreviewNode(null)}
       />
 
-      {/* Hộp chọn thư mục đích để di chuyển */}
       {moveNodes && (
         <MoveModal
           nodes={moveNodes}
@@ -949,8 +1099,9 @@ export function FilesPage() {
         />
       )}
 
-      {/* Hộp thông tin tệp */}
       {infoNode && <InfoModal node={infoNode} onClose={() => setInfoNode(null)} />}
+
+      {dialog.element}
     </div>
   );
 }

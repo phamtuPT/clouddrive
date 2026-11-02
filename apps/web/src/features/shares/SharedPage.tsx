@@ -7,7 +7,7 @@ import { api, unwrap } from "../../api/client";
 // Import hàm định dạng ngày tháng
 import { formatDate } from "../../lib/format";
 import { Icon } from "../../components/Icon";
-import { EmptyState, PageHeader, StatusLine, Toast } from "../../components/ui";
+import { EmptyState, PageHeader, StatusLine, Toast, useDialog } from "../../components/ui";
 
 /**
  * Trang quản lý các liên kết chia sẻ của người dùng ("Đã chia sẻ") - Phụ trách: Lợi (T09w)
@@ -15,6 +15,7 @@ import { EmptyState, PageHeader, StatusLine, Toast } from "../../components/ui";
 export function SharedPage() {
   // Lấy client quản lý cache của TanStack Query
   const queryClient = useQueryClient();
+  const dialog = useDialog();
   // Trạng thái thông báo tạm thời (Toast)
   const [toastMessage, setToastMessage] = useState<string | null>(null);
 
@@ -59,18 +60,20 @@ export function SharedPage() {
   };
 
   // Hàm xác nhận trước khi thu hồi link
-  const handleRevoke = (shareId: string) => {
-    if (
-      window.confirm(
-        "Bạn có chắc muốn thu hồi liên kết này? Người nhận sẽ không thể tải tệp được nữa.",
-      )
-    ) {
-      revokeMutation.mutate(shareId);
-    }
+  const handleRevoke = async (shareId: string) => {
+    const ok = await dialog.confirm({
+      title: "Thu hồi liên kết?",
+      icon: "link",
+      message: "Người nhận sẽ không thể mở hoặc tải tệp qua liên kết này nữa.",
+      confirmLabel: "Thu hồi",
+      danger: true,
+    });
+    if (ok) revokeMutation.mutate(shareId);
   };
 
   return (
     <div>
+      {dialog.element}
       {/* Thông báo Toast dạng popup nổi */}
       <Toast message={toastMessage} />
 

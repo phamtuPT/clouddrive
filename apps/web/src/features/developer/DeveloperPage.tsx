@@ -11,7 +11,15 @@ import { formatDate } from "../../lib/format";
 // Import kiểu dữ liệu từ contracts
 import type { CreatedApiKey } from "@clouddrive/contracts";
 import { Icon } from "../../components/Icon";
-import { CodeWindow, Modal, PageHeader, StatCard, StatusLine, Toast } from "../../components/ui";
+import {
+  CodeWindow,
+  Modal,
+  PageHeader,
+  StatCard,
+  StatusLine,
+  Toast,
+  useDialog,
+} from "../../components/ui";
 import { config } from "../../config";
 /**
  * Trang bảng điều khiển dành cho Lập trình viên ("Developer") - Phụ trách: Lợi (T14b)
@@ -20,6 +28,7 @@ import { config } from "../../config";
 export function DeveloperPage() {
   // Client quản lý cache
   const queryClient = useQueryClient();
+  const dialog = useDialog();
   // Trạng thái modal tạo khoá mới
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
   // Tên khoá mới do người dùng nhập
@@ -106,6 +115,7 @@ export function DeveloperPage() {
 
   return (
     <div>
+      {dialog.element}
       {/* Toast thông báo */}
       <Toast message={toastMessage} />
 
@@ -194,14 +204,15 @@ export function DeveloperPage() {
                       </td>
                       <td className="px-5 py-3 text-right">
                         <button
-                          onClick={() => {
-                            if (
-                              window.confirm(
-                                `Thu hồi khoá "${k.name}"? Ứng dụng dùng khoá này sẽ bị chặn ngay lập tức.`,
-                              )
-                            ) {
-                              revokeKeyMutation.mutate(k.id);
-                            }
+                          onClick={async () => {
+                            const ok = await dialog.confirm({
+                              title: "Thu hồi khoá API?",
+                              icon: "key",
+                              message: <>Ứng dụng dùng khoá "{k.name}" sẽ bị chặn ngay lập tức.</>,
+                              confirmLabel: "Thu hồi",
+                              danger: true,
+                            });
+                            if (ok) revokeKeyMutation.mutate(k.id);
                           }}
                           className="btn btn-danger btn-sm"
                         >

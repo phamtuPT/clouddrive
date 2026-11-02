@@ -1,5 +1,5 @@
 // Import React và các hook cần thiết
-import React, { useState, useRef } from "react";
+import React, { useEffect, useState, useRef } from "react";
 // Import hook useUpload vừa tạo
 import { useUpload } from "./useUpload";
 // Import hàm định dạng kích thước byte thành chuỗi dễ đọc
@@ -15,12 +15,21 @@ export type UploadModalProps = {
   onClose: () => void; // Hàm đóng modal
   parentId: string | null; // ID thư mục hiện tại đang đứng
   onUploadSuccess?: () => void; // Callback khi có tệp tải xong để reload danh sách
+  initialFiles?: File[] | null; // Tệp được thả thẳng vào trang: tải lên ngay khi mở hộp thoại
+  onInitialFilesTaken?: () => void;
 };
 
 /**
  * Giao diện hộp thoại tải lên tệp tin: hỗ trợ kéo thả, chọn chế độ Public/Private và theo dõi tiến độ
  */
-export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: UploadModalProps) {
+export function UploadModal({
+  isOpen,
+  onClose,
+  parentId,
+  onUploadSuccess,
+  initialFiles,
+  onInitialFilesTaken,
+}: UploadModalProps) {
   // Trạng thái chế độ hiển thị mặc định: tệp riêng tư (private)
   const [visibility, setVisibility] = useState<UploadVisibility>("private");
   // Trạng thái đang kéo tệp qua vùng thả (drag over)
@@ -30,6 +39,14 @@ export function UploadModal({ isOpen, onClose, parentId, onUploadSuccess }: Uplo
 
   // Lấy các hàm và danh sách tiến trình từ hook useUpload
   const { items, startUpload, cancelUpload, removeItem } = useUpload();
+
+  // Tệp thả vào trang (ngoài hộp thoại): bắt đầu tải lên ngay với chế độ đang chọn
+  useEffect(() => {
+    if (!isOpen || !initialFiles?.length) return;
+    for (const file of initialFiles)
+      startUpload(file, parentId, visibility, undefined, () => onUploadSuccess?.());
+    onInitialFilesTaken?.();
+  }, [isOpen, initialFiles]);
 
   // Nếu modal không ở trạng thái mở thì không hiển thị gì
   if (!isOpen) return null;

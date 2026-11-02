@@ -78,7 +78,7 @@ export function ApiDocsPage() {
   // Hàm gọi thử endpoint GET /ext/v1/nodes với API key
   const handleTestCall = async () => {
     if (!apiKey.trim()) {
-      alert("Vui lòng nhập API Key để gọi thử!");
+      setTestResponse("// Hãy nhập API Key ở ô bên trên để gọi thử");
       return;
     }
     setIsCalling(true);
