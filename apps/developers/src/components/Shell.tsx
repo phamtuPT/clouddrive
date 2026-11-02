@@ -145,7 +145,11 @@ function Footer() {
 export function Shell() {
   const { pathname, hash } = useLocation();
   useEffect(() => {
-    if (hash) document.getElementById(decodeURIComponent(hash.slice(1)))?.scrollIntoView();
+    const smooth = !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (hash)
+      document
+        .getElementById(decodeURIComponent(hash.slice(1)))
+        ?.scrollIntoView({ behavior: smooth ? "smooth" : "auto" });
     else window.scrollTo(0, 0);
   }, [pathname, hash]);
 
@@ -160,7 +164,37 @@ export function Shell() {
   );
 }
 
-/** Bố cục trang tài liệu: mục lục bên trái (ẩn trên điện thoại), nội dung bên phải */
+/**
+ * Mục đang đọc: mục cuối cùng có đầu đã lên tới dưới thanh trên (cao 56px, chừa thêm khoảng đệm).
+ * Cuộn chạm đáy trang thì chọn mục cuối, vì mục ngắn ở cuối không bao giờ lên được tới đỉnh.
+ */
+function useActiveSection(ids: string[]) {
+  const [active, setActive] = useState(ids[0]);
+  const key = ids.join("|");
+  useEffect(() => {
+    const list = key.split("|");
+    // Chỉ đọc vị trí của vài phần tử nên tính thẳng trong sự kiện cuộn là đủ nhẹ
+    const update = () => {
+      const atBottom = window.innerHeight + window.scrollY >= document.body.scrollHeight - 4;
+      let current = list[0];
+      for (const id of list) {
+        const el = document.getElementById(id);
+        if (el && el.getBoundingClientRect().top <= 120) current = id;
+      }
+      setActive(atBottom ? list[list.length - 1] : current);
+    };
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", update);
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", update);
+    };
+  }, [key]);
+  return active;
+}
+
+/** Bố cục trang tài liệu: mục lục bên trái (ẩn trên điện thoại) sáng theo mục đang đọc, nội dung bên phải */
 export function DocLayout({
   toc,
   children,
@@ -168,6 +202,7 @@ export function DocLayout({
   toc: { id: string; label: string }[];
   children: React.ReactNode;
 }) {
+  const active = useActiveSection(toc.map((t) => t.id));
   return (
     <div className="mx-auto flex max-w-6xl gap-10 px-4 py-10">
       <aside className="hidden w-52 shrink-0 lg:block">
@@ -176,7 +211,12 @@ export function DocLayout({
             <a
               key={t.id}
               href={`#${t.id}`}
-              className="block border-l border-line py-1 pl-3 text-sm text-ink-2 hover:border-ink hover:text-ink"
+              aria-current={t.id === active ? "location" : undefined}
+              className={`block border-l py-1 pl-3 text-sm transition-colors ${
+                t.id === active
+                  ? "border-ink font-medium text-ink"
+                  : "border-line text-ink-2 hover:border-ink-3 hover:text-ink"
+              }`}
             >
               {t.label}
             </a>
