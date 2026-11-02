@@ -47,8 +47,16 @@ export function HomePage() {
   return (
     <>
       {/* Phần mở đầu */}
-      <section className="dot-grid border-b border-line">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:py-24 lg:grid-cols-2">
+      <section className="dot-grid relative overflow-hidden border-b border-line">
+        {/* Nền: hai quầng sáng mờ và vài vệt sáng chạy chéo (chỉ trang trí) */}
+        <div className="pointer-events-none absolute inset-0" aria-hidden="true">
+          <div className="hero-glow -top-48 -left-40 h-[36rem] w-[36rem]" />
+          <div className="hero-glow -right-32 -bottom-56 h-[40rem] w-[40rem] opacity-70" />
+          <div className="hero-beam top-[18%]" />
+          <div className="hero-beam top-[52%] [animation-delay:-4s] [animation-duration:14s]" />
+          <div className="hero-beam top-[80%] [animation-delay:-9s] [animation-duration:18s]" />
+        </div>
+        <div className="relative mx-auto grid max-w-6xl items-center gap-10 px-4 py-16 md:py-24 lg:grid-cols-2">
           <div>
             <span className="badge">Developer API · REST / JSON</span>
             <h1 className="mt-5 text-4xl font-extrabold tracking-tight text-balance text-ink md:text-5xl">
@@ -80,7 +88,7 @@ export function HomePage() {
             </dl>
           </div>
           <div className="min-w-0">
-            <CodeWindow tabs={LIST_SNIPPETS} />
+            <CodeWindow tabs={LIST_SNIPPETS} typing maxHeight="20rem" />
           </div>
         </div>
       </section>

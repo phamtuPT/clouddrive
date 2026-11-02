@@ -1,3 +1,53 @@
 /* Cùng hệ giao diện đơn sắc với web; quét thêm thư mục components của web vì portal dùng lại Icon, CodeWindow */
 @import "../../web/src/index.css";
 @source "../../web/src/components";
+
+@layer components {
+  /* Quầng sáng trắng rất mờ ở nền phần mở đầu (vẫn đơn sắc) */
+  .hero-glow {
+    @apply absolute rounded-full blur-3xl;
+    background: radial-gradient(
+      circle,
+      color-mix(in oklab, var(--ink) 18%, transparent) 0%,
+      transparent 65%
+    );
+  }
+
+  /* Vệt sáng mảnh chạy chéo qua nền */
+  .hero-beam {
+    @apply absolute -left-1/2 h-px w-[60%];
+    background: linear-gradient(
+      90deg,
+      transparent,
+      color-mix(in oklab, var(--ink) 45%, transparent),
+      transparent
+    );
+    rotate: -14deg;
+    animation: hero-beam 11s linear infinite;
+  }
+}
+
+@keyframes hero-beam {
+  from {
+    translate: 0 0;
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  to {
+    translate: 260% 0;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-beam {
+    animation: none;
+    left: 20%;
+    opacity: 0.5;
+  }
+}

@@ -27,14 +27,18 @@ export function StatCard({
   );
 }
 
-// Tô màu đơn sắc cho code: chuỗi sáng nhất, chú thích mờ nhất, phần còn lại ở giữa
-function highlight(code: string) {
-  return code.split("\n").map((line, i) => {
+// Tô màu đơn sắc cho code: chuỗi sáng nhất, chú thích mờ nhất, phần còn lại ở giữa.
+// tail (vd. con trỏ đang gõ) được gắn vào cuối dòng cuối cùng.
+function highlight(code: string, tail?: ReactNode) {
+  const lines = code.split("\n");
+  return lines.map((line, i) => {
+    const end = i === lines.length - 1 ? tail : null;
     const trimmed = line.trimStart();
     if (trimmed.startsWith("//") || trimmed.startsWith("#"))
       return (
         <div key={i} className="text-white/35 italic">
-          {line || " "}
+          {line || (end ? "" : " ")}
+          {end}
         </div>
       );
     return (
@@ -50,23 +54,55 @@ function highlight(code: string) {
             </span>
           ),
         )}
-        {!line && " "}
+        {!line && !end && " "}
+        {end}
       </div>
     );
   });
 }
 
-/** Khung code kiểu cửa sổ terminal (luôn nền đen) với các tab ngôn ngữ và nút sao chép */
+/** Số ký tự đã "gõ" của code: tăng dần mỗi khi code đổi; tắt hiệu ứng (hoặc người dùng giảm chuyển động) thì hiện hết */
+function useTyping(code: string, enabled: boolean) {
+  const [typed, setTyped] = useState(enabled ? 0 : code.length);
+  useEffect(() => {
+    if (!enabled || window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setTyped(code.length);
+      return;
+    }
+    setTyped(0);
+    const timer = setInterval(() => {
+      setTyped((n) => {
+        if (n >= code.length) {
+          clearInterval(timer);
+          return n;
+        }
+        // Gõ liền cả khoảng trắng thụt đầu dòng cho đỡ chậm
+        const next = code.slice(n).match(/^\n?[ \t]+/)?.[0].length ?? 1;
+        return n + next;
+      });
+    }, 22);
+    return () => clearInterval(timer);
+  }, [code, enabled]);
+  return Math.min(typed, code.length);
+}
+
+/**
+ * Khung code kiểu cửa sổ terminal (luôn nền đen) với các tab ngôn ngữ và nút sao chép.
+ * typing: gõ lần lượt từng ký tự mỗi khi mở hoặc đổi tab, kèm con trỏ nhấp nháy.
+ */
 export function CodeWindow({
   tabs,
   maxHeight,
+  typing = false,
 }: {
   tabs: { label: string; code: string }[];
   maxHeight?: string;
+  typing?: boolean;
 }) {
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
   const current = tabs[Math.min(active, tabs.length - 1)];
+  const typed = useTyping(current?.code ?? "", typing);
   if (!current) return null;
 
   const copy = () => {
@@ -111,7 +147,22 @@ export function CodeWindow({
         className="overflow-auto p-4 font-mono text-[13px] leading-relaxed"
         style={maxHeight ? { maxHeight } : undefined}
       >
-        <code>{highlight(current.code)}</code>
+        {typing ? (
+          // Bản đầy đủ ẩn giữ sẵn chiều cao khung, bản đang gõ chồng lên trên nên khung không nhảy
+          <code className="grid">
+            <span className="invisible [grid-area:1/1]">{highlight(current.code)}</span>
+            <span className="[grid-area:1/1]" aria-label={current.code}>
+              {highlight(
+                current.code.slice(0, typed),
+                <span className="animate-pulse text-white" aria-hidden="true">
+                  ▌
+                </span>,
+              )}
+            </span>
+          </code>
+        ) : (
+          <code>{highlight(current.code)}</code>
+        )}
       </pre>
     </div>
   );
