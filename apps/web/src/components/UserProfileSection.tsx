@@ -183,7 +183,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
               <img
                 src={profile.avatarUrl}
                 alt={profile.displayName}
-                className="h-full w-full object-cover grayscale"
+                className="h-full w-full object-cover"
               />
             ) : (
               <span className="text-[10px] font-semibold tracking-wider">
@@ -207,11 +207,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
             <div className="flex items-center gap-3 border-b border-line p-3">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink text-inverse">
                 {profile.avatarUrl ? (
-                  <img
-                    src={profile.avatarUrl}
-                    alt=""
-                    className="h-full w-full object-cover grayscale"
-                  />
+                  <img src={profile.avatarUrl} alt="" className="h-full w-full object-cover" />
                 ) : (
                   <span className="text-xs font-semibold">{getInitials(profile.displayName)}</span>
                 )}
@@ -277,7 +273,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
                     <img
                       src={tempAvatar}
                       alt="Xem trước ảnh đại diện"
-                      className="h-full w-full object-cover grayscale"
+                      className="h-full w-full object-cover"
                     />
                   ) : (
                     getInitials(tempName || profile.displayName)

@@ -10,7 +10,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { useParams, useNavigate, Link } from "react-router";
 import { api, unwrap } from "../../api/client";
 import { formatBytes, formatDate } from "../../lib/format";
-import { VISIBILITY_MOVE_LIMIT } from "@clouddrive/contracts";
+import { THUMBNAIL_MAX_SOURCE, VISIBILITY_MOVE_LIMIT } from "@clouddrive/contracts";
 import type { Node } from "@clouddrive/contracts";
 import { UploadModal } from "../upload/UploadModal";
 import { ShareModal } from "../shares/ShareModal";
@@ -43,6 +43,16 @@ const nameError = (name: string, others: string[]) =>
     : others.some((o) => o.toLocaleLowerCase("vi") === name.toLocaleLowerCase("vi"))
       ? "Trong thư mục đã có mục cùng tên"
       : null;
+
+/** Ảnh JPEG/PNG/WebP ≤ 20 MB vừa tải lên (trong 90 giây) mà worker chưa kịp tạo thumbnail */
+const THUMBNAIL_SOURCES = ["image/jpeg", "image/png", "image/webp"];
+const awaitingThumbnail = (node: Node) =>
+  node.type === "file" &&
+  node.status === "ready" &&
+  !node.thumbnailUrl &&
+  THUMBNAIL_SOURCES.includes(node.mimeType ?? "") &&
+  (node.sizeBytes ?? 0) <= THUMBNAIL_MAX_SOURCE &&
+  Date.now() - new Date(node.updatedAt).getTime() < 90_000;
 
 /** Ảnh thumbnail; chưa có hoặc tải lỗi (URL hết hạn, ảnh bị xoá) thì hiện icon theo loại tệp */
 function Thumbnail({
@@ -166,8 +176,9 @@ export function FilesPage() {
   } = useQuery({
     queryKey: ["nodes", id ?? "root"],
     queryFn: () => unwrap(api.GET("/nodes", { params: { query: { parentId: id } } })),
-    // Tự làm mới mỗi 3 giây khi còn tệp đang chuyển kho
-    refetchInterval: (q) => (q.state.data?.items?.some((node) => node.moving) ? 3000 : false),
+    // Tự làm mới mỗi 3 giây khi còn tệp đang chuyển kho, hoặc ảnh vừa tải lên đang chờ worker tạo thumbnail
+    refetchInterval: (q) =>
+      q.state.data?.items?.some((node) => node.moving || awaitingThumbnail(node)) ? 3000 : false,
   });
 
   const { data: detailData } = useQuery({
@@ -1024,7 +1035,7 @@ export function FilesPage() {
                         <Thumbnail
                           node={node}
                           iconSize={44}
-                          className="h-full w-full object-cover grayscale transition duration-200 group-hover:grayscale-0"
+                          className="h-full w-full object-cover"
                         />
                       </div>
                       <div className="flex items-center justify-between gap-2 px-2.5 py-2 text-[11px] text-ink-3">
