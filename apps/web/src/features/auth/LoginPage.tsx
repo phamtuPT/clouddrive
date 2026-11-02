@@ -1,7 +1,8 @@
 // Import React và hook useState
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 // Import hook điều hướng từ React Router
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
+import { Hub } from "aws-amplify/utils";
 // Import các hàm xác thực từ thư viện AWS Amplify Auth v6
 import {
   signIn,
@@ -14,7 +15,14 @@ import {
 } from "aws-amplify/auth";
 // Import cấu hình môi trường
 import { config } from "../../config";
+import { getIdToken } from "../../auth/amplify";
 import { Icon, type IconName } from "../../components/Icon";
+
+/** Lần đầu đăng nhập Google sau khi gộp với tài khoản email, Cognito báo lỗi này: chỉ cần thử lại (mục 4.3). */
+const LINKED_ACCOUNT_ERROR = "Already found an entry for username";
+const RETRIED_KEY = "cd_google_retried";
+const isAlreadySignedIn = (err: unknown) =>
+  (err as { name?: string })?.name === "UserAlreadyAuthenticatedException";
 
 // Các bước trong quy trình xác thực email
 type AuthStep = "login" | "signup" | "confirm_code" | "forgot" | "reset_password";
@@ -43,6 +51,44 @@ export function LoginPage() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   // Trạng thái thông báo thành công
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
+
+  const location = useLocation();
+  const redirectError = (location.state as { authError?: string | null } | null)?.authError;
+
+  // Đã đăng nhập (vd. vừa quay về từ Google) thì vào thẳng Drive; đăng nhập xong ở tab khác cũng vậy
+  useEffect(() => {
+    if (config.useMock) return;
+    let active = true;
+    getIdToken().then((token) => active && token && navigate("/", { replace: true }));
+    const stop = Hub.listen("auth", ({ payload }) => {
+      if (payload.event === "signedIn" || payload.event === "signInWithRedirect")
+        navigate("/", { replace: true });
+    });
+    return () => {
+      active = false;
+      stop();
+    };
+  }, [navigate]);
+
+  // Lỗi khi quay về từ Google: lần đầu gộp tài khoản thì tự thử lại một lần, lỗi khác thì hiện ra
+  useEffect(() => {
+    if (!redirectError) return;
+    // Đánh dấu đã thử lại để không lặp vô hạn; không đọc/ghi được storage thì coi như đã thử
+    const retried = (() => {
+      try {
+        const done = sessionStorage.getItem(RETRIED_KEY) === "1";
+        sessionStorage.setItem(RETRIED_KEY, "1");
+        return done;
+      } catch {
+        return true;
+      }
+    })();
+    if (redirectError.includes(LINKED_ACCOUNT_ERROR) && !retried) {
+      void signInWithRedirect({ provider: "Google" });
+      return;
+    }
+    setErrorMessage(redirectError);
+  }, [redirectError]);
 
   // 1. Xử lý đăng nhập bằng Email và Mật khẩu
   const handleEmailLogin = async (e: React.FormEvent) => {
@@ -76,6 +122,10 @@ export function LoginPage() {
         setErrorMessage("Tài khoản chưa hoàn tất xác thực hoặc cần đổi mật khẩu");
       }
     } catch (err: unknown) {
+      if (isAlreadySignedIn(err)) {
+        navigate("/", { replace: true });
+        return;
+      }
       setErrorMessage(
         (err as Error)?.message || "Đăng nhập thất bại. Vui lòng kiểm tra lại email và mật khẩu.",
       );
@@ -225,21 +275,20 @@ export function LoginPage() {
     }
 
     try {
+      try {
+        sessionStorage.removeItem(RETRIED_KEY);
+      } catch {
+        // bỏ qua
+      }
       // Gọi hàm chuyển hướng sang màn hình đăng nhập của Google qua Cognito
       await signInWithRedirect({ provider: "Google" });
     } catch (err: unknown) {
-      const msg = (err as Error)?.message || "";
-      // Xử lý trường hợp đặc biệt: lần đăng nhập Google đầu tiên sau khi gộp tài khoản
-      if (msg.includes("Already found an entry for username")) {
-        // Tự động gọi lại một lần như chỉ dẫn ở mục 4.3 trong tài liệu đặc tả
-        try {
-          await signInWithRedirect({ provider: "Google" });
-          return;
-        } catch {
-          // Bỏ qua lỗi lần hai
-        }
+      // Phiên đăng nhập đã có (quay về từ Google nhưng còn đứng ở trang này): vào Drive
+      if (isAlreadySignedIn(err)) {
+        navigate("/", { replace: true });
+        return;
       }
-      setErrorMessage(msg || "Không thể kết nối với dịch vụ đăng nhập Google.");
+      setErrorMessage((err as Error)?.message || "Không thể kết nối với dịch vụ đăng nhập Google.");
       setIsLoading(false);
     }
   };
