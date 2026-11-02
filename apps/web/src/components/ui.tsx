@@ -88,7 +88,8 @@ function useTyping(code: string, enabled: boolean) {
 
 /**
  * Khung code kiểu cửa sổ terminal (luôn nền đen) với các tab ngôn ngữ và nút sao chép.
- * typing: gõ lần lượt từng ký tự mỗi khi mở hoặc đổi tab, kèm con trỏ nhấp nháy.
+ * typing: gõ lần lượt từng ký tự mỗi khi mở hoặc đổi tab, kèm con trỏ nhấp nháy; gõ xong một tab thì
+ * nghỉ chút rồi tự sang tab kế, xoay vòng cho tới khi người dùng tự bấm chọn một tab.
  */
 export function CodeWindow({
   tabs,
@@ -101,8 +102,18 @@ export function CodeWindow({
 }) {
   const [active, setActive] = useState(0);
   const [copied, setCopied] = useState(false);
+  const [picked, setPicked] = useState(false);
   const current = tabs[Math.min(active, tabs.length - 1)];
   const typed = useTyping(current?.code ?? "", typing);
+  const done = Boolean(current) && typed >= (current?.code.length ?? 0);
+
+  useEffect(() => {
+    if (!typing || picked || !done || tabs.length < 2) return;
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    const timer = setTimeout(() => setActive((a) => (a + 1) % tabs.length), 2500);
+    return () => clearTimeout(timer);
+  }, [typing, picked, done, tabs.length]);
+
   if (!current) return null;
 
   const copy = () => {
@@ -124,7 +135,10 @@ export function CodeWindow({
             <button
               key={t.label}
               type="button"
-              onClick={() => setActive(i)}
+              onClick={() => {
+                setActive(i);
+                setPicked(true);
+              }}
               className={`cursor-pointer rounded-md px-2.5 py-1 font-mono text-xs transition ${
                 i === active ? "bg-white/15 text-white" : "text-white/50 hover:text-white"
               }`}
