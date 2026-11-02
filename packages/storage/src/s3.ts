@@ -17,6 +17,7 @@ import { Upload } from "@aws-sdk/lib-storage";
 import { getSignedUrl } from "@aws-sdk/s3-request-presigner";
 import { flag } from "@clouddrive/core";
 import type { StorageAdapter } from "./adapter";
+import { attachmentDisposition } from "./r2";
 import type { PartInfo } from "./adapter";
 
 export type S3AdapterOptions = { bucket: string };
@@ -114,8 +115,9 @@ export function createS3Adapter(opts: S3AdapterOptions): StorageAdapter {
         new GetObjectCommand({
           Bucket: opts.bucket,
           Key: key,
+          // S3 chỉ nhận header ISO-8859-1: tên tiếng Việt phải mã hoá theo RFC 5987 (filename*=UTF-8''…)
           ResponseContentDisposition: options.downloadName
-            ? `attachment; filename="${options.downloadName.replace(/"/g, "")}"`
+            ? attachmentDisposition(options.downloadName)
             : undefined,
         }),
         { expiresIn: options.expiresIn },

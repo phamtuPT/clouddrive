@@ -192,7 +192,8 @@ export const handler = createRouter({
       getAdapter(item.location).publicUrl(item.storageKey) ??
       (await getAdapter(item.location).presignGet(item.storageKey, {
         expiresIn: 300,
-        downloadName: item.name,
+        // xem trực tiếp (?inline=true): không gắn Content-Disposition attachment để PDF/ảnh hiện trong trình duyệt
+        downloadName: ctx.query.inline === "true" ? undefined : item.name,
       }));
     return { url, expiresAt: new Date(Date.now() + 300000).toISOString() };
   },

@@ -243,6 +243,11 @@ paths:
       x-cd-module: transfer
       x-cd-channels: [web, ext]
       security: [{ cognito: [] }, { apiKey: [] }]
+      parameters:
+        - name: inline
+          in: query
+          description: true = link để xem trực tiếp trên trình duyệt (không ép tải về)
+          schema: { type: boolean }
       responses:
         "200":
           description: OK

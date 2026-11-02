@@ -1059,7 +1059,10 @@ export interface operations {
     };
     getDownloadUrl: {
         parameters: {
-            query?: never;
+            query?: {
+                /** @description true = link để xem trực tiếp trên trình duyệt (không ép tải về) */
+                inline?: boolean;
+            };
             header?: never;
             path: {
                 id: components["parameters"]["Id"];
