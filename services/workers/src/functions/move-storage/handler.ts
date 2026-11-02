@@ -10,7 +10,7 @@ import { GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import type { Location, MoveStorage, Visibility } from "@clouddrive/contracts";
 import { ddb, flag, keys, logger, tableName } from "@clouddrive/core";
 import { getAdapter } from "@clouddrive/storage";
-import { sqsHandler } from "../../lib/sqs";
+import { receiveCountOf, sqsHandler } from "../../lib/sqs";
 
 type FileNode = {
   moving?: boolean;
@@ -138,6 +138,39 @@ export async function moveStorage({ userId, nodeId, from, to, reason }: MoveStor
   logger.info("Đã chuyển kho", { nodeId, from, to, reason, metadataOnly: samePhysical });
 }
 
+/** Lần nhận cuối trước khi message vào DLQ (khớp maxReceiveCount = 3 ở infra/modules/queues). */
+export const MAX_RECEIVES = 3;
+
+/**
+ * Bỏ cuộc sau lần thử cuối: trả node về đúng trạng thái ở kho cũ (moving = false, chế độ theo kho cũ)
+ * để người dùng không bị kẹt "Đang chuyển" mãi và có thể thử lại. Chỉ làm khi node vẫn đang chờ lượt này.
+ */
+export async function releaseStuckNode({ userId, nodeId, from }: MoveStorage): Promise<void> {
+  const visibility = visibilityAfter(from);
+  try {
+    await ddb().send(
+      new UpdateCommand({
+        TableName: tableName(),
+        Key: { PK: keys.userPk(userId), SK: keys.nodeSk(nodeId) },
+        UpdateExpression:
+          "SET moving = :false, updatedAt = :now" + (visibility ? ", visibility = :vis" : ""),
+        ConditionExpression: "moving = :true AND #loc = :from",
+        ExpressionAttributeNames: { "#loc": "location" },
+        ExpressionAttributeValues: {
+          ":false": false,
+          ":true": true,
+          ":from": from,
+          ":now": new Date().toISOString(),
+          ...(visibility ? { ":vis": visibility } : {}),
+        },
+      }),
+    );
+    logger.warn("Bỏ cuộc chuyển kho, trả node về kho cũ", { nodeId, from });
+  } catch (err) {
+    if (!isConditionFailed(err)) throw err;
+  }
+}
+
 const idempotencyConfig = new IdempotencyConfig({
   eventKeyJmesPath: "[type, nodeId, requestedAt]",
   expiresAfterSeconds: 24 * 60 * 60,
@@ -159,7 +192,18 @@ function getIdempotentMove() {
   return idempotentMove;
 }
 
-export const handler = sqsHandler("MOVE_STORAGE", async (message, _record, context) => {
+export const handler = sqsHandler("MOVE_STORAGE", async (message, record, context) => {
   if (context) idempotencyConfig.registerLambdaContext(context);
-  await getIdempotentMove()(message);
+  try {
+    await getIdempotentMove()(message);
+  } catch (err) {
+    if (receiveCountOf(record) >= MAX_RECEIVES)
+      await releaseStuckNode(message).catch((releaseErr: unknown) =>
+        logger.error("Không trả được node về kho cũ", {
+          nodeId: message.nodeId,
+          error: releaseErr as Error,
+        }),
+      );
+    throw err;
+  }
 });

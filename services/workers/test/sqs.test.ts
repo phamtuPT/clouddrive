@@ -1,6 +1,6 @@
 import type { SQSEvent } from "aws-lambda";
 import { describe, expect, it } from "vitest";
-import { sqsHandler } from "../src/lib/sqs";
+import { queueUrlFromArn, retryDelaySeconds, sqsHandler } from "../src/lib/sqs";
 
 const event = (...bodies: unknown[]): SQSEvent =>
   ({
@@ -23,5 +23,17 @@ describe("sqsHandler", () => {
     );
     expect(seen).toEqual(["ok"]);
     expect(res.batchItemFailures.map((f) => f.itemIdentifier)).toEqual(["m1", "m2"]);
+  });
+});
+
+describe("thử lại", () => {
+  it("30 s, 60 s, 120 s… tối đa 5 phút", () => {
+    expect([1, 2, 3, 4, 5, 9].map(retryDelaySeconds)).toEqual([30, 60, 120, 240, 300, 300]);
+  });
+
+  it("đổi ARN hàng đợi thành URL", () => {
+    expect(
+      queueUrlFromArn("arn:aws:sqs:ap-southeast-1:123456789012:clouddrive-dev-thumbnail"),
+    ).toBe("https://sqs.ap-southeast-1.amazonaws.com/123456789012/clouddrive-dev-thumbnail");
   });
 });

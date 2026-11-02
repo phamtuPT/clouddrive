@@ -1,5 +1,11 @@
 import { Readable } from "node:stream";
-import { DynamoDBClient, PutItemCommand, UpdateItemCommand } from "@aws-sdk/client-dynamodb";
+import {
+  DeleteItemCommand,
+  DynamoDBClient,
+  PutItemCommand,
+  UpdateItemCommand,
+} from "@aws-sdk/client-dynamodb";
+import { ChangeMessageVisibilityCommand, SQSClient } from "@aws-sdk/client-sqs";
 import { DynamoDBDocumentClient, GetCommand, UpdateCommand } from "@aws-sdk/lib-dynamodb";
 import type { MoveStorage } from "@clouddrive/contracts";
 import type { StorageAdapter } from "@clouddrive/storage";
@@ -218,8 +224,57 @@ describe("moveStorage", () => {
 });
 
 describe("handler (Idempotency)", () => {
-  const event = (body: unknown): SQSEvent =>
-    ({ Records: [{ messageId: "m1", body: JSON.stringify(body) }] }) as SQSEvent;
+  const event = (body: unknown, receiveCount = 1): SQSEvent =>
+    ({
+      Records: [
+        {
+          messageId: "m1",
+          body: JSON.stringify(body),
+          receiptHandle: "rh-1",
+          eventSourceARN: "arn:aws:sqs:ap-southeast-1:123456789012:clouddrive-test-move-storage",
+          attributes: { ApproximateReceiveCount: String(receiveCount) },
+        },
+      ],
+    }) as unknown as SQSEvent;
+  const sqs = mockClient(SQSClient);
+  beforeEach(() => {
+    sqs.reset();
+    sqs.on(ChangeMessageVisibilityCommand).resolves({});
+    raw.on(PutItemCommand).resolves({});
+    raw.on(UpdateItemCommand).resolves({});
+    raw.on(DeleteItemCommand).resolves({});
+  });
+  const releaseCalls = () =>
+    doc
+      .commandCalls(UpdateCommand)
+      .map((c) => c.args[0].input)
+      .filter((input) => !String(input.UpdateExpression).includes("#loc = :to"));
+
+  it("lỗi (vd. 403 từ R2): thử lại sau 30 s thay vì chờ visibility timeout 90 phút", async () => {
+    doc.on(GetCommand).resolves({ Item: node({ thumbnailKey: undefined }) });
+    const res = await handler(event(message("s3", "r2-public")));
+    expect(res.batchItemFailures).toEqual([{ itemIdentifier: "m1" }]);
+    expect(sqs.commandCalls(ChangeMessageVisibilityCommand)[0]!.args[0].input).toEqual({
+      QueueUrl:
+        "https://sqs.ap-southeast-1.amazonaws.com/123456789012/clouddrive-test-move-storage",
+      ReceiptHandle: "rh-1",
+      VisibilityTimeout: 30,
+    });
+    expect(releaseCalls()).toEqual([]);
+  });
+
+  it("lần thử cuối vẫn lỗi: trả node về kho cũ (moving = false, chế độ theo kho cũ)", async () => {
+    doc.on(GetCommand).resolves({ Item: node({ thumbnailKey: undefined }) });
+    const res = await handler(event(message("s3", "r2-public"), 3));
+    expect(res.batchItemFailures).toHaveLength(1);
+    const [release] = releaseCalls();
+    expect(release?.ConditionExpression).toBe("moving = :true AND #loc = :from");
+    expect(release?.ExpressionAttributeValues).toMatchObject({
+      ":false": false,
+      ":from": "s3",
+      ":vis": "private",
+    });
+  });
 
   it("ghi bản ghi idempotency vào bảng chính (PK cố định, TTL ở cột ttl) rồi chuyển kho", async () => {
     store("s3").set(FILE, Buffer.from("file"));
