@@ -109,9 +109,16 @@ export function DeveloperPage() {
   };
 
   // Tính tổng số lượt gọi trong 30 ngày
+  // Khoá đã thu hồi vẫn được API trả về (giữ thống kê) — chỉ khoá chưa thu hồi mới tính là hoạt động
+  const allKeys = [...(keys?.items ?? [])].sort(
+    (a, b) => Number(Boolean(a.revokedAt)) - Number(Boolean(b.revokedAt)),
+  );
+  const activeKeys = allKeys.filter((k) => !k.revokedAt);
   const totalCalls = usagePoints?.items.reduce((sum, p) => sum + p.count, 0) ?? 0;
   // Tìm số lượt gọi cao nhất trong 1 ngày để vẽ biểu đồ cột tỷ lệ
-  const maxCallInDay = Math.max(1, ...(usagePoints?.items.map((p) => p.count) ?? [1]));
+  const peakDay = Math.max(0, ...(usagePoints?.items.map((p) => p.count) ?? []));
+  // Mẫu số của biểu đồ không được bằng 0 (chưa có lượt gọi nào)
+  const chartMax = Math.max(1, peakDay);
 
   return (
     <div>
@@ -135,7 +142,7 @@ export function DeveloperPage() {
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <StatCard
             label="Khoá API hoạt động"
-            value={keys?.items.length ?? 0}
+            value={activeKeys.length}
             sub="tối đa 5 khoá"
             icon="key"
           />
@@ -147,7 +154,7 @@ export function DeveloperPage() {
           />
           <StatCard
             label="Cao nhất một ngày"
-            value={usagePoints?.items.length ? maxCallInDay.toLocaleString("vi-VN") : 0}
+            value={peakDay.toLocaleString("vi-VN")}
             sub="lượt gọi"
             icon="arrowUp"
           />
@@ -168,7 +175,7 @@ export function DeveloperPage() {
                 setCreatedKeyData(null);
                 setIsCreateModalOpen(true);
               }}
-              disabled={(keys?.items.length ?? 0) >= 5}
+              disabled={activeKeys.length >= 5}
               className="btn btn-primary btn-sm"
             >
               <Icon name="plus" size={14} /> Tạo khoá mới
@@ -178,7 +185,7 @@ export function DeveloperPage() {
           {/* Bảng danh sách khoá */}
           {isKeysLoading ? (
             <StatusLine loading="Đang tải khoá API..." />
-          ) : keys?.items && keys.items.length > 0 ? (
+          ) : allKeys.length > 0 ? (
             <div className="overflow-x-auto">
               <table className="w-full text-left text-sm">
                 <thead className="table-head">
@@ -190,8 +197,11 @@ export function DeveloperPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {keys.items.map((k) => (
-                    <tr key={k.id} className="hover:bg-muted/50">
+                  {allKeys.map((k) => (
+                    <tr
+                      key={k.id}
+                      className={k.revokedAt ? "text-ink-3 opacity-60" : "hover:bg-muted/50"}
+                    >
                       <td className="px-5 py-3 font-medium text-ink">
                         <span className="flex items-center gap-2">
                           <Icon name="key" className="text-ink-3" />
@@ -203,21 +213,29 @@ export function DeveloperPage() {
                         {formatDate(k.createdAt)}
                       </td>
                       <td className="px-5 py-3 text-right">
-                        <button
-                          onClick={async () => {
-                            const ok = await dialog.confirm({
-                              title: "Thu hồi khoá API?",
-                              icon: "key",
-                              message: <>Ứng dụng dùng khoá "{k.name}" sẽ bị chặn ngay lập tức.</>,
-                              confirmLabel: "Thu hồi",
-                              danger: true,
-                            });
-                            if (ok) revokeKeyMutation.mutate(k.id);
-                          }}
-                          className="btn btn-danger btn-sm"
-                        >
-                          Thu hồi
-                        </button>
+                        {k.revokedAt ? (
+                          <span className="badge" title={`Thu hồi lúc ${formatDate(k.revokedAt)}`}>
+                            <Icon name="ban" size={11} /> Đã thu hồi {formatDate(k.revokedAt)}
+                          </span>
+                        ) : (
+                          <button
+                            onClick={async () => {
+                              const ok = await dialog.confirm({
+                                title: "Thu hồi khoá API?",
+                                icon: "key",
+                                message: (
+                                  <>Ứng dụng dùng khoá "{k.name}" sẽ bị chặn ngay lập tức.</>
+                                ),
+                                confirmLabel: "Thu hồi",
+                                danger: true,
+                              });
+                              if (ok) revokeKeyMutation.mutate(k.id);
+                            }}
+                            className="btn btn-danger btn-sm"
+                          >
+                            Thu hồi
+                          </button>
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -255,7 +273,7 @@ export function DeveloperPage() {
             <div>
               <div className="flex h-40 items-end gap-1 border-b border-line-strong">
                 {usagePoints.items.map((pt, idx) => {
-                  const heightPercent = Math.max(2, Math.round((pt.count / maxCallInDay) * 100));
+                  const heightPercent = Math.max(2, Math.round((pt.count / chartMax) * 100));
                   return (
                     <div
                       key={idx}
