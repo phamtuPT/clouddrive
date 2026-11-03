@@ -3,6 +3,7 @@ import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Icon } from "@web/components/Icon";
 import { CONSOLE_URL, config } from "../config";
 import { useI18n } from "../lib/i18n";
+import { useTheme } from "../lib/theme";
 
 /** Logo đơn sắc như web, kèm nhãn Developers */
 export function Logo() {
@@ -25,6 +26,7 @@ export function Logo() {
 
 function Header() {
   const { lang, toggleLang } = useI18n();
+  const { theme, toggleTheme } = useTheme();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
@@ -51,6 +53,32 @@ function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={toggleTheme}
+            className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
+            title={
+              theme === "dark"
+                ? lang === "vi"
+                  ? "Chuyển sang nền sáng"
+                  : "Switch to light theme"
+                : lang === "vi"
+                  ? "Chuyển sang nền tối"
+                  : "Switch to dark theme"
+            }
+            aria-label="Toggle theme"
+          >
+            <Icon name={theme === "dark" ? "sun" : "moon"} size={13} />
+            <span className="hidden sm:inline">
+              {theme === "dark"
+                ? lang === "vi"
+                  ? "Sáng"
+                  : "Light"
+                : lang === "vi"
+                  ? "Tối"
+                  : "Dark"}
+            </span>
+          </button>
           <button
             type="button"
             onClick={toggleLang}
