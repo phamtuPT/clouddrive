@@ -3,8 +3,10 @@ import { Icon } from "./Icon";
 import { Modal } from "./ui";
 import { useI18n, type Language } from "../lib/i18n";
 import { useTheme, type Theme } from "../lib/theme";
-
-const NOTIF_KEY = "cd_notifications";
+import {
+  isUploadNotificationEnabled,
+  setUploadNotificationEnabled,
+} from "../lib/notificationSound";
 
 const LANGS: { value: Language; label: string; code: string }[] = [
   { value: "vi", label: "Tiếng Việt", code: "VI" },
@@ -26,14 +28,9 @@ export function SettingsDropdown() {
   const { theme, setTheme } = useTheme();
 
   // Trạng thái Thông báo tải lên
-  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(() => {
-    try {
-      const val = localStorage.getItem(NOTIF_KEY);
-      return val !== null ? val === "true" : true;
-    } catch {
-      return true;
-    }
-  });
+  const [notificationsEnabled, setNotificationsEnabled] = useState<boolean>(
+    isUploadNotificationEnabled,
+  );
 
   const dropdownRef = useRef<HTMLDivElement>(null);
 
@@ -41,11 +38,7 @@ export function SettingsDropdown() {
   const handleToggleNotification = () => {
     const nextVal = !notificationsEnabled;
     setNotificationsEnabled(nextVal);
-    try {
-      localStorage.setItem(NOTIF_KEY, String(nextVal));
-    } catch {
-      // bỏ qua
-    }
+    setUploadNotificationEnabled(nextVal);
   };
 
   // Đóng dropdown khi click bên ngoài hoặc bấm phím Escape

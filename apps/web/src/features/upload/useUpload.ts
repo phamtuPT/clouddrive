@@ -12,6 +12,8 @@ import { ApiError, api, unwrap } from "../../api/client";
 import { MULTIPART_THRESHOLD, PENDING_UPLOAD_TTL_HOURS } from "@clouddrive/contracts";
 // Import kiểu đối tượng Node chuẩn
 import type { Node } from "@clouddrive/contracts";
+// Import hàm phát âm thanh thông báo hoàn tất tải lên
+import { playUploadNotificationSound } from "../../lib/notificationSound";
 
 // Kiểu dữ liệu lưu thông tin một mục tải lên trên giao diện
 export type UploadItem = {
@@ -191,6 +193,9 @@ export function useUpload() {
           delete saved[key];
         });
         patch({ status: "completed", progress: 100 });
+
+        // Phát chuông thông báo hoàn tất tải lên (nếu người dùng bật trong Cài đặt)
+        playUploadNotificationSound();
 
         // Gọi hàm callback thông báo thành công cho bên ngoài
         if (onSuccess) onSuccess(completedNode);
