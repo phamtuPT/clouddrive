@@ -2,6 +2,7 @@
 import { useState } from "react";
 // Import hook truy vấn và mutation từ TanStack Query
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import type { TrashItem, Usage } from "@clouddrive/contracts";
 // Import client gọi API và hàm unwrap
 import { api, unwrap } from "../../api/client";
 // Import hàm định dạng ngày tháng và dung lượng byte
@@ -9,6 +10,11 @@ import { formatDate, formatBytes } from "../../lib/format";
 import { Icon, nodeIcon } from "../../components/Icon";
 import { EmptyState, PageHeader, StatusLine, Toast, useDialog } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
+
+type TrashData = {
+  items: TrashItem[];
+  nextCursor?: string | null;
+};
 
 /**
  * Trang quản lý Thùng rác ("Thùng rác") - Phụ trách: Lợi (T09w)
@@ -51,13 +57,13 @@ export function TrashPage() {
       await queryClient.cancelQueries({ queryKey: ["trash"] });
       await queryClient.cancelQueries({ queryKey: ["nodes"] });
 
-      const previousTrash = queryClient.getQueryData(["trash"]);
+      const previousTrash = queryClient.getQueryData<TrashData>(["trash"]);
 
-      queryClient.setQueryData(["trash"], (old: any) => {
+      queryClient.setQueryData<TrashData>(["trash"], (old) => {
         if (!old?.items) return old;
         return {
           ...old,
-          items: old.items.filter((item: any) => item.id !== id),
+          items: old.items.filter((item) => item.id !== id),
         };
       });
 
@@ -89,21 +95,21 @@ export function TrashPage() {
       await queryClient.cancelQueries({ queryKey: ["usage"] });
 
       // 2. Snapshot dữ liệu hiện tại để rollback nếu gặp lỗi
-      const previousTrash = queryClient.getQueryData(["trash"]);
-      const previousUsage = queryClient.getQueryData(["usage"]);
+      const previousTrash = queryClient.getQueryData<TrashData>(["trash"]);
+      const previousUsage = queryClient.getQueryData<Usage>(["usage"]);
 
       // 3. Cập nhật lạc quan: Xoá ngay mục khỏi danh sách thùng rác trên UI
-      queryClient.setQueryData(["trash"], (old: any) => {
+      queryClient.setQueryData<TrashData>(["trash"], (old) => {
         if (!old?.items) return old;
         return {
           ...old,
-          items: old.items.filter((item: any) => item.id !== id),
+          items: old.items.filter((item) => item.id !== id),
         };
       });
 
       // 4. Cập nhật lạc quan: Trừ dung lượng trên QuotaBar ở góc trái dưới
       if (typeof sizeBytes === "number" && sizeBytes > 0) {
-        queryClient.setQueryData(["usage"], (old: any) => {
+        queryClient.setQueryData<Usage>(["usage"], (old) => {
           if (!old) return old;
           const nextUsed = Math.max(0, (old.usedBytes ?? 0) - sizeBytes);
           const percent = old.quotaBytes ? Math.round((nextUsed / old.quotaBytes) * 100) : 0;
