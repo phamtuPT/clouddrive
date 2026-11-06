@@ -57,7 +57,7 @@ const claimsOf = (ctx: { event: { requestContext: { authorizer?: unknown } } }):
 };
 const trashed = async (userId: string, id: string) => {
   const item = await getNode(userId, id);
-  if (!item || item.status !== "trashed")
+  if (!item || item.status !== "trashed" || !item.GSI1PK)
     throw new AppError("NOT_FOUND", "Không tìm thấy mục trong thùng rác");
   return item;
 };
@@ -97,6 +97,13 @@ export const handler = createRouter({
   "DELETE /trash/{id}": async (ctx) => {
     const userId = uid(ctx);
     const item = await trashed(userId, ctx.params.id!);
+    // Gỡ khỏi GSI1 thùng rác ngay lập tức và đánh dấu purgeAfter = now
+    // Giúp GET /trash không còn thấy mục này nữa ngay lập tức, tránh hiện tượng trễ khi purge-job chạy bất đồng bộ
+    await updateNode(userId, item.id, {
+      purgeAfter: new Date().toISOString(),
+      GSI1PK: undefined,
+      GSI1SK: undefined,
+    });
     // Thư mục có thể rất lớn: giao cho purge-job (timeout 15 phút) thay vì xoá trong request
     const payload: PurgeEvent = { userId, nodeId: item.id };
     lambda ??= new LambdaClient({});
