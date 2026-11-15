@@ -1,0 +1,60 @@
+.background-customizable {
+  background-color: #0d0d0d;
+}
+.banner-customizable {
+  padding: 24px 0 16px 0;
+  background-color: #0d0d0d;
+}
+.logo-customizable {
+  max-width: 70%;
+  max-height: 64px;
+}
+.label-customizable {
+  color: #a6a6a6;
+  font-weight: 600;
+}
+.textDescription-customizable {
+  color: #a6a6a6;
+  font-size: 14px;
+}
+.inputField-customizable {
+  background-color: #151515;
+  color: #efefef;
+  border-radius: 0px;
+}
+.inputField-customizable:focus {
+  border-color: #efefef;
+}
+.submitButton-customizable {
+  background-color: #efefef;
+  color: #0d0d0d;
+  font-weight: 700;
+  border-radius: 0px;
+}
+.submitButton-customizable:hover {
+  background-color: #ffffff;
+  color: #0d0d0d;
+}
+.socialButton-customizable {
+  border-radius: 0px;
+}
+.idpButton-customizable {
+  background-color: #151515;
+  color: #efefef;
+  border-radius: 0px;
+}
+.idpButton-customizable:hover {
+  background-color: #262626;
+  color: #ffffff;
+}
+.redirect-customizable {
+  color: #efefef;
+}
+.legalText-customizable {
+  color: #6b6b6b;
+}
+.errorMessage-customizable {
+  background-color: #2a1414;
+  color: #ffb4b4;
+  border-radius: 0px;
+}

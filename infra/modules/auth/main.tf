@@ -55,6 +55,14 @@ resource "aws_cognito_user_pool_domain" "main" {
   user_pool_id = aws_cognito_user_pool.main.id
 }
 
+# Giao diện CloudDrive cho Hosted UI (trang đăng nhập của Developer Console, bước Google của web):
+# logo và bảng màu tối của web. Hosted UI bản cổ điển chỉ nhận một số thuộc tính CSS cho các lớp *-customizable.
+resource "aws_cognito_user_pool_ui_customization" "main" {
+  user_pool_id = aws_cognito_user_pool_domain.main.user_pool_id
+  css          = file("${path.module}/hosted-ui/hosted-ui.css")
+  image_file   = filebase64("${path.module}/hosted-ui/logo.png")
+}
+
 resource "aws_cognito_identity_provider" "google" {
   count         = local.google_enabled ? 1 : 0
   user_pool_id  = aws_cognito_user_pool.main.id
