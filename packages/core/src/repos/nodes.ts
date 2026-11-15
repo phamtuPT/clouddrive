@@ -248,8 +248,11 @@ type Counters = Pick<ProfileItem, "usedBytes" | "reservedBytes">;
 
 async function readProfile(
   userId: string,
+  consistent = false,
 ): Promise<{ stored?: Partial<ProfileItem>; p: ProfileItem }> {
-  const result = await ddb().send(new GetCommand({ TableName: table(), Key: profileKey(userId) }));
+  const result = await ddb().send(
+    new GetCommand({ TableName: table(), Key: profileKey(userId), ConsistentRead: consistent }),
+  );
   const stored = result.Item as Partial<ProfileItem> | undefined;
   return {
     stored,
@@ -270,10 +273,29 @@ export async function profile(userId: string): Promise<ProfileItem> {
  * Đổi bộ đếm dung lượng theo kiểu optimistic: đọc → tính → ghi kèm điều kiện "chưa ai đổi".
  * ConditionExpression của DynamoDB không cho phép phép tính (+, -), nên không thể
  * kiểm tra "used + reserved + size <= quota" ngay trong lệnh ghi.
+ *
+ * Mọi thao tác tải lên, hoàn tất, xoá của một tài khoản cùng ghi vào một bản ghi hồ sơ, nên khi có
+ * nhiều request đồng thời (vd. SDK tải song song nhiều tệp) phải:
+ * - đọc nhất quán (ConsistentRead): đọc lại sau khi ghi hụt mà vẫn ra giá trị cũ thì sẽ hụt tiếp;
+ * - chờ ngẫu nhiên tăng dần giữa các lần thử để các request không va nhau lần nữa;
+ * - hết lượt thì trả 429 RATE_LIMITED (client thử lại được) thay vì 500.
  */
+const COUNTER_MAX_ATTEMPTS = 10;
+const COUNTER_BACKOFF_BASE_MS = 10;
+const COUNTER_BACKOFF_CAP_MS = 400;
+
+const counterBackoff = (attempt: number) =>
+  new Promise((resolve) =>
+    setTimeout(
+      resolve,
+      Math.random() * Math.min(COUNTER_BACKOFF_CAP_MS, COUNTER_BACKOFF_BASE_MS * 2 ** attempt),
+    ),
+  );
+
 async function updateCounters(userId: string, change: (p: ProfileItem) => Counters): Promise<void> {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const { stored, p } = await readProfile(userId);
+  for (let attempt = 0; attempt < COUNTER_MAX_ATTEMPTS; attempt += 1) {
+    if (attempt > 0) await counterBackoff(attempt);
+    const { stored, p } = await readProfile(userId, true);
     const next = change(p);
     const values: Record<string, unknown> = {
       ":q": p.quotaBytes,
@@ -302,7 +324,10 @@ async function updateCounters(userId: string, change: (p: ProfileItem) => Counte
       // có request khác vừa đổi hồ sơ: đọc lại và thử lại
     }
   }
-  throw new Error(`Không cập nhật được dung lượng của ${userId}: quá nhiều ghi đồng thời`);
+  throw new AppError(
+    "RATE_LIMITED",
+    "Có quá nhiều thao tác đồng thời trên tài khoản, vui lòng thử lại sau giây lát",
+  );
 }
 
 export function reserveQuota(userId: string, size: number): Promise<void> {
