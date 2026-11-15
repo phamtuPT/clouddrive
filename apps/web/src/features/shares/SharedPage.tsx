@@ -113,10 +113,18 @@ export function SharedPage() {
                 <th className="px-4 py-3">
                   {lang === "vi" ? "Tệp / Mã liên kết" : "File / Link ID"}
                 </th>
-                <th className="px-4 py-3">{lang === "vi" ? "Thời hạn" : "Expiration"}</th>
-                <th className="px-4 py-3">{lang === "vi" ? "Lượt tải" : "Downloads"}</th>
-                <th className="px-4 py-3">{lang === "vi" ? "Bảo vệ" : "Security"}</th>
-                <th className="px-4 py-3">{lang === "vi" ? "Ngày tạo" : "Created at"}</th>
+                <th className="hidden px-4 py-3 sm:table-cell">
+                  {lang === "vi" ? "Thời hạn" : "Expiration"}
+                </th>
+                <th className="hidden px-4 py-3 sm:table-cell">
+                  {lang === "vi" ? "Lượt tải" : "Downloads"}
+                </th>
+                <th className="hidden px-4 py-3 md:table-cell">
+                  {lang === "vi" ? "Bảo vệ" : "Security"}
+                </th>
+                <th className="hidden px-4 py-3 lg:table-cell">
+                  {lang === "vi" ? "Ngày tạo" : "Created at"}
+                </th>
                 <th className="px-4 py-3 text-right">{t("common.actions")}</th>
               </tr>
             </thead>
@@ -124,7 +132,7 @@ export function SharedPage() {
               {shares.items.map((share) => (
                 <tr key={share.id} className="transition hover:bg-muted/50">
                   {/* Tên tệp, mã link và nút copy */}
-                  <td className="px-4 py-3">
+                  <td className="w-full max-w-0 px-4 py-3 sm:w-auto sm:max-w-none">
                     <div className="flex items-center gap-3">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line text-ink-2">
                         <Icon name="link" />
@@ -132,23 +140,35 @@ export function SharedPage() {
                       <div className="min-w-0">
                         <p className="truncate font-medium text-ink">{share.fileName}</p>
                         <p className="font-mono text-xs text-ink-3">{share.id}</p>
+                        {/* Điện thoại: thời hạn, lượt tải, mật khẩu hiện dưới tên */}
+                        <p className="mt-0.5 flex flex-wrap items-center gap-x-2 text-xs text-ink-3 tabular-nums sm:hidden">
+                          <span>
+                            {share.expiresAt ? formatDate(share.expiresAt) : t("share.unlimited")}
+                          </span>
+                          <span>
+                            {share.downloadCount}
+                            {share.maxDownloads != null ? `/${share.maxDownloads}` : ""}{" "}
+                            {lang === "vi" ? "lượt" : "downloads"}
+                          </span>
+                          {share.hasPassword && <Icon name="lock" size={11} />}
+                        </p>
                       </div>
                     </div>
                   </td>
 
                   {/* Thời hạn */}
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                  <td className="hidden px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums sm:table-cell">
                     {share.expiresAt ? formatDate(share.expiresAt) : t("share.unlimited")}
                   </td>
 
                   {/* Số lượt tải */}
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                  <td className="hidden px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums sm:table-cell">
                     <span className="font-semibold text-ink">{share.downloadCount}</span>
                     {share.maxDownloads != null ? ` / ${share.maxDownloads}` : " / ∞"}
                   </td>
 
                   {/* Có mật khẩu không */}
-                  <td className="px-4 py-3">
+                  <td className="hidden px-4 py-3 md:table-cell">
                     {share.hasPassword ? (
                       <span className="badge badge-solid">
                         <Icon name="lock" size={11} /> {lang === "vi" ? "Mật khẩu" : "Password"}
@@ -159,7 +179,7 @@ export function SharedPage() {
                   </td>
 
                   {/* Ngày tạo */}
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                  <td className="hidden px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums lg:table-cell">
                     {formatDate(share.createdAt)}
                   </td>
 
@@ -170,15 +190,19 @@ export function SharedPage() {
                         onClick={() => handleCopy(share.id)}
                         className="btn btn-secondary btn-sm"
                         title={t("share.copyLink")}
+                        aria-label={t("share.copyLink")}
                       >
-                        <Icon name="copy" size={14} /> {t("common.copy")}
+                        <Icon name="copy" size={14} />
+                        <span className="hidden sm:inline">{t("common.copy")}</span>
                       </button>
                       <button
                         onClick={() => handleRevoke(share.id)}
                         className="btn btn-danger btn-sm"
                         title={t("share.revoke")}
+                        aria-label={t("share.revoke")}
                       >
-                        <Icon name="ban" size={14} /> {t("share.revoke")}
+                        <Icon name="ban" size={14} />
+                        <span className="hidden sm:inline">{t("share.revoke")}</span>
                       </button>
                     </div>
                   </td>

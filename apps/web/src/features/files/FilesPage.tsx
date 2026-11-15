@@ -950,8 +950,9 @@ export function FilesPage() {
         </div>
       ) : (
         <div className="mb-4 flex min-h-[42px] flex-wrap items-center justify-between gap-3 text-sm text-ink-2">
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <div className="relative w-full max-w-xs">
+          {/* Điện thoại: ô lọc chiếm cả dòng, sắp xếp và kiểu xem xuống dòng dưới */}
+          <div className="flex w-full min-w-0 items-center gap-3 sm:w-auto sm:flex-1">
+            <div className="relative min-w-0 flex-1 sm:max-w-xs">
               <Icon
                 name="search"
                 className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3"
@@ -971,8 +972,8 @@ export function FilesPage() {
               {id ? (lang === "vi" ? " trong thư mục này" : " in this folder") : ""}
             </span>
           </div>
-          <div className="flex items-center gap-2">
-            <label htmlFor="sort-field" className="text-ink-3">
+          <div className="flex w-full items-center gap-2 sm:w-auto">
+            <label htmlFor="sort-field" className="hidden text-ink-3 sm:inline">
               {lang === "vi" ? "Sắp xếp" : "Sort by"}
             </label>
             <select
@@ -1009,7 +1010,7 @@ export function FilesPage() {
             >
               <Icon name={sortOrder === "asc" ? "arrowUp" : "arrowDown"} />
             </button>
-            {viewToggle}
+            <span className="ml-auto sm:ml-0">{viewToggle}</span>
           </div>
         </div>
       )}
@@ -1053,8 +1054,8 @@ export function FilesPage() {
               <thead className="table-head">
                 <tr>
                   <th className="px-4 py-3">{t("common.name")}</th>
-                  <th className="px-4 py-3">{t("common.size")}</th>
-                  <th className="px-4 py-3">{t("common.lastModified")}</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">{t("common.size")}</th>
+                  <th className="hidden px-4 py-3 sm:table-cell">{t("common.lastModified")}</th>
                   <th className="w-12 px-2 py-3" aria-label={t("common.actions")} />
                 </tr>
               </thead>
@@ -1071,7 +1072,7 @@ export function FilesPage() {
                           : "hover:bg-muted/50"
                     }`}
                   >
-                    <td className="px-4 py-2">
+                    <td className="w-full max-w-0 px-4 py-2 sm:w-auto sm:max-w-none">
                       <div className="flex max-w-md min-w-0 items-center gap-3 text-ink">
                         <span
                           className={`flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden ${
@@ -1086,19 +1087,28 @@ export function FilesPage() {
                             className="h-full w-full object-cover"
                           />
                         </span>
-                        <span
-                          className={`truncate ${node.type === "folder" ? "font-medium" : ""}`}
-                          title={node.name}
-                        >
-                          {node.name}
+                        <span className="min-w-0">
+                          <span
+                            className={`block truncate ${node.type === "folder" ? "font-medium" : ""}`}
+                            title={node.name}
+                          >
+                            {node.name}
+                          </span>
+                          {/* Điện thoại không có cột dung lượng, ngày sửa: hiện dưới tên */}
+                          <span className="block text-xs text-ink-3 tabular-nums sm:hidden">
+                            {node.sizeBytes !== undefined
+                              ? `${formatBytes(node.sizeBytes)} · `
+                              : ""}
+                            {formatDate(node.updatedAt)}
+                          </span>
                         </span>
                         <VisibilityIcon node={node} />
                       </div>
                     </td>
-                    <td className="px-4 py-2 whitespace-nowrap text-ink-2 tabular-nums">
+                    <td className="hidden px-4 py-2 whitespace-nowrap text-ink-2 tabular-nums sm:table-cell">
                       {node.sizeBytes !== undefined ? formatBytes(node.sizeBytes) : "—"}
                     </td>
-                    <td className="px-4 py-2 whitespace-nowrap text-ink-2 tabular-nums">
+                    <td className="hidden px-4 py-2 whitespace-nowrap text-ink-2 tabular-nums sm:table-cell">
                       {formatDate(node.updatedAt)}
                     </td>
                     <td className="px-2 py-2 text-right">{moreButton(node)}</td>

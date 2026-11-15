@@ -198,9 +198,13 @@ export function TrashPage() {
             <thead className="table-head">
               <tr>
                 <th className="px-4 py-3">{t("common.name")}</th>
-                <th className="px-4 py-3">{t("common.size")}</th>
-                <th className="px-4 py-3">{lang === "vi" ? "Thời điểm xoá" : "Deleted at"}</th>
-                <th className="px-4 py-3">{lang === "vi" ? "Xoá hẳn vào" : "Purge after"}</th>
+                <th className="hidden px-4 py-3 sm:table-cell">{t("common.size")}</th>
+                <th className="hidden px-4 py-3 md:table-cell">
+                  {lang === "vi" ? "Thời điểm xoá" : "Deleted at"}
+                </th>
+                <th className="hidden px-4 py-3 sm:table-cell">
+                  {lang === "vi" ? "Xoá hẳn vào" : "Purge after"}
+                </th>
                 <th className="px-4 py-3 text-right">{t("common.actions")}</th>
               </tr>
             </thead>
@@ -208,27 +212,37 @@ export function TrashPage() {
               {trashItems.items.map((item) => (
                 <tr key={item.id} className="transition hover:bg-muted/50">
                   {/* Tên và biểu tượng */}
-                  <td className="px-4 py-3">
+                  <td className="w-full max-w-0 px-4 py-3 sm:w-auto sm:max-w-none">
                     <div className="flex items-center gap-3">
                       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-dashed border-line-strong text-ink-3">
                         <Icon name={nodeIcon(item)} />
                       </span>
-                      <span className="font-medium text-ink-2">{item.name}</span>
+                      <span className="min-w-0">
+                        <span className="block truncate font-medium text-ink-2" title={item.name}>
+                          {item.name}
+                        </span>
+                        {/* Điện thoại: dung lượng và ngày xoá hẳn hiện dưới tên */}
+                        <span className="block text-xs text-ink-3 tabular-nums sm:hidden">
+                          {item.sizeBytes !== undefined ? `${formatBytes(item.sizeBytes)} · ` : ""}
+                          {lang === "vi" ? "xoá hẳn " : "purged "}
+                          {formatDate(item.purgeAfter)}
+                        </span>
+                      </span>
                     </div>
                   </td>
 
                   {/* Kích thước */}
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                  <td className="hidden px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums sm:table-cell">
                     {item.sizeBytes !== undefined ? formatBytes(item.sizeBytes) : "—"}
                   </td>
 
                   {/* Thời điểm đưa vào thùng rác */}
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+                  <td className="hidden px-4 py-3 whitespace-nowrap text-ink-2 tabular-nums md:table-cell">
                     {formatDate(item.trashedAt)}
                   </td>
 
                   {/* Thời điểm bị dọn vĩnh viễn */}
-                  <td className="px-4 py-3 whitespace-nowrap text-ink-3 tabular-nums">
+                  <td className="hidden px-4 py-3 whitespace-nowrap text-ink-3 tabular-nums sm:table-cell">
                     {formatDate(item.purgeAfter)}
                   </td>
 
