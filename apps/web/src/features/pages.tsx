@@ -7,11 +7,8 @@ export { SharedPage } from "./shares/SharedPage";
 // Xuất khẩu trang Thùng rác từ thư mục trash
 export { TrashPage } from "./trash/TrashPage";
 
-// Xuất khẩu trang Developer Console từ thư mục developer
-export { DeveloperPage } from "./developer/DeveloperPage";
-
-// /developer/docs cũ: tài liệu đã chuyển sang cổng developers.clouddrive.io.vn
-export { DeveloperDocsRedirect } from "./developer/DeveloperDocsRedirect";
+// /developer và /developer/docs cũ: chuyển sang cổng developer (quản lý API key, tra cứu API)
+export { PortalRedirect } from "./developer/PortalRedirect";
 
 // Xuất khẩu trang Đăng nhập từ thư mục auth
 export { LoginPage } from "./auth/LoginPage";

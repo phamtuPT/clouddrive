@@ -40,6 +40,8 @@ export type UpdateProfileRequest = Schemas["UpdateProfileRequest"];
 export type AvatarUploadRequest = Schemas["AvatarUploadRequest"];
 export type AvatarUpload = Schemas["AvatarUpload"];
 
+export type Project = Schemas["Project"];
+export type ProjectNameRequest = Schemas["ProjectNameRequest"];
 export type CreateApiKeyRequest = Schemas["CreateApiKeyRequest"];
 export type ApiKey = Schemas["ApiKey"];
 export type CreatedApiKey = Schemas["CreatedApiKey"];

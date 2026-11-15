@@ -56,8 +56,16 @@ const ERROR_HINTS: Record<keyof typeof ERROR_STATUS, { vi: string; en: string }>
     en: "Called complete before all parts were uploaded",
   },
   API_KEY_LIMIT: {
-    vi: "Đã đạt số API key tối đa của tài khoản",
-    en: "Maximum number of API keys reached for this account",
+    vi: "Dự án đã có số API key tối đa (5 khoá đang hoạt động)",
+    en: "Maximum number of active API keys reached for this project (5)",
+  },
+  PROJECT_LIMIT: {
+    vi: "Tài khoản đã có số dự án tối đa (5)",
+    en: "Maximum number of projects reached for this account (5)",
+  },
+  PROJECT_NOT_EMPTY: {
+    vi: "Dự án còn tệp nên chưa xoá được",
+    en: "Project still contains files and cannot be deleted",
   },
   SHARE_EXPIRED: {
     vi: "Link chia sẻ đã hết hạn",
@@ -165,11 +173,14 @@ export function DocsPage() {
         {lang === "vi" ? (
           <ol className="list-decimal space-y-2 pl-5">
             <li>
-              Đăng nhập CloudDrive, mở{" "}
+              Đăng nhập{" "}
               <a href={CONSOLE_URL} className="text-ink underline underline-offset-2">
                 Developer Console
               </a>{" "}
-              và tạo API key. Key dạng <C>cd_live_…</C> chỉ hiện một lần, hãy lưu ngay.
+              bằng tài khoản CloudDrive, tạo dự án rồi tạo API key trong dự án. Key dạng{" "}
+              <C>cd_live_…</C> chỉ hiện một lần, hãy lưu ngay. Mọi tệp tải lên bằng key nằm trong
+              kho của dự án (hạn mức 1 GB), không lẫn với Drive cá nhân, và xem được ở tab Tệp của
+              dự án.
             </li>
             <li>
               Gọi thử: liệt kê tệp ở thư mục gốc. Có thể dùng{" "}
@@ -182,11 +193,14 @@ export function DocsPage() {
         ) : (
           <ol className="list-decimal space-y-2 pl-5">
             <li>
-              Sign in to CloudDrive, open{" "}
+              Sign in to{" "}
               <a href={CONSOLE_URL} className="text-ink underline underline-offset-2">
                 Developer Console
               </a>{" "}
-              and generate an API key. Keys start with <C>cd_live_…</C> and are shown once.
+              with your CloudDrive account, create a project, then an API key in it. Keys start with{" "}
+              <C>cd_live_…</C> and are shown once. Files uploaded with the key live in the project's
+              own store (1 GB quota), apart from your personal Drive, and show up in the project's
+              Files tab.
             </li>
             <li>
               Make a test call: list files at root. You can use the official{" "}
@@ -346,13 +360,13 @@ export function DocsPage() {
           <strong className="text-ink">{lang === "vi" ? "Công khai" : "Public"}</strong>:{" "}
           {lang === "vi" ? (
             <>
-              lưu trên Cloudflare R2, có <C>publicUrl</C> cố định qua CDN để nhúng web, blog. URL có{" "}
-              <C>?v=</C> đổi khi tệp đổi nên không bị cache cũ.
+              ai có link cũng xem được, có <C>publicUrl</C> cố định phân phối qua CDN để nhúng web,
+              blog. URL có <C>?v=</C> đổi khi tệp đổi nên không bị cache cũ.
             </>
           ) : (
             <>
-              stored on Cloudflare R2, provides permanent CDN <C>publicUrl</C> with zero egress fee.
-              Appends <C>?v=</C> cache-busting token on updates.
+              anyone with the link can view; provides a permanent <C>publicUrl</C> served over a
+              CDN. Appends <C>?v=</C> cache-busting token on updates.
             </>
           )}
         </p>
@@ -360,13 +374,14 @@ export function DocsPage() {
           <strong className="text-ink">{lang === "vi" ? "Riêng tư" : "Private"}</strong>:{" "}
           {lang === "vi" ? (
             <>
-              lưu trên Amazon S3, mã hoá. Lấy link tải bằng <C>GET /files/{"{id}"}/download-url</C>,
-              link sống {DOWNLOAD_URL_TTL_SECONDS / 60} phút.
+              chỉ truy cập được bằng khoá API của bạn, mã hoá khi lưu. Lấy link tải bằng{" "}
+              <C>GET /files/{"{id}"}/download-url</C>, link sống {DOWNLOAD_URL_TTL_SECONDS / 60}{" "}
+              phút.
             </>
           ) : (
             <>
-              stored on Amazon S3 with encryption at rest. Obtain short-lived presigned URLs via{" "}
-              <C>GET /files/{"{id}"}/download-url</C> ({DOWNLOAD_URL_TTL_SECONDS / 60} min TTL).
+              only reachable with your API key, encrypted at rest. Obtain short-lived download URLs
+              via <C>GET /files/{"{id}"}/download-url</C> ({DOWNLOAD_URL_TTL_SECONDS / 60} min TTL).
             </>
           )}
         </p>

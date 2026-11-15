@@ -8,10 +8,9 @@ import { Layout } from "./components/Layout";
 import { FilesPage } from "./features/files/FilesPage";
 // Import các trang tính năng từ thư mục pages
 import {
-  DeveloperDocsRedirect,
-  DeveloperPage,
   LoginPage,
   NotFoundPage,
+  PortalRedirect,
   PublicSharePage,
   SharedPage,
   TrashPage,
@@ -45,14 +44,12 @@ export const router = createBrowserRouter([
 
       // Trang Thùng rác: xem các mục đã xoá và thực hiện khôi phục
       { path: "/trash", element: <TrashPage /> },
-
-      // Trang Developer Console: tạo khoá API và theo dõi biểu đồ 30 ngày
-      { path: "/developer", element: <DeveloperPage /> },
-
-      // Đường dẫn cũ của trang tài liệu API: chuyển sang cổng developer
-      { path: "/developer/docs", element: <DeveloperDocsRedirect /> },
     ],
   },
+
+  // Trang cho lập trình viên nằm ở cổng developer: quản lý API key (/console) và tra cứu API
+  { path: "/developer", element: <PortalRedirect path="/console" /> },
+  { path: "/developer/docs", element: <PortalRedirect path="/reference" /> },
 
   // Tuyến đường bắt tất cả các đường dẫn không hợp lệ khác và hiển thị trang lỗi 404
   { path: "*", element: <NotFoundPage /> },

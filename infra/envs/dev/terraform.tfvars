@@ -2,7 +2,7 @@
 env                 = "dev"
 aws_region          = "ap-southeast-1"
 protect_data        = false
-extra_callback_urls = ["http://localhost:5173/"]
+extra_callback_urls = ["http://localhost:5173/", "http://localhost:5175/console"]
 
 # CloudFront: AWS Support đã xác minh account ngày 31/10/2026 (case 179311465300250).
 web_cdn_enabled = true

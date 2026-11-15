@@ -89,6 +89,10 @@ jobs:
           out() { jq -r ".$1.value" "$RUNNER_TEMP/tf.json"; }
           export VITE_API_URL="$(out api_base_url)"
           export VITE_APP_URL="$(out web_url)"
+          export VITE_COGNITO_USER_POOL_ID="$(out cognito_user_pool_id)"
+          export VITE_COGNITO_CLIENT_ID="$(out cognito_client_id)"
+          export VITE_COGNITO_DOMAIN="$(out cognito_domain)"
+          export VITE_REDIRECT_URL="$(out developers_url)/console"
           export VITE_STAGE="${{ inputs.environment }}"
           pnpm --filter @clouddrive/developers build
 

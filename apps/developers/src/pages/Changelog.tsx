@@ -4,6 +4,30 @@ import { useI18n } from "../lib/i18n";
 /** Các thay đổi người dùng API thấy được, mới nhất ở trên. Thêm mục mới mỗi khi API hoặc SDK đổi. */
 const ENTRIES = [
   {
+    date: "2026-11-15",
+    title: {
+      vi: "Dự án và Developer Console",
+      en: "Projects and Developer Console",
+    },
+    tags: ["api", "portal"],
+    items: {
+      vi: [
+        "Developer Console chuyển về cổng (/console): đăng nhập bằng tài khoản CloudDrive.",
+        "Dự án: mỗi dự án có kho tệp, hạn mức 1 GB, khoá API và thống kê riêng, tách khỏi Drive cá nhân; tối đa 5 dự án.",
+        "Khoá API thuộc một dự án: gọi /ext/v1 bằng khoá đó là thao tác trên kho của dự án. Khoá tạo trước đây vẫn chạy như cũ (Drive cá nhân), nên chuyển sang khoá của dự án.",
+        "Thư viện tệp của dự án ngay trong console: duyệt, tải lên, lấy link, đổi chế độ, xoá, thùng rác.",
+        "API mới: /developer/projects; mã lỗi PROJECT_LIMIT, PROJECT_NOT_EMPTY.",
+      ],
+      en: [
+        "Developer Console moved into the portal (/console): sign in with your CloudDrive account.",
+        "Projects: each has its own file store, 1 GB quota, API keys and usage, apart from your personal Drive; up to 5 projects.",
+        "API keys belong to a project: calling /ext/v1 with a key operates on that project's store. Existing keys keep working on your personal Drive; switch to project keys.",
+        "Project file library in the console: browse, upload, copy links, change visibility, delete, trash.",
+        "New API: /developer/projects; error codes PROJECT_LIMIT, PROJECT_NOT_EMPTY.",
+      ],
+    },
+  },
+  {
     date: "2026-11-02",
     title: {
       vi: "Cổng developers.clouddrive.io.vn",

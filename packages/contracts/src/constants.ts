@@ -51,3 +51,11 @@ export const SHARE_LOCK_MINUTES = 15;
 /** Khoá API. */
 export const API_KEY_PREFIX = "cd_live_";
 export const MAX_ACTIVE_API_KEYS = 5;
+
+/**
+ * Dự án của developer: kho tệp, hạn mức (DEFAULT_QUOTA_BYTES) và khoá API riêng.
+ * Kênh web gửi header PROJECT_HEADER để thao tác trên kho của một dự án.
+ */
+export const PROJECT_ID_PREFIX = "prj_";
+export const MAX_PROJECTS = 5;
+export const PROJECT_HEADER = "X-CloudDrive-Project";

@@ -207,7 +207,8 @@ export const handlers = [
       mimeType?: string;
       visibility?: "public" | "private";
     };
-    const fileId = `fil_${Date.now()}`;
+    // randomUUID: nhiều tệp tải song song trong cùng một mili-giây không được trùng id
+    const fileId = `fil_${crypto.randomUUID()}`;
     const meta = {
       name: body.name || "Tệp vừa tải.png",
       parentId: body.parentId ?? null,
@@ -320,7 +321,10 @@ export const handlers = [
         meta.visibility === "public"
           ? `https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=800&title=${encodeURIComponent(meta.name)}`
           : null,
-      thumbnailUrl: `https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=200`,
+      // Như backend thật: worker chỉ tạo thumbnail cho ảnh JPEG/PNG/WebP
+      thumbnailUrl: /^image\/(jpeg|png|webp)$/.test(meta.mimeType)
+        ? `https://images.unsplash.com/photo-1579546929518-9e396f3cc809?w=200`
+        : null,
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
@@ -460,12 +464,13 @@ export const handlers = [
   ),
 
   http.post(api("/developer/keys"), async ({ request }) => {
-    const body = (await request.json()) as { name?: string };
+    const body = (await request.json()) as { name?: string; projectId?: string };
     const keyId = `key_${Date.now()}`;
     const secretKey = `cd_live_${Math.random().toString(36).substring(2)}${Date.now()}`;
     const newKey: ApiKey = {
       id: keyId,
       name: body.name || "Default Key",
+      projectId: body.projectId ?? null,
       prefix: "cd_live_mock",
       createdAt: new Date().toISOString(),
       revokedAt: null,

@@ -5,6 +5,7 @@
       {
         "id": "key_backend000000000001",
         "name": "Backend Web App",
+        "projectId": "prj_shop0000demo",
         "prefix": "cd_live_ab12",
         "createdAt": "2026-10-22T04:00:00.000Z",
         "revokedAt": null

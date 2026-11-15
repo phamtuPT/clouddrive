@@ -6,17 +6,25 @@ import { keys } from "../keys";
 export type ApiKeyItem = {
   PK: string;
   SK: string;
+  /** Người tạo khoá (tài khoản Cognito) */
   userId: string;
+  /** Dự án của khoá; khoá cũ (trước khi có dự án) không có, truy cập Drive cá nhân của userId */
+  projectId?: string;
   name: string;
   prefix: string;
   createdAt: string;
   revokedAt?: string;
 };
 
-const ownerCache = new Map<string, string>();
+export type ApiKeyPrincipal = { dataOwner: string; accountId: string };
 
-/** apiKeyId (từ requestContext.identity.apiKeyId) → userId. Có cache trong bộ nhớ Lambda. */
-export async function getApiKeyOwner(apiKeyId: string): Promise<string | null> {
+const ownerCache = new Map<string, ApiKeyPrincipal>();
+
+/**
+ * apiKeyId (từ requestContext.identity.apiKeyId) → chủ dữ liệu mà khoá được thao tác (projectId với khoá
+ * của dự án, userId với khoá cũ) và tài khoản tạo khoá. Có cache trong bộ nhớ Lambda.
+ */
+export async function getApiKeyPrincipal(apiKeyId: string): Promise<ApiKeyPrincipal | null> {
   const cached = ownerCache.get(apiKeyId);
   if (cached) return cached;
 
@@ -29,6 +37,12 @@ export async function getApiKeyOwner(apiKeyId: string): Promise<string | null> {
   const item = Item as ApiKeyItem | undefined;
   if (!item || item.revokedAt) return null;
 
-  ownerCache.set(apiKeyId, item.userId);
-  return item.userId;
+  const principal = { dataOwner: item.projectId ?? item.userId, accountId: item.userId };
+  ownerCache.set(apiKeyId, principal);
+  return principal;
+}
+
+/** Chủ dữ liệu của khoá (xem getApiKeyPrincipal). */
+export async function getApiKeyOwner(apiKeyId: string): Promise<string | null> {
+  return (await getApiKeyPrincipal(apiKeyId))?.dataOwner ?? null;
 }

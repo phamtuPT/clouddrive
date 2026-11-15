@@ -5,7 +5,9 @@ import { corsHeaders, createRouter, parseResource, reply } from "../src/router";
 import { apiEvent } from "../src/testing";
 
 const resolveCaller = async (_e: unknown, channel: string) =>
-  channel === "public" ? null : { userId: "u1", channel: channel as "web" | "ext" };
+  channel === "public"
+    ? null
+    : { userId: "u1", accountId: "u1", channel: channel as "web" | "ext" };
 
 const router = createRouter(
   {

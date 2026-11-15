@@ -13,6 +13,12 @@ info:
       - `public` → `/v1{path}`, không xác thực
 
     Mọi phản hồi dùng vỏ `{ success, data }` hoặc `{ success: false, error }`.
+
+    Dự án (developer project): mỗi dự án có kho tệp, hạn mức và khoá API riêng, tách khỏi Drive cá nhân.
+    - Khoá API thuộc một dự án: gọi `/ext/v1` bằng khoá đó là thao tác trên kho của dự án.
+    - Kênh `web`: gửi thêm header `X-CloudDrive-Project: <projectId>` thì mọi operation tệp, thư mục,
+      upload, chia sẻ, thùng rác chạy trên kho của dự án (chủ dự án mới được dùng; sai thì 404).
+      Không gửi header với các operation `developer`.
     Đổi file này xong phải chạy `pnpm gen` và cập nhật `mocks/` trong cùng PR.
 servers:
   - url: https://{apiId}.execute-api.ap-southeast-1.amazonaws.com/{stage}/ext/v1
@@ -32,7 +38,7 @@ tags:
   - { name: shares, description: "Chia sẻ và đổi chế độ (M4)" }
   - { name: public, description: "Trang người nhận link (M4)" }
   - { name: trash, description: "Thùng rác và dung lượng (M5)" }
-  - { name: developer, description: "Khoá API và thống kê (M7)" }
+  - { name: developer, description: "Dự án, khoá API và thống kê (M7)" }
 
 paths:
   # ---------------------------------------------------------------- M2 nodes
@@ -506,11 +512,82 @@ paths:
         default: { $ref: "#/components/responses/Error" }
 
   # ------------------------------------------------------------ M7 developer
+  /developer/projects:
+    get:
+      operationId: listProjects
+      tags: [developer]
+      summary: Danh sách dự án của người dùng (kèm dung lượng đã dùng, số khoá đang hoạt động)
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectListEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      operationId: createProject
+      tags: [developer]
+      summary: Tạo dự án (kho tệp, hạn mức, khoá API riêng; tối đa 5 dự án)
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectNameRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
+  /developer/projects/{id}:
+    parameters: [{ $ref: "#/components/parameters/Id" }]
+    patch:
+      operationId: renameProject
+      tags: [developer]
+      summary: Đổi tên dự án
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ProjectNameRequest" }
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ProjectEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      operationId: deleteProject
+      tags: [developer]
+      summary: Xoá dự án đã trống (thu hồi mọi khoá); còn tệp thì 409 PROJECT_NOT_EMPTY
+      x-cd-module: developer
+      x-cd-channels: [web]
+      security: [{ cognito: [] }]
+      responses:
+        "200":
+          description: OK
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/EmptyEnvelope" }
+        default: { $ref: "#/components/responses/Error" }
+
   /developer/keys:
     post:
       operationId: createApiKey
       tags: [developer]
-      summary: Tạo khoá API (giá trị khoá chỉ trả một lần, tối đa 5 khoá)
+      summary: Tạo khoá API cho một dự án (giá trị khoá chỉ trả một lần, tối đa 5 khoá mỗi dự án)
       x-cd-module: developer
       x-cd-channels: [web]
       security: [{ cognito: [] }]
@@ -529,10 +606,12 @@ paths:
     get:
       operationId: listApiKeys
       tags: [developer]
-      summary: Danh sách khoá (không có giá trị khoá)
+      summary: Danh sách khoá (không có giá trị khoá), lọc theo dự án nếu có projectId
       x-cd-module: developer
       x-cd-channels: [web]
       security: [{ cognito: [] }]
+      parameters:
+        - { name: projectId, in: query, schema: { type: string } }
       responses:
         "200":
           description: OK
@@ -562,12 +641,13 @@ paths:
     get:
       operationId: getDeveloperUsage
       tags: [developer]
-      summary: Lượt gọi theo ngày
+      summary: Lượt gọi theo ngày (mọi khoá, hoặc khoá của một dự án nếu có projectId)
       x-cd-module: developer
       x-cd-channels: [web]
       security: [{ cognito: [] }]
       parameters:
         - { name: days, in: query, schema: { type: integer, minimum: 1, maximum: 90, default: 30 } }
+        - { name: projectId, in: query, schema: { type: string } }
       responses:
         "200":
           description: OK
@@ -606,6 +686,8 @@ components:
         - NODE_BUSY
         - UPLOAD_INCOMPLETE
         - API_KEY_LIMIT
+        - PROJECT_LIMIT
+        - PROJECT_NOT_EMPTY
         - SHARE_EXPIRED
         - SHARE_EXHAUSTED
         - SHARE_REVOKED
@@ -966,16 +1048,48 @@ components:
       properties: { success: { const: true }, data: { $ref: "#/components/schemas/AvatarUpload" } }
 
     # ------------------------------------------------------------ developer
-    CreateApiKeyRequest:
+    Project:
+      type: object
+      required: [id, name, createdAt, usedBytes, quotaBytes, activeKeys]
+      properties:
+        id: { type: string, description: "prj_…, dùng trong header X-CloudDrive-Project" }
+        name: { type: string }
+        createdAt: { $ref: "#/components/schemas/Timestamp" }
+        usedBytes: { type: integer, description: "Dung lượng kho của dự án (tính cả thùng rác)" }
+        quotaBytes: { type: integer }
+        activeKeys: { type: integer }
+    ProjectNameRequest:
       type: object
       required: [name]
       properties: { name: { type: string, minLength: 1, maxLength: 64 } }
+    ProjectEnvelope:
+      type: object
+      required: [success, data]
+      properties: { success: { const: true }, data: { $ref: "#/components/schemas/Project" } }
+    ProjectListEnvelope:
+      type: object
+      required: [success, data]
+      properties:
+        success: { const: true }
+        data:
+          type: object
+          required: [items]
+          properties: { items: { type: array, items: { $ref: "#/components/schemas/Project" } } }
+    CreateApiKeyRequest:
+      type: object
+      required: [name, projectId]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 64 }
+        projectId: { type: string }
     ApiKey:
       type: object
-      required: [id, name, prefix, createdAt, revokedAt]
+      required: [id, name, prefix, createdAt, revokedAt, projectId]
       properties:
         id: { type: string }
         name: { type: string }
+        projectId:
+          type: [string, "null"]
+          description: "Dự án của khoá; null = khoá tạo trước khi có dự án, truy cập Drive cá nhân"
         prefix: { type: string, description: "Vài ký tự đầu để nhận diện, ví dụ cd_live_ab12" }
         createdAt: { $ref: "#/components/schemas/Timestamp" }
         revokedAt: { type: [string, "null"], format: date-time }

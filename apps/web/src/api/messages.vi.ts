@@ -11,7 +11,10 @@ export const errorMessages: Record<ErrorCode, string> = {
   INVALID_MOVE: "Không thể di chuyển thư mục vào chính nó hoặc thư mục con.",
   NODE_BUSY: "Tệp đang được chuyển kho, vui lòng thử lại sau ít phút.",
   UPLOAD_INCOMPLETE: "Tệp chưa tải lên xong.",
-  API_KEY_LIMIT: "Bạn đã có 5 khoá API đang hoạt động. Hãy thu hồi bớt trước khi tạo khoá mới.",
+  API_KEY_LIMIT: "Dự án đã có 5 khoá API đang hoạt động. Hãy thu hồi bớt trước khi tạo khoá mới.",
+  PROJECT_LIMIT: "Bạn đã có 5 dự án. Hãy xoá bớt dự án không dùng trước khi tạo dự án mới.",
+  PROJECT_NOT_EMPTY:
+    "Dự án vẫn còn tệp. Hãy xoá hết tệp (kể cả trong thùng rác) trước khi xoá dự án.",
   SHARE_EXPIRED: "Link đã hết hạn.",
   SHARE_EXHAUSTED: "Link đã hết lượt tải.",
   SHARE_REVOKED: "Link đã bị thu hồi hoặc tệp đã bị xoá.",

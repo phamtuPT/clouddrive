@@ -1,4 +1,4 @@
-import { createBrowserRouter } from "react-router";
+import { Navigate, createBrowserRouter } from "react-router";
 import { Shell } from "./components/Shell";
 import { ChangelogPage } from "./pages/Changelog";
 import { DocsPage } from "./pages/Docs";
@@ -16,6 +16,14 @@ export const router = createBrowserRouter([
       { path: "/reference", element: <ReferencePage /> },
       { path: "/sdk", element: <SdkPage /> },
       { path: "/changelog", element: <ChangelogPage /> },
+      // Developer Console: dự án, khoá API, tệp của dự án. Cần đăng nhập, tải riêng để các trang tài liệu
+      // không kéo theo Amplify
+      {
+        path: "/console/*",
+        lazy: async () => ({ Component: (await import("./console/ConsoleApp")).ConsoleApp }),
+      },
+      // Đường dẫn cũ của trang khoá API
+      { path: "/keys", element: <Navigate to="/console" replace /> },
       { path: "*", element: <NotFoundPage /> },
     ],
   },

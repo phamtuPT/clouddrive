@@ -156,6 +156,9 @@ Cần `google_redirect_uri` từ bước 4.
      `developers.clouddrive.io.vn` (prod) / `developers-dev.clouddrive.io.vn` (dev): đặt `developers_domains`.
      Terraform dựng bucket + CloudFront riêng bằng chính module `web`; CI build và đẩy lên cùng lúc với web.
      Web đọc `VITE_DEVELOPERS_URL` cho nút "Tài liệu API"; `/developer/docs` cũ chuyển sang `/reference`.
+     Quản lý API key nằm ở `<cổng>/console`: đăng nhập bằng tài khoản CloudDrive qua Hosted UI của Cognito
+     (cùng app client với web). Terraform tự thêm `<cổng>/console` vào callback URL của Cognito và origin của cổng
+     vào `WEB_ORIGIN` (CORS kênh `/v1`); `/developer` của web chuyển sang `<cổng>/console`.
 - **Phát hành SDK lên npm (tên `clouddrive-sdk`):** cần tài khoản npm (bật 2FA). Chỉ phát hành sau khi prod đã
   có `api.clouddrive.io.vn`, vì đó là địa chỉ mặc định của SDK. Tăng `version` trong `packages/sdk/package.json`, rồi:
 

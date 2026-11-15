@@ -396,6 +396,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/developer/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Danh sách dự án của người dùng (kèm dung lượng đã dùng, số khoá đang hoạt động) */
+        get: operations["listProjects"];
+        put?: never;
+        /** Tạo dự án (kho tệp, hạn mức, khoá API riêng; tối đa 5 dự án) */
+        post: operations["createProject"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/developer/projects/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Xoá dự án đã trống (thu hồi mọi khoá); còn tệp thì 409 PROJECT_NOT_EMPTY */
+        delete: operations["deleteProject"];
+        options?: never;
+        head?: never;
+        /** Đổi tên dự án */
+        patch: operations["renameProject"];
+        trace?: never;
+    };
     "/developer/keys": {
         parameters: {
             query?: never;
@@ -403,10 +441,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Danh sách khoá (không có giá trị khoá) */
+        /** Danh sách khoá (không có giá trị khoá), lọc theo dự án nếu có projectId */
         get: operations["listApiKeys"];
         put?: never;
-        /** Tạo khoá API (giá trị khoá chỉ trả một lần, tối đa 5 khoá) */
+        /** Tạo khoá API cho một dự án (giá trị khoá chỉ trả một lần, tối đa 5 khoá mỗi dự án) */
         post: operations["createApiKey"];
         delete?: never;
         options?: never;
@@ -440,7 +478,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Lượt gọi theo ngày */
+        /** Lượt gọi theo ngày (mọi khoá, hoặc khoá của một dự án nếu có projectId) */
         get: operations["getDeveloperUsage"];
         put?: never;
         post?: never;
@@ -455,7 +493,7 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         /** @enum {string} */
-        ErrorCode: "VALIDATION_ERROR" | "UNAUTHORIZED" | "SHARE_PASSWORD_REQUIRED" | "FORBIDDEN" | "SHARE_PASSWORD_INVALID" | "NOT_FOUND" | "INVALID_MOVE" | "NODE_BUSY" | "UPLOAD_INCOMPLETE" | "API_KEY_LIMIT" | "SHARE_EXPIRED" | "SHARE_EXHAUSTED" | "SHARE_REVOKED" | "STORAGE_QUOTA_EXCEEDED" | "FILE_TOO_LARGE" | "SIZE_MISMATCH" | "VISIBILITY_SIZE_LIMIT" | "TREE_TOO_LARGE" | "RATE_LIMITED" | "API_QUOTA_EXCEEDED" | "SHARE_LOCKED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
+        ErrorCode: "VALIDATION_ERROR" | "UNAUTHORIZED" | "SHARE_PASSWORD_REQUIRED" | "FORBIDDEN" | "SHARE_PASSWORD_INVALID" | "NOT_FOUND" | "INVALID_MOVE" | "NODE_BUSY" | "UPLOAD_INCOMPLETE" | "API_KEY_LIMIT" | "PROJECT_LIMIT" | "PROJECT_NOT_EMPTY" | "SHARE_EXPIRED" | "SHARE_EXHAUSTED" | "SHARE_REVOKED" | "STORAGE_QUOTA_EXCEEDED" | "FILE_TOO_LARGE" | "SIZE_MISMATCH" | "VISIBILITY_SIZE_LIMIT" | "TREE_TOO_LARGE" | "RATE_LIMITED" | "API_QUOTA_EXCEEDED" | "SHARE_LOCKED" | "INTERNAL_ERROR" | "NOT_IMPLEMENTED";
         ErrorEnvelope: {
             /** @constant */
             success: false;
@@ -744,12 +782,40 @@ export interface components {
             success: true;
             data: components["schemas"]["AvatarUpload"];
         };
+        Project: {
+            /** @description prj_…, dùng trong header X-CloudDrive-Project */
+            id: string;
+            name: string;
+            createdAt: components["schemas"]["Timestamp"];
+            /** @description Dung lượng kho của dự án (tính cả thùng rác) */
+            usedBytes: number;
+            quotaBytes: number;
+            activeKeys: number;
+        };
+        ProjectNameRequest: {
+            name: string;
+        };
+        ProjectEnvelope: {
+            /** @constant */
+            success: true;
+            data: components["schemas"]["Project"];
+        };
+        ProjectListEnvelope: {
+            /** @constant */
+            success: true;
+            data: {
+                items: components["schemas"]["Project"][];
+            };
+        };
         CreateApiKeyRequest: {
             name: string;
+            projectId: string;
         };
         ApiKey: {
             id: string;
             name: string;
+            /** @description Dự án của khoá; null = khoá tạo trước khi có dự án, truy cập Drive cá nhân */
+            projectId: string | null;
             /** @description Vài ký tự đầu để nhận diện, ví dụ cd_live_ab12 */
             prefix: string;
             createdAt: components["schemas"]["Timestamp"];
@@ -1394,9 +1460,107 @@ export interface operations {
             default: components["responses"]["Error"];
         };
     };
-    listApiKeys: {
+    listProjects: {
         parameters: {
             query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectListEnvelope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectNameRequest"];
+            };
+        };
+        responses: {
+            /** @description Created */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvelope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmptyEnvelope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    renameProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["Id"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectNameRequest"];
+            };
+        };
+        responses: {
+            /** @description OK */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectEnvelope"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listApiKeys: {
+        parameters: {
+            query?: {
+                projectId?: string;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -1467,6 +1631,7 @@ export interface operations {
         parameters: {
             query?: {
                 days?: number;
+                projectId?: string;
             };
             header?: never;
             path?: never;

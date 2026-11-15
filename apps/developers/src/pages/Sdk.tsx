@@ -31,7 +31,7 @@ const file = await fs.openAsBlob("./banner.png"); // Node.js 20+
 const result = await cd.upload(file, {
   name: "banner.png",
   folder: "/marketing/2026",
-  visibility: "public", // "public" (R2 + CDN) or "private" (S3)
+  visibility: "public", // "public" (permanent CDN link) or "private" (owner only, expiring download links)
   onProgress: (percent) => console.log(\`\${percent}%\`),
 });
 

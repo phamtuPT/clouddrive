@@ -44,8 +44,8 @@ export function HomePage() {
     lang === "vi"
       ? [
           {
-            title: "Tạo API key",
-            body: "Đăng nhập CloudDrive, mở Developer Console và tạo key (dạng cd_live_…). Key chỉ hiện một lần.",
+            title: "Tạo dự án và API key",
+            body: "Đăng nhập Developer Console bằng tài khoản CloudDrive, tạo dự án (kho tệp riêng, tách khỏi Drive cá nhân) rồi tạo key cd_live_…. Key chỉ hiện một lần.",
           },
           {
             title: "Cài SDK hoặc dùng HTTP",
@@ -58,8 +58,8 @@ export function HomePage() {
         ]
       : [
           {
-            title: "Create an API Key",
-            body: "Sign in to CloudDrive, open Developer Console, and generate a key (cd_live_…). Displayed once.",
+            title: "Create a project and API key",
+            body: "Sign in to Developer Console with your CloudDrive account, create a project (its own file store, apart from your personal Drive), then a cd_live_… key. Shown once.",
           },
           {
             title: "Install SDK or use HTTP",

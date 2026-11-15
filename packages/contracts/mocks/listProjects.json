@@ -1,0 +1,15 @@
+{
+  "success": true,
+  "data": {
+    "items": [
+      {
+        "id": "prj_shop0000demo",
+        "name": "Website bán hàng",
+        "createdAt": "2026-10-22T03:30:00.000Z",
+        "usedBytes": 15728640,
+        "quotaBytes": 1073741824,
+        "activeKeys": 1
+      }
+    ]
+  }
+}

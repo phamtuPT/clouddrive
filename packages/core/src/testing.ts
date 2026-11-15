@@ -12,12 +12,13 @@ export function apiEvent(opts: {
   sub?: string;
   /** Kênh ext: apiKeyId do API Gateway điền. */
   apiKeyId?: string;
+  headers?: Record<string, string>;
 }): APIGatewayProxyEvent {
   return {
     resource: opts.resource,
     path: opts.resource,
     httpMethod: opts.method,
-    headers: {},
+    headers: opts.headers ?? {},
     multiValueHeaders: {},
     queryStringParameters: opts.query ?? null,
     multiValueQueryStringParameters: null,

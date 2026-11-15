@@ -88,9 +88,13 @@ module "compute" {
   queue_urls          = module.queues.queue_urls
   queue_arns          = module.queues.queue_arns
   web_origin          = module.web.url
-  # Callback phụ của Cognito (vd. http://localhost:5173/) cũng là origin được gọi API
-  extra_web_origins = [for url in var.extra_callback_urls : regex("^https?://[^/]+", url)]
-  log_level         = var.log_level
+  # Cổng developer (trang /console quản lý API key) và callback phụ của Cognito (vd. http://localhost:5173/)
+  # cũng là origin được gọi API kênh web
+  extra_web_origins = distinct(concat(
+    [module.developers.url],
+    [for url in var.extra_callback_urls : regex("^https?://[^/]+", url)],
+  ))
+  log_level = var.log_level
 
   r2 = {
     enabled           = local.r2_enabled
@@ -103,10 +107,14 @@ module "compute" {
 }
 
 module "auth" {
-  source                  = "../auth"
-  name                    = local.name
-  domain_prefix           = "${local.name}-${local.account_id}"
-  callback_urls           = distinct(concat(["${module.web.url}/"], var.extra_callback_urls))
+  source        = "../auth"
+  name          = local.name
+  domain_prefix = "${local.name}-${local.account_id}"
+  # Web và trang /console của cổng developer cùng đăng nhập bằng một app client
+  callback_urls = distinct(concat(
+    ["${module.web.url}/", "${module.developers.url}/console"],
+    var.extra_callback_urls,
+  ))
   presignup_function_arn  = module.compute.function_arns["cognito-presignup"]
   presignup_function_name = module.compute.function_names["cognito-presignup"]
   google_client_id        = var.google_client_id

@@ -89,9 +89,9 @@ function Header() {
             <Icon name="globe" size={13} />
             <span>{lang === "vi" ? "EN" : "VI"}</span>
           </button>
-          <a href={CONSOLE_URL} className="btn btn-primary btn-sm">
+          <Link to={CONSOLE_URL} className="btn btn-primary btn-sm">
             <Icon name="key" size={14} /> {lang === "vi" ? "Lấy API key" : "Get API key"}
-          </a>
+          </Link>
           <button
             className="icon-btn md:hidden"
             onClick={() => setOpen((v) => !v)}
@@ -135,7 +135,7 @@ function Footer() {
           label: lang === "vi" ? "clouddrive-sdk trên npm" : "clouddrive-sdk on npm",
           href: "https://www.npmjs.com/package/clouddrive-sdk",
         },
-        { label: "Developer Console", href: CONSOLE_URL },
+        { label: "Developer Console", to: CONSOLE_URL },
       ],
     },
     {

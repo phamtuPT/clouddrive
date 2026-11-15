@@ -21,7 +21,7 @@ yarn add clouddrive-sdk
 
 ### 1. Khởi tạo Client
 
-Để sử dụng SDK, bạn cần lấy mã **API Key** (dạng `cd_live_...`) từ mục Developer trên giao diện ứng dụng CloudDrive.
+Để sử dụng SDK, bạn cần một **API Key** (dạng `cd_live_...`): đăng nhập [Developer Console](https://developers.clouddrive.io.vn/console) bằng tài khoản CloudDrive, tạo dự án rồi tạo khoá trong dự án. Tệp tải lên bằng khoá nằm trong kho riêng của dự án (hạn mức 1 GB), tách khỏi Drive cá nhân, và xem được ở tab Tệp của dự án.
 
 ```typescript
 import { CloudDrive, CloudDriveError } from "clouddrive-sdk";

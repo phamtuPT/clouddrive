@@ -39,6 +39,10 @@ export const keys = {
   // ----- Khoá API
   apiKeyPk: (apiKeyId: string) => `APIKEY#${apiKeyId}`,
   apiKeysGsi1Pk: (userId: string) => `APIKEYS#${userId}`,
+
+  // ----- Dự án của developer (kho tệp của dự án nằm dưới userPk(projectId))
+  projectPk: (projectId: string) => `PROJECT#${projectId}`,
+  projectsGsi1Pk: (ownerUserId: string) => `PROJECTS#${ownerUserId}`,
 };
 
 export const GSI1 = "GSI1";

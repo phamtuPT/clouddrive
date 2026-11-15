@@ -14,7 +14,8 @@ const OUT =
 
 const CORS = {
   "Access-Control-Allow-Origin": "'*'",
-  "Access-Control-Allow-Headers": "'Content-Type,Authorization,x-api-key'",
+  // X-CloudDrive-Project: cổng developer thao tác trên kho của một dự án (core/auth.ts)
+  "Access-Control-Allow-Headers": "'Content-Type,Authorization,x-api-key,X-CloudDrive-Project'",
   "Access-Control-Allow-Methods": "'GET,POST,PATCH,DELETE,OPTIONS'",
 };
 

@@ -231,7 +231,7 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
               >
                 <Icon name="pencil" size={14} /> {t("nav.editProfile")}
               </button>
-              {/* Cổng developer (tài liệu, API, SDK); quản lý API key vẫn ở /developer, cổng có nút dẫn về */}
+              {/* Cổng developer: tài liệu, tra cứu API, SDK và quản lý API key (/console) */}
               <a
                 href={config.developersUrl}
                 onClick={() => setMenuOpen(false)}

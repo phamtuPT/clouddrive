@@ -11,7 +11,12 @@ export const errorMessagesEn: Record<ErrorCode, string> = {
   INVALID_MOVE: "Cannot move a folder into itself or its subfolder.",
   NODE_BUSY: "File is currently moving storage, please try again shortly.",
   UPLOAD_INCOMPLETE: "Upload has not finished.",
-  API_KEY_LIMIT: "You already have 5 active API keys. Please revoke one before creating another.",
+  API_KEY_LIMIT:
+    "This project already has 5 active API keys. Please revoke one before creating another.",
+  PROJECT_LIMIT:
+    "You already have 5 projects. Delete one you no longer use before creating another.",
+  PROJECT_NOT_EMPTY:
+    "This project still has files. Delete all files (including trash) before deleting the project.",
   SHARE_EXPIRED: "This link has expired.",
   SHARE_EXHAUSTED: "This link has reached its download limit.",
   SHARE_REVOKED: "This link has been revoked or the file has been deleted.",
