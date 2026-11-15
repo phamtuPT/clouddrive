@@ -15,12 +15,11 @@ import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const fromPlatform = createRequire(path.join(root, "services/platform/package.json"));
-const {
-  CognitoIdentityProviderClient,
-  AdminCreateUserCommand,
-  AdminSetUserPasswordCommand,
-  InitiateAuthCommand,
-} = fromPlatform("@aws-sdk/client-cognito-identity-provider");
+const fromWeb = createRequire(path.join(root, "apps/web/package.json"));
+const { CognitoIdentityProviderClient, AdminCreateUserCommand, AdminSetUserPasswordCommand } =
+  fromPlatform("@aws-sdk/client-cognito-identity-provider");
+const { Amplify } = fromWeb("aws-amplify");
+const { signIn, fetchAuthSession } = fromWeb("aws-amplify/auth");
 
 const userPoolId = process.argv[2] || process.env.COGNITO_USER_POOL_ID;
 const clientId = process.argv[3] || process.env.COGNITO_CLIENT_ID;
@@ -77,19 +76,16 @@ async function main() {
     console.error("Lỗi đặt mật khẩu:", err.message);
   }
 
-  // 3. Đăng nhập để lấy ID_TOKEN
-  const authRes = await client.send(
-    new InitiateAuthCommand({
-      AuthFlow: "USER_PASSWORD_AUTH",
-      ClientId: clientId,
-      AuthParameters: {
-        USERNAME: email,
-        PASSWORD: password,
-      },
-    }),
-  );
-
-  const idToken = authRes.AuthenticationResult?.IdToken;
+  // 3. Đăng nhập để lấy ID_TOKEN. App client chỉ bật SRP (giống web), không bật USER_PASSWORD_AUTH,
+  //    nên dùng chính Amplify Auth của web để đăng nhập SRP.
+  Amplify.configure({ Auth: { Cognito: { userPoolId, userPoolClientId: clientId } } });
+  const signInResult = await signIn({ username: email, password });
+  if (!signInResult.isSignedIn) {
+    throw new Error(
+      `Đăng nhập chưa xong, Cognito yêu cầu bước: ${signInResult.nextStep?.signInStep}`,
+    );
+  }
+  const idToken = (await fetchAuthSession()).tokens?.idToken?.toString();
   if (!idToken) {
     throw new Error("Không nhận được IdToken từ Cognito");
   }

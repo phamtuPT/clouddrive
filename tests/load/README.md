@@ -16,7 +16,8 @@ Kiểm thử tải hiệu năng bằng công cụ **k6** theo đặc tả Tuần
 node tests/load/get-token.mjs <USER_POOL_ID> <CLIENT_ID> [email] [password]
 ```
 
-Script sẽ in ra chuỗi JWT `ID_TOKEN`.
+Script đăng nhập bằng SRP (app client của Cognito chỉ bật SRP, giống web) và in ra chuỗi JWT `ID_TOKEN`
+(hết hạn sau 1 giờ). Cần thông tin đăng nhập AWS có quyền `AdminCreateUser`.
 
 ## 3. Các kịch bản kiểm thử tải (T19)
 
@@ -45,10 +46,12 @@ k6 run \
   1. Gọi `POST /v1/files/upload-url` xin cấp presigned URL.
   2. Gửi dữ liệu nhị phân 1 MB bằng `HTTP PUT` thẳng lên S3.
   3. Gọi `POST /v1/files/:id/complete` để hoàn tất và cộng quota.
-  4. Gọi `DELETE /v1/nodes/:id` để dọn dẹp không làm tràn dung lượng tài khoản test.
+  4. Gọi `DELETE /v1/nodes/:id` rồi `DELETE /v1/trash/:id` để xoá vĩnh viễn (hạn mức 1 GB tính cả thùng rác);
+     bước nào lỗi thì huỷ lượt tải dở bằng `DELETE /v1/files/:id/upload`.
 - **Tiêu chí đánh giá:**
   - Tỉ lệ lỗi (`http_req_failed`) < 1%.
-  - Thời gian phản hồi 95% số yêu cầu (`http_req_duration p95`) < 2000 ms.
+  - Thời gian phản hồi 95% số yêu cầu tới API (`http_req_duration{type:api}` p95) < 2000 ms. Bước PUT 1 MB lên S3
+    (tag `type:storage`) không tính vào ngưỡng vì phụ thuộc băng thông đường lên của máy chạy k6.
 
 ```bash
 k6 run \

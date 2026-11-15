@@ -11,8 +11,9 @@ export const options = {
   thresholds: {
     // Tỉ lệ yêu cầu thất bại phải dưới 1%
     http_req_failed: ["rate<0.01"],
-    // Thời gian phản hồi 95% số yêu cầu (p95) phải dưới 2000 mili-giây
-    http_req_duration: ["p(95)<2000"],
+    // p95 các yêu cầu tới API CloudDrive phải dưới 2000 mili-giây. Bước PUT 1 MB lên S3 không tính vào
+    // ngưỡng: thời gian của nó phụ thuộc băng thông đường lên của máy chạy k6, không phải hệ thống.
+    "http_req_duration{type:api}": ["p(95)<2000"],
   },
 };
 
@@ -42,7 +43,7 @@ export default function () {
       // Tải lên kho riêng tư S3
       visibility: "private",
     }),
-    { headers: authHeaders },
+    { headers: authHeaders, tags: { type: "api" } },
   );
 
   // Kiểm tra mã phản hồi có phải là 200 không, nếu thất bại thì dừng lượt này
@@ -56,28 +57,51 @@ export default function () {
   const uploadUrl = ticket.url;
   const uploadHeaders = ticket.headers;
 
-  // BƯỚC 2: Gửi trực tiếp 1 MB dữ liệu lên kho lưu trữ AWS S3 bằng phương thức HTTP PUT
-  const putRes = http.put(uploadUrl, payload, { headers: uploadHeaders });
+  // Header xác thực cho các lệnh không có body. Mỗi URL chứa id riêng nên gắn tag name để k6 gộp
+  // số liệu theo loại yêu cầu (tránh hàng chục nghìn chuỗi số liệu, và đọc được p95 của từng bước).
+  const auth = { Authorization: `Bearer ${__ENV.ID_TOKEN}` };
+  const abortUpload = () =>
+    http.del(`${__ENV.API_URL}/v1/files/${fileId}/upload`, null, {
+      headers: auth,
+      tags: { name: "DELETE /v1/files/{id}/upload", type: "api" },
+    });
 
-  // Kiểm tra thao tác PUT lên S3 có thành công với mã 200 không
+  // BƯỚC 2: Gửi trực tiếp 1 MB dữ liệu lên kho lưu trữ AWS S3 bằng phương thức HTTP PUT
+  const putRes = http.put(uploadUrl, payload, {
+    headers: uploadHeaders,
+    tags: { name: "PUT presigned S3", type: "storage" },
+  });
+
+  // Kiểm tra thao tác PUT lên S3 có thành công với mã 200 không; lỗi thì huỷ để trả dung lượng giữ chỗ
   if (!check(putRes, { "2. PUT lên S3 trả về mã 200": (r) => r.status === 200 })) {
+    abortUpload();
     return;
   }
 
   // BƯỚC 3: Gọi API complete để máy chủ kiểm tra kích thước thật, cộng quota và hoàn tất metadata
   const completeRes = http.post(`${__ENV.API_URL}/v1/files/${fileId}/complete`, null, {
-    headers: { Authorization: `Bearer ${__ENV.ID_TOKEN}` },
+    headers: auth,
+    tags: { name: "POST /v1/files/{id}/complete", type: "api" },
   });
 
-  // Kiểm tra bước complete thành công
-  check(completeRes, { "3. Complete trả về mã 200": (r) => r.status === 200 });
+  // Kiểm tra bước complete thành công; lỗi thì huỷ lượt tải dở
+  if (!check(completeRes, { "3. Complete trả về mã 200": (r) => r.status === 200 })) {
+    abortUpload();
+    return;
+  }
 
-  // BƯỚC 4: Dọn dẹp tệp vừa tải lên để không làm đầy hạn mức quota của tài khoản test
+  // BƯỚC 4: Dọn dẹp. Hạn mức 1 GB tính cả thùng rác, nên phải xoá vĩnh viễn chứ không chỉ đưa vào
+  // thùng rác, nếu không sau khoảng 1.000 lượt tài khoản test sẽ đầy và mọi lượt sau báo 413.
   const completedNode = completeRes.json("data");
   if (completedNode && completedNode.id) {
-    // Gọi DELETE /nodes/:id để đưa tệp vào thùng rác
+    // DELETE /nodes/:id đưa tệp vào thùng rác, DELETE /trash/:id xoá vĩnh viễn
     http.del(`${__ENV.API_URL}/v1/nodes/${completedNode.id}`, null, {
-      headers: { Authorization: `Bearer ${__ENV.ID_TOKEN}` },
+      headers: auth,
+      tags: { name: "DELETE /v1/nodes/{id}", type: "api" },
+    });
+    http.del(`${__ENV.API_URL}/v1/trash/${completedNode.id}`, null, {
+      headers: auth,
+      tags: { name: "DELETE /v1/trash/{id}", type: "api" },
     });
   }
 
