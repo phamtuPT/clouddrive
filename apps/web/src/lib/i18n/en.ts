@@ -96,9 +96,9 @@ export const en: Translations = {
     privateTitle: "Private",
     publicTitle: "Public",
     privateDesc:
-      "Only you can see them. Share with expiring, password-protected links. Best for documents.",
+      "Only you can see them. Share with expiring, password-protected links.",
     publicDesc:
-      "Anyone with the link can view. Links never expire and load fast. Best for images on blogs and sites.",
+      "Anyone with the link can view. Links never expire and load fast.",
     startUpload: "Start upload",
     uploading: "Uploading...",
     completed: "Upload completed",
