@@ -1,6 +1,6 @@
 {
   "name": "clouddrive-sdk",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "SDK JavaScript cho CloudDrive — lưu trữ và chia sẻ tệp qua REST API",
   "license": "MIT",
   "author": "CloudDrive contributors",
