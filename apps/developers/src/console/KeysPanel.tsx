@@ -48,28 +48,40 @@ export function KeysTable({
         <thead className="table-head">
           <tr>
             <th className="px-5 py-2.5">{lang === "vi" ? "Tên khoá" : "Key name"}</th>
-            <th className="px-5 py-2.5">{lang === "vi" ? "Tiền tố" : "Prefix"}</th>
-            <th className="px-5 py-2.5">{lang === "vi" ? "Ngày tạo" : "Created"}</th>
+            <th className="hidden px-5 py-2.5 sm:table-cell">
+              {lang === "vi" ? "Tiền tố" : "Prefix"}
+            </th>
+            <th className="hidden px-5 py-2.5 md:table-cell">
+              {lang === "vi" ? "Ngày tạo" : "Created"}
+            </th>
             <th className="px-5 py-2.5 text-right">{t("common.actions")}</th>
           </tr>
         </thead>
         <tbody className="divide-y divide-line">
           {sorted.map((k) => (
             <tr key={k.id} className={k.revokedAt ? "text-ink-3 opacity-60" : "hover:bg-muted/50"}>
-              <td className="px-5 py-3 font-medium text-ink">
+              <td className="w-full max-w-0 px-5 py-3 font-medium text-ink sm:w-auto sm:max-w-none">
                 <span className="flex items-center gap-2">
-                  <Icon name="key" className="text-ink-3" />
-                  {k.name}
+                  <Icon name="key" className="shrink-0 text-ink-3" />
+                  <span className="min-w-0">
+                    <span className="block truncate">{k.name}</span>
+                    <span className="block truncate font-mono text-[11px] font-normal text-ink-3 sm:hidden">
+                      {k.prefix}•••• · {formatDate(k.createdAt)}
+                    </span>
+                  </span>
                 </span>
               </td>
-              <td className="px-5 py-3 font-mono text-xs text-ink-2">{k.prefix}••••••••</td>
-              <td className="px-5 py-3 whitespace-nowrap text-ink-2 tabular-nums">
+              <td className="hidden px-5 py-3 font-mono text-xs text-ink-2 sm:table-cell">
+                {k.prefix}••••••••
+              </td>
+              <td className="hidden px-5 py-3 whitespace-nowrap text-ink-2 tabular-nums md:table-cell">
                 {formatDate(k.createdAt)}
               </td>
               <td className="px-5 py-3 text-right">
                 {k.revokedAt ? (
-                  <span className="badge">
-                    <Icon name="ban" size={11} /> {t("developer.revoked")} {formatDate(k.revokedAt)}
+                  <span className="badge" title={formatDate(k.revokedAt)}>
+                    <Icon name="ban" size={11} /> {t("developer.revoked")}
+                    <span className="hidden sm:inline">{formatDate(k.revokedAt)}</span>
                   </span>
                 ) : (
                   <button
@@ -89,8 +101,11 @@ export function KeysTable({
                       if (ok) revoke.mutate(k.id);
                     }}
                     className="btn btn-danger btn-sm"
+                    aria-label={t("developer.revokeBtn")}
+                    title={t("developer.revokeBtn")}
                   >
-                    {t("developer.revokeBtn")}
+                    <Icon name="ban" size={14} />
+                    <span className="hidden sm:inline">{t("developer.revokeBtn")}</span>
                   </button>
                 )}
               </td>

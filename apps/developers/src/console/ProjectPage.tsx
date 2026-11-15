@@ -262,13 +262,17 @@ export function ProjectPage({ onToast }: { onToast: (message: string) => void })
             role="tab"
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
-            className={`-mb-px flex items-center gap-1.5 border-b-2 px-3 py-2 text-sm whitespace-nowrap transition ${
+            className={`-mb-px flex items-center gap-1.5 border-b-2 px-2.5 py-2 text-sm whitespace-nowrap transition sm:px-3 ${
               tab === t.id
                 ? "border-ink font-medium text-ink"
                 : "border-transparent text-ink-2 hover:text-ink"
             }`}
           >
-            <Icon name={t.icon} size={14} /> {vi ? t.vi : t.en}
+            {/* Điện thoại: bỏ icon để 4 tab vừa một dòng */}
+            <span className="hidden sm:inline-flex">
+              <Icon name={t.icon} size={14} />
+            </span>
+            {vi ? t.vi : t.en}
           </button>
         ))}
       </nav>

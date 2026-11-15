@@ -8,13 +8,13 @@ import { useTheme } from "../lib/theme";
 /** Logo đơn sắc như web, kèm nhãn Developers */
 export function Logo() {
   return (
-    <Link to="/" className="flex items-center gap-2.5">
+    <Link to="/" className="flex min-w-0 shrink-0 items-center gap-2.5">
       <span className="flex h-8 w-8 items-center justify-center bg-ink text-inverse">
         <Icon name="cloud" size={16} strokeWidth={2} />
       </span>
       <span className="font-display text-base font-extrabold tracking-tight text-ink">
         CloudDrive<span className="text-ink-3">.</span>
-        <span className="ml-1.5 font-mono text-[11px] font-medium tracking-wider text-ink-3 uppercase">
+        <span className="ml-1.5 hidden font-mono text-[11px] font-medium tracking-wider text-ink-3 uppercase sm:inline">
           developers
         </span>
       </span>
@@ -41,6 +41,41 @@ function Header() {
   const link = ({ isActive }: { isActive: boolean }) =>
     `px-3 py-2 text-sm font-medium transition ${isActive ? "text-ink" : "text-ink-2 hover:text-ink"}`;
 
+  const themeLabel =
+    theme === "dark" ? (lang === "vi" ? "Sáng" : "Light") : lang === "vi" ? "Tối" : "Dark";
+  const themeButton = (
+    <button
+      type="button"
+      onClick={toggleTheme}
+      className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
+      title={
+        theme === "dark"
+          ? lang === "vi"
+            ? "Chuyển sang nền sáng"
+            : "Switch to light theme"
+          : lang === "vi"
+            ? "Chuyển sang nền tối"
+            : "Switch to dark theme"
+      }
+      aria-label="Toggle theme"
+    >
+      <Icon name={theme === "dark" ? "sun" : "moon"} size={13} />
+      <span>{themeLabel}</span>
+    </button>
+  );
+  const langButton = (
+    <button
+      type="button"
+      onClick={toggleLang}
+      className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
+      title={lang === "vi" ? "Chuyển sang English" : "Chuyển sang Tiếng Việt"}
+      aria-label="Toggle language"
+    >
+      <Icon name="globe" size={13} />
+      <span>{lang === "vi" ? "EN" : "VI"}</span>
+    </button>
+  );
+
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
       <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
@@ -53,44 +88,20 @@ function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
-            title={
-              theme === "dark"
-                ? lang === "vi"
-                  ? "Chuyển sang nền sáng"
-                  : "Switch to light theme"
-                : lang === "vi"
-                  ? "Chuyển sang nền tối"
-                  : "Switch to dark theme"
-            }
-            aria-label="Toggle theme"
+          {/* Điện thoại: đổi giao diện, ngôn ngữ nằm trong menu ☰ để header không tràn ngang */}
+          <span className="hidden items-center gap-2 sm:flex">
+            {themeButton}
+            {langButton}
+          </span>
+          <Link
+            to={CONSOLE_URL}
+            className="btn btn-primary btn-sm"
+            aria-label={lang === "vi" ? "Lấy API key" : "Get API key"}
           >
-            <Icon name={theme === "dark" ? "sun" : "moon"} size={13} />
+            <Icon name="key" size={14} />
             <span className="hidden sm:inline">
-              {theme === "dark"
-                ? lang === "vi"
-                  ? "Sáng"
-                  : "Light"
-                : lang === "vi"
-                  ? "Tối"
-                  : "Dark"}
+              {lang === "vi" ? "Lấy API key" : "Get API key"}
             </span>
-          </button>
-          <button
-            type="button"
-            onClick={toggleLang}
-            className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
-            title={lang === "vi" ? "Chuyển sang English" : "Chuyển sang Tiếng Việt"}
-            aria-label="Toggle language"
-          >
-            <Icon name="globe" size={13} />
-            <span>{lang === "vi" ? "EN" : "VI"}</span>
-          </button>
-          <Link to={CONSOLE_URL} className="btn btn-primary btn-sm">
-            <Icon name="key" size={14} /> {lang === "vi" ? "Lấy API key" : "Get API key"}
           </Link>
           <button
             className="icon-btn md:hidden"
@@ -109,6 +120,13 @@ function Header() {
               {n.label}
             </NavLink>
           ))}
+          <NavLink to={CONSOLE_URL} className={link}>
+            Developer Console
+          </NavLink>
+          <span className="flex gap-2 px-3 pt-2 pb-1 sm:hidden">
+            {themeButton}
+            {langButton}
+          </span>
         </nav>
       )}
     </header>
