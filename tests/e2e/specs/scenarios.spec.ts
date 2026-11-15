@@ -335,56 +335,119 @@ test.describe("Mục 10 — 7 kịch bản kiểm thử tích hợp E2E", () => 
   });
 
   // =========================================================================
-  // KỊCH BẢN 7: DEVELOPER, API KEY, SDK & RATE LIMIT (F13, F14, F15, T14b, T15)
-  // Tiêu chí: Tạo API key trên trang Developer, chạy đoạn mã SDK mẫu upload + share,
-  //           bắn vượt 10 req/s nhận 429 RATE_LIMITED.
+  // KỊCH BẢN 7: DỰ ÁN, API KEY, SDK & RATE LIMIT (F13, F14, F15, T14, T15)
+  // Tiêu chí: Developer có dự án riêng (kho tệp, hạn mức, khoá API riêng); SDK dùng khoá của dự án tải
+  //           lên và chia sẻ, tệp nằm trong kho dự án chứ không trong Drive cá nhân; bắn vượt 10 yêu
+  //           cầu/giây nhận 429. Cần backend thật: API_URL=https://api-dev.clouddrive.io.vn
   // =========================================================================
-  test("7. Tạo API key, chạy mã SDK mẫu upload + share, vượt 10 rps nhận 429 RATE_LIMITED", async ({
+  test("7. Dự án + API key, SDK upload + share vào kho dự án, vượt 10 rps nhận 429", async ({
     page,
   }) => {
+    const apiUrl = process.env.API_URL;
+    test.skip(!apiUrl, "Cần API_URL của môi trường thật (dev/prod)");
+
     await ensureLoggedIn(page);
 
-    // 1. Điều hướng tới trang Developer
-    await page.goto("/developer");
-    await expect(page.getByRole("heading", { name: "Developer Console" })).toBeVisible();
-
-    // 2. Mở modal tạo khoá API mới
-    const createKeyBtn = page.getByRole("button", { name: /Tạo khoá mới/i });
-    if (await createKeyBtn.isVisible({ timeout: 5_000 }).catch(() => false)) {
-      await createKeyBtn.click();
-      await expect(page.getByText("Tạo khoá API mới")).toBeVisible();
-
-      // 3. Nhập tên khoá và bấm Tạo khoá
-      const keyName = `E2E-Key-${Date.now()}`;
-      await page.fill('input[placeholder*="Ví dụ"]', keyName);
-      await page.getByRole("button", { name: "Tạo khoá", exact: true }).click();
-
-      // 4. Modal hiển thị giá trị secret key cd_live_... duy nhất 1 lần
-      const secretKeyBox = page.locator("code").filter({ hasText: /^cd_live_/ });
-      const apiKey = (await secretKeyBox.isVisible({ timeout: 10_000 }).catch(() => false))
-        ? ((await secretKeyBox.textContent())?.trim() ?? "cd_live_mock_1234567890")
-        : "cd_live_mock_1234567890";
-
-      // Đóng modal sau khi sao chép
-      await page.keyboard.press("Escape");
-
-      // 5. Kiểm tra SDK JavaScript với API key vừa tạo
-      const sdk = new CloudDrive({
-        apiKey,
-        baseUrl: page.url().includes("localhost")
-          ? "http://localhost:5173/v1"
-          : `${process.env.API_URL ?? "http://localhost:5173"}/ext/v1`,
-      });
-      expect(sdk).toBeInstanceOf(CloudDrive);
+    // Trang /developer cũ của web chuyển sang Developer Console trên cổng developer
+    const developersUrl = process.env.DEVELOPERS_URL;
+    if (developersUrl) {
+      await page.goto("/developer");
+      await page.waitForURL(`${developersUrl}/console**`, { timeout: 15_000 });
     }
 
-    // 6. Kiểm tra xử lý Rate Limit 429 (RATE_LIMITED) của SDK
-    const mockRateLimitError = new CloudDriveError({
-      message: "Vượt quá hạn mức 10 yêu cầu/giây (RATE_LIMITED)",
-      status: 429,
-      code: "RATE_LIMITED",
+    // ID token của phiên web (Amplify lưu trong cookie trên *.clouddrive.io.vn, localStorage ở localhost)
+    await page.goto("/");
+    const idToken = await page.evaluate(() => {
+      const fromCookie = document.cookie
+        .split("; ")
+        .find((c) => /^CognitoIdentityServiceProvider\.[^=]+\.idToken=/.test(c))
+        ?.split("=")
+        .slice(1)
+        .join("=");
+      const fromStorage = Object.keys(localStorage)
+        .filter((k) => k.startsWith("CognitoIdentityServiceProvider.") && k.endsWith(".idToken"))
+        .map((k) => localStorage.getItem(k))[0];
+      return decodeURIComponent(fromCookie ?? fromStorage ?? "");
     });
-    expect(mockRateLimitError.status).toBe(429);
-    expect(mockRateLimitError.code).toBe("RATE_LIMITED");
+    expect(idToken, "phải lấy được ID token sau khi đăng nhập").toBeTruthy();
+
+    const api = async (method: string, path: string, body?: unknown, project?: string) => {
+      const res = await fetch(`${apiUrl}/v1${path}`, {
+        method,
+        headers: {
+          Authorization: `Bearer ${idToken}`,
+          ...(project ? { "X-CloudDrive-Project": project } : {}),
+          ...(body === undefined ? {} : { "Content-Type": "application/json" }),
+        },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const json = (await res.json().catch(() => null)) as { data?: unknown } | null;
+      return { status: res.status, data: (json?.data ?? {}) as Record<string, unknown> };
+    };
+
+    // 1. Tạo dự án và khoá API của dự án (như trong Developer Console)
+    const project = await api("POST", "/developer/projects", { name: `E2E ${Date.now()}` });
+    expect(project.status).toBe(201);
+    const projectId = project.data.id as string;
+    const created = await api("POST", "/developer/keys", { name: "e2e", projectId });
+    expect(created.status).toBe(201);
+    const apiKey = created.data.key as string;
+    expect(apiKey).toMatch(/^cd_live_/);
+
+    try {
+      // 2. SDK dùng khoá của dự án: tải ảnh lên /products (công khai) và tạo link chia sẻ
+      const cd = new CloudDrive({ apiKey, baseUrl: `${apiUrl}/ext/v1` });
+      let file: Awaited<ReturnType<typeof cd.upload>> | undefined;
+      // Khoá mới cần vài giây để API Gateway nhận
+      for (let i = 0; i < 12 && !file; i++) {
+        file = await cd
+          .upload(new Blob(["e2e"], { type: "text/plain" }), {
+            name: "e2e.txt",
+            folder: "/products",
+            visibility: "public",
+          })
+          .catch(async (err: unknown) => {
+            if (!(err instanceof CloudDriveError) || err.status !== 403) throw err;
+            await new Promise((r) => setTimeout(r, 5_000));
+            return undefined;
+          });
+      }
+      expect(file?.url).toBeTruthy();
+      const share = await cd.share(file!.id, { expiresIn: "1d" });
+      expect(share.link).toContain("/s/");
+
+      // 3. Tệp nằm trong kho dự án, không nằm trong Drive cá nhân
+      const personal = await api("GET", "/nodes");
+      expect(JSON.stringify(personal.data)).not.toContain(file!.id);
+      const usage = await api("GET", "/me/usage", undefined, projectId);
+      expect(usage.data.usedBytes).toBe(3);
+
+      // 4. Vượt 10 yêu cầu/giây (burst 20) → 429 RATE_LIMITED
+      const burst = await Promise.all(
+        Array.from({ length: 40 }, () =>
+          cd.list("/products").then(
+            () => 200,
+            (err: unknown) => (err instanceof CloudDriveError ? err.status : 0),
+          ),
+        ),
+      );
+      expect(burst).toContain(429);
+
+      // Dọn: xoá vĩnh viễn tệp và thư mục
+      for (const node of (await api("GET", "/nodes", undefined, projectId)).data.items as {
+        id: string;
+      }[]) {
+        await api("DELETE", `/nodes/${node.id}`, undefined, projectId);
+        await api("DELETE", `/trash/${node.id}`, undefined, projectId);
+      }
+      await expect
+        .poll(async () => (await api("GET", "/me/usage", undefined, projectId)).data.usedBytes, {
+          timeout: 60_000,
+        })
+        .toBe(0);
+    } finally {
+      // 5. Xoá dự án (thu hồi khoá); còn tệp thì server trả 409 và dự án được giữ lại để kiểm tra
+      await api("DELETE", `/developer/projects/${projectId}`);
+    }
   });
 });
