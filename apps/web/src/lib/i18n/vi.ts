@@ -95,10 +95,8 @@ export const vi: Translations = {
     storageMode: "Ai được xem tệp?",
     privateTitle: "Riêng tư",
     publicTitle: "Công khai",
-    privateDesc:
-      "Chỉ bạn xem được. Muốn gửi ai thì tạo link chia sẻ có hạn, có mật khẩu.",
-    publicDesc:
-      "Ai có link cũng xem được, link không hết hạn và tải nhanh.",
+    privateDesc: "Chỉ bạn xem được. Muốn gửi ai thì tạo link chia sẻ có hạn, có mật khẩu.",
+    publicDesc: "Ai có link cũng xem được, link không hết hạn và tải nhanh.",
     startUpload: "Bắt đầu tải lên",
     uploading: "Đang tải lên...",
     completed: "Hoàn tất tải lên",

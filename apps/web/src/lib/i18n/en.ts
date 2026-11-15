@@ -95,10 +95,8 @@ export const en: Translations = {
     storageMode: "Who can see these files?",
     privateTitle: "Private",
     publicTitle: "Public",
-    privateDesc:
-      "Only you can see them. Share with expiring, password-protected links.",
-    publicDesc:
-      "Anyone with the link can view. Links never expire and load fast.",
+    privateDesc: "Only you can see them. Share with expiring, password-protected links.",
+    publicDesc: "Anyone with the link can view. Links never expire and load fast.",
     startUpload: "Start upload",
     uploading: "Uploading...",
     completed: "Upload completed",
