@@ -32,20 +32,11 @@ export async function getProject(projectId: string): Promise<ProjectItem | null>
   return item && !item.deletedAt ? item : null;
 }
 
-// Quyền sở hữu dự án hầu như không đổi; nhớ 60 giây để mỗi request kênh web không phải đọc thêm.
-const OWNER_CACHE_MS = 60_000;
-const ownerCache = new Map<string, { owner: string | null; at: number }>();
-
-/** Chủ của dự án còn hoạt động, null nếu không có hoặc đã xoá. */
+/**
+ * Chủ của dự án còn hoạt động, null nếu không có hoặc đã xoá. Không cache: dự án vừa xoá phải bị chặn
+ * ngay (nếu nhớ kết quả, kho của dự án đã xoá vẫn nhận tệp mới trong thời gian cache). Chỉ request của
+ * cổng developer có header dự án mới gọi tới đây, mỗi lần một GetItem.
+ */
 export async function getProjectOwner(projectId: string): Promise<string | null> {
-  const hit = ownerCache.get(projectId);
-  if (hit && Date.now() - hit.at < OWNER_CACHE_MS) return hit.owner;
-  const owner = (await getProject(projectId))?.ownerUserId ?? null;
-  ownerCache.set(projectId, { owner, at: Date.now() });
-  return owner;
-}
-
-/** Chỉ dùng trong unit test. */
-export function resetProjectOwnerCache() {
-  ownerCache.clear();
+  return (await getProject(projectId))?.ownerUserId ?? null;
 }

@@ -4,7 +4,6 @@ import { mockClient } from "aws-sdk-client-mock";
 import { beforeEach, describe, expect, it } from "vitest";
 import { resolveCaller } from "../src/auth";
 import { AppError } from "../src/errors";
-import { resetProjectOwnerCache } from "../src/repos/projects";
 import { apiEvent } from "../src/testing";
 
 const ddb = mockClient(DynamoDBDocumentClient);
@@ -13,7 +12,6 @@ const PROJECT = "prj_shop0000demo0001";
 beforeEach(() => {
   process.env.TABLE_NAME = "test-table";
   ddb.reset();
-  resetProjectOwnerCache();
   ddb.on(GetCommand).resolves({}); // không có bản ghi
   ddb.on(GetCommand, { Key: { PK: `PROJECT#${PROJECT}`, SK: "META" } }).resolves({
     Item: { PK: `PROJECT#${PROJECT}`, SK: "META", ownerUserId: "u1", name: "Shop" },
