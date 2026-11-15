@@ -100,7 +100,7 @@ export function UploadModal({
         </button>
       }
     >
-      {/* Lựa chọn chế độ lưu trữ: Công khai (R2) hoặc Riêng tư (S3) */}
+      {/* Ai được xem tệp: Riêng tư hoặc Công khai. Nơi lưu (S3/R2) do hệ thống tự chọn, không hiện cho người dùng */}
       <div className="mb-5">
         <span className="label">{t("upload.storageMode")}</span>
         <div className="grid gap-3 sm:grid-cols-2">
@@ -109,13 +109,13 @@ export function UploadModal({
               {
                 value: "private",
                 icon: "lock",
-                title: t("upload.privateS3"),
+                title: t("upload.privateTitle"),
                 hint: t("upload.privateDesc"),
               },
               {
                 value: "public",
                 icon: "globe",
-                title: t("upload.publicR2"),
+                title: t("upload.publicTitle"),
                 hint: t("upload.publicDesc"),
               },
             ] as const
@@ -215,6 +215,8 @@ export function UploadModal({
                       : "text-ink-3"
                   }`}
                 >
+                  {item.status === "pending" &&
+                    (lang === "vi" ? "Đang chờ tới lượt..." : "Waiting in queue...")}
                   {item.status === "uploading" &&
                     (item.resumed
                       ? lang === "vi"
@@ -238,7 +240,7 @@ export function UploadModal({
                 </div>
               </div>
               {/* Nút huỷ hoặc xoá */}
-              {item.status === "uploading" ? (
+              {item.status === "uploading" || item.status === "pending" ? (
                 <button onClick={() => cancelUpload(item.id)} className="btn btn-danger btn-sm">
                   {t("common.cancel")}
                 </button>

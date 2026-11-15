@@ -93,8 +93,8 @@ export interface Translations {
     dragDropText: string;
     chooseFile: string;
     storageMode: string;
-    privateS3: string;
-    publicR2: string;
+    privateTitle: string;
+    publicTitle: string;
     privateDesc: string;
     publicDesc: string;
     startUpload: string;

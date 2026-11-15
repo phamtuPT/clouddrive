@@ -1,5 +1,5 @@
-// Import hook useState và useCallback từ thư viện React
-import { useState, useCallback } from "react";
+// Import hook useState, useCallback và useRef từ thư viện React
+import { useState, useCallback, useRef } from "react";
 // Import hàm upload lõi và các kiểu từ thư viện clouddrive-sdk/upload
 import {
   uploadFile,
@@ -34,6 +34,13 @@ export type UploadItem = {
 
 // Khoá lưu trữ danh sách tệp tải dở vào bộ nhớ trình duyệt localStorage
 const STORAGE_KEY = "clouddrive_pending_uploads";
+
+/**
+ * Số tệp tải lên cùng lúc. Chọn nhiều tệp hơn thì các tệp còn lại chờ ở trạng thái "pending":
+ * mỗi lượt tải đều ghi vào bộ đếm dung lượng của tài khoản, chạy hàng chục lượt song song chỉ làm
+ * các request tranh nhau (và chia nhỏ băng thông) chứ không nhanh hơn.
+ */
+export const MAX_PARALLEL_UPLOADS = 3;
 
 /**
  * Tải tiếp (F4): chỉ upload multipart (> 100 MB) tải tiếp được. fileId được lưu theo "dấu vân tay" của tệp
@@ -76,6 +83,37 @@ function writeSaved(update: (saved: Record<string, SavedUpload>) => void) {
 export function useUpload() {
   // Trạng thái danh sách các tệp đang hoặc đã đưa vào hàng đợi tải lên
   const [items, setItems] = useState<UploadItem[]>([]);
+
+  // Hàng đợi: số lượt đang tải và các lượt đang chờ chỗ trống
+  const activeCount = useRef(0);
+  const waiting = useRef<Array<() => void>>([]);
+
+  /** Chờ tới lượt; trả false nếu người dùng huỷ khi còn đang chờ. */
+  const acquireSlot = useCallback((signal: AbortSignal): Promise<boolean> => {
+    if (signal.aborted) return Promise.resolve(false);
+    if (activeCount.current < MAX_PARALLEL_UPLOADS) {
+      activeCount.current += 1;
+      return Promise.resolve(true);
+    }
+    return new Promise((resolve) => {
+      const take = () => {
+        signal.removeEventListener("abort", onAbort);
+        activeCount.current += 1;
+        resolve(true);
+      };
+      const onAbort = () => {
+        waiting.current = waiting.current.filter((w) => w !== take);
+        resolve(false);
+      };
+      waiting.current.push(take);
+      signal.addEventListener("abort", onAbort, { once: true });
+    });
+  }, []);
+
+  const releaseSlot = useCallback(() => {
+    activeCount.current -= 1;
+    waiting.current.shift()?.();
+  }, []);
 
   // Hàm tạo đối tượng transport kết nối với API backend qua mã JWT của người dùng
   const createWebTransport = useCallback((): UploadTransport<Node> => {
@@ -136,7 +174,7 @@ export function useUpload() {
         name: file.name,
         size: file.size,
         progress: 0,
-        status: "uploading",
+        status: "pending",
         abortController,
         remoteFileId: savedId,
         resumed: Boolean(savedId),
@@ -168,6 +206,13 @@ export function useUpload() {
           // Cập nhật phần trăm tiến độ lên màn hình
           onProgress: (progress: UploadProgress) => patch({ progress: progress.percent }),
         });
+
+      // Chờ tới lượt (tối đa MAX_PARALLEL_UPLOADS tệp tải cùng lúc)
+      if (!(await acquireSlot(abortController.signal))) {
+        patch({ status: "cancelled", errorMessage: "Đã huỷ tải lên" });
+        return;
+      }
+      patch({ status: "uploading" });
 
       try {
         let completedNode: Node;
@@ -211,9 +256,11 @@ export function useUpload() {
           status: isCancelled ? "cancelled" : "error",
           errorMessage: isCancelled ? "Đã huỷ tải lên" : (err as Error)?.message || "Lỗi tải lên",
         });
+      } finally {
+        releaseSlot();
       }
     },
-    [createWebTransport],
+    [createWebTransport, acquireSlot, releaseSlot],
   );
 
   // Thử lại một lượt tải lỗi (vd. mất mạng): tệp multipart sẽ tải tiếp phần còn thiếu
@@ -238,7 +285,7 @@ export function useUpload() {
     setItems((prev) => {
       // Tìm mục cần huỷ
       const target = prev.find((it) => it.id === queueId);
-      if (target && target.status === "uploading") {
+      if (target && (target.status === "uploading" || target.status === "pending")) {
         // Kích hoạt tín hiệu huỷ
         target.abortController.abort();
       }

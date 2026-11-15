@@ -322,15 +322,15 @@ export function LoginPage() {
               : "Cloud storage for developers and teams."}
             <span className="mt-1 block text-sm text-ink-3">
               {lang === "vi"
-                ? "Serverless trên AWS, tệp công khai qua Cloudflare R2, kèm REST API & SDK."
-                : "Serverless on AWS, public files via Cloudflare R2, with REST API & SDK."}
+                ? "Tài liệu riêng tư được mã hoá, ảnh công khai tải nhanh ở mọi nơi, kèm REST API & SDK."
+                : "Private files encrypted at rest, public images that load fast anywhere, plus REST API & SDK."}
             </span>
           </p>
           <div className="dotted-rule mt-8 max-w-md" />
           <ul className="mt-6 grid max-w-md grid-cols-2 gap-2 text-sm text-ink-2">
             {[
-              ["lock", lang === "vi" ? "Riêng tư · S3" : "Private · S3"],
-              ["globe", lang === "vi" ? "Công khai · R2" : "Public · R2"],
+              ["lock", lang === "vi" ? "Riêng tư · mã hoá" : "Private · encrypted"],
+              ["globe", lang === "vi" ? "Công khai · tải nhanh" : "Public · fast links"],
               ["link", lang === "vi" ? "Link có thời hạn" : "Expiring links"],
               ["code", "REST API & SDK"],
             ].map(([icon, text]) => (

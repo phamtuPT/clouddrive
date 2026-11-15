@@ -19,6 +19,7 @@ import { MoveModal } from "./MoveModal";
 import { InfoModal } from "./InfoModal";
 import { Icon } from "../../components/Icon";
 import { FileTypeArt, FileTypeIcon } from "../../components/FileTypeArt";
+import { DocThumbnail, canDocThumbnail } from "./DocThumbnail";
 import { ContextMenu, type MenuItem } from "../../components/ContextMenu";
 import { EmptyState, StatusLine, Toast, useDialog } from "../../components/ui";
 import { useI18n } from "../../lib/i18n";
@@ -70,12 +71,15 @@ function Thumbnail({
   className: string;
 }) {
   const [failed, setFailed] = useState(false);
-  if (!node.thumbnailUrl || failed)
-    return iconSize > 24 ? (
-      <FileTypeArt node={node} />
+  if (!node.thumbnailUrl || failed) {
+    if (iconSize <= 24) return <FileTypeIcon node={node} size={iconSize} />;
+    // Thẻ lớn ở chế độ lưới: PDF, Word, Excel, PowerPoint có ảnh trang đầu dựng trên trình duyệt
+    return canDocThumbnail(node) ? (
+      <DocThumbnail node={node} fallback={<FileTypeArt node={node} />} />
     ) : (
-      <FileTypeIcon node={node} size={iconSize} />
+      <FileTypeArt node={node} />
     );
+  }
   return (
     <img
       src={node.thumbnailUrl}

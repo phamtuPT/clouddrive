@@ -234,23 +234,27 @@ export function TrashPage() {
 
                   {/* Các nút Khôi phục và Xoá vĩnh viễn */}
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <div className="flex items-center justify-end gap-1.5">
-                      {/* Nút Khôi phục */}
+                    <div className="flex items-center justify-end gap-1">
+                      {/* Nút Khôi phục (chỉ icon, tên hiện khi rê chuột) */}
                       <button
                         onClick={() => handleRestore(item.id, item.name)}
                         disabled={restoreMutation.isPending || purgeMutation.isPending}
-                        className="btn btn-secondary btn-sm"
+                        className="icon-btn"
+                        title={t("common.restore")}
+                        aria-label={`${t("common.restore")} ${item.name}`}
                       >
-                        <Icon name="restore" size={14} /> {t("common.restore")}
+                        <Icon name="restore" size={16} />
                       </button>
 
                       {/* Nút Xoá vĩnh viễn */}
                       <button
                         onClick={() => handlePurge(item)}
                         disabled={restoreMutation.isPending || purgeMutation.isPending}
-                        className="btn btn-danger btn-sm"
+                        className="icon-btn"
+                        title={t("common.permanentDelete")}
+                        aria-label={`${t("common.permanentDelete")} ${item.name}`}
                       >
-                        <Icon name="trash" size={14} /> {t("common.permanentDelete")}
+                        <Icon name="trash" size={16} />
                       </button>
                     </div>
                   </td>

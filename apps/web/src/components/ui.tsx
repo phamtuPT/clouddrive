@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Icon, type IconName } from "./Icon";
 import { useI18n } from "../lib/i18n";
 
@@ -292,7 +293,9 @@ export function Modal({
 
   const width = { sm: "max-w-sm", md: "max-w-md", lg: "max-w-2xl", xl: "max-w-4xl" }[size];
 
-  return (
+  // Render thẳng vào <body>: nếu Modal nằm trong phần tử có backdrop-filter/transform (vd. header dùng
+  // backdrop-blur), "fixed inset-0" sẽ chỉ phủ phần tử đó và hộp thoại bị cắt mất phần trên.
+  return createPortal(
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]">
       <div
         role="dialog"
@@ -315,7 +318,8 @@ export function Modal({
           </div>
         )}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
 

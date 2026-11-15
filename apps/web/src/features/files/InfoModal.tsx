@@ -35,8 +35,8 @@ export function InfoModal({ node, onClose }: { node: Node; onClose: () => void }
                 ? "Đang chuyển kho…"
                 : "Moving storage…"
               : node.visibility === "public"
-                ? t("upload.publicR2")
-                : t("upload.privateS3"),
+                ? t("upload.publicTitle")
+                : t("upload.privateTitle"),
           ],
         ] as [string, ReactNode][])
       : []),
