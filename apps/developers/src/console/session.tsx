@@ -1,16 +1,12 @@
 // Đăng nhập Developer Console bằng tài khoản CloudDrive (Hosted UI của Cognito, cùng user pool với web).
 import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { Hub } from "aws-amplify/utils";
 import { Icon } from "@web/components/Icon";
 import { useI18n } from "@web/lib/i18n";
-import {
-  authConfigured,
-  currentEmail,
-  getIdToken,
-  signIn,
-  signInWithGoogle,
-  signOut,
-} from "../auth";
+import { setAccount } from "../account";
+import { api, unwrap } from "../api";
+import { authConfigured, currentEmail, getIdToken, signIn, signInWithGoogle } from "../auth";
 import { config } from "../config";
 import { useI18n as usePortalI18n } from "../lib/i18n";
 
@@ -86,6 +82,7 @@ export function RequireSignIn({ children }: { children: (email: string | null) =
       if (!active) return;
       setState(token ? "in" : "out");
       if (token) setEmail(await currentEmail());
+      else setAccount(null);
     };
     const stop = Hub.listen("auth", ({ payload }) => {
       if (payload.event === "signInWithRedirect" || payload.event === "signedIn") void check();
@@ -93,7 +90,10 @@ export function RequireSignIn({ children }: { children: (email: string | null) =
         setError((payload.data?.error as Error | undefined)?.message ?? null);
         setState("out");
       }
-      if (payload.event === "signedOut") setState("out");
+      if (payload.event === "signedOut") {
+        setAccount(null);
+        setState("out");
+      }
     });
     const params = new URLSearchParams(window.location.search);
     const isCallback = params.has("code") || params.has("error");
@@ -128,20 +128,15 @@ export function RequireSignIn({ children }: { children: (email: string | null) =
   return <>{children(email)}</>;
 }
 
-/** Dòng tài khoản ở đầu console: email và nút đăng xuất */
-export function AccountBar({ email }: { email: string | null }) {
-  const { lang } = usePortalI18n();
-  return (
-    <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b border-line pb-3 text-sm text-ink-2">
-      <span className="font-mono text-xs tracking-wider text-ink-3 uppercase">
-        Developer Console
-      </span>
-      <span className="flex min-w-0 items-center gap-3">
-        <span className="truncate">{email}</span>
-        <button type="button" onClick={() => void signOut()} className="btn btn-secondary btn-sm">
-          <Icon name="logout" size={14} /> {lang === "vi" ? "Đăng xuất" : "Sign out"}
-        </button>
-      </span>
-    </div>
-  );
+/** Đưa hồ sơ (tên, ảnh đại diện) lên thanh trên của cổng sau khi đăng nhập */
+export function AccountSync({ email }: { email: string | null }) {
+  const { data } = useQuery({ queryKey: ["profile"], queryFn: () => unwrap(api.GET("/me")) });
+  useEffect(() => {
+    setAccount({
+      email: data?.email ?? email,
+      displayName: data?.displayName || email?.split("@")[0] || "CloudDrive",
+      avatarUrl: data?.avatarUrl ?? null,
+    });
+  }, [data, email]);
+  return null;
 }

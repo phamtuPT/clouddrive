@@ -2,6 +2,7 @@ import { Link } from "react-router";
 import operations from "virtual:ext-api";
 import { Icon, type IconName } from "@web/components/Icon";
 import { CodeWindow } from "@web/components/ui";
+import { useAccount } from "../account";
 import { CONSOLE_URL } from "../config";
 import { LIST_RESPONSE, LIST_SNIPPETS } from "../components/snippets";
 import { TAGS } from "./Reference";
@@ -16,6 +17,7 @@ const GROUP_ICONS: Record<string, IconName> = {
 
 export function HomePage() {
   const { lang } = useI18n();
+  const account = useAccount();
   const groups = Object.entries(
     operations.reduce<Record<string, typeof operations>>((acc, op) => {
       (acc[op.tag] ??= []).push(op);
@@ -97,9 +99,10 @@ export function HomePage() {
                 : "One API key to upload files, manage folders, and create expiring, password-protected share links. Public files served via CDN, private files encrypted at rest."}
             </p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <a href={CONSOLE_URL} className="btn btn-primary">
-                <Icon name="key" size={16} /> {lang === "vi" ? "Lấy API key" : "Get API key"}
-              </a>
+              <Link to={CONSOLE_URL} className="btn btn-primary">
+                <Icon name="key" size={16} />{" "}
+                {account ? "Developer Console" : lang === "vi" ? "Lấy API key" : "Get API key"}
+              </Link>
               <Link to="/docs" className="btn btn-secondary">
                 <Icon name="book" size={16} /> {lang === "vi" ? "Đọc tài liệu" : "Read docs"}
               </Link>

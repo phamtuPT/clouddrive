@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { Node } from "@clouddrive/contracts";
 import { formatBytes, formatDate } from "../../lib/format";
 import { api, unwrap } from "../../api/client";
@@ -64,7 +64,23 @@ export type PreviewModalProps = {
   onNavigate?: (node: Node) => void;
   onDownload: (node: Node) => void;
   onClose: () => void;
+  /** Link xem trực tiếp; mặc định lấy từ Drive cá nhân (Developer Console truyền link của kho dự án) */
+  getUrl?: (node: Node) => Promise<string>;
 };
+
+/** Công khai: link R2; riêng tư: presigned 5 phút không ép tải về */
+async function driveViewUrl(node: Node): Promise<string> {
+  return (
+    node.publicUrl ??
+    (
+      await unwrap(
+        api.GET("/files/{id}/download-url", {
+          params: { path: { id: node.id }, query: { inline: true } },
+        }),
+      )
+    ).url
+  );
+}
 
 /**
  * Trình xem tệp (Tính năng F5 - T07): ảnh, PDF, video, âm thanh, văn bản / mã nguồn, Word (.docx),
@@ -77,8 +93,14 @@ export function PreviewModal({
   onNavigate,
   onDownload,
   onClose,
+  getUrl,
 }: PreviewModalProps) {
   const { t, lang } = useI18n();
+  // Giữ hàm lấy link trong ref để hàm mới tạo ở mỗi lần render không làm tải lại bản xem trước
+  const getUrlRef = useRef(getUrl ?? driveViewUrl);
+  useEffect(() => {
+    getUrlRef.current = getUrl ?? driveViewUrl;
+  });
   const [fileUrl, setFileUrl] = useState<string | null>(null);
   const [text, setText] = useState<string | null>(null);
   // Word / bảng tính: tải trọn tệp rồi dựng trên trình duyệt
@@ -97,7 +119,7 @@ export function PreviewModal({
   const prev = index > 0 ? siblings[index - 1] : undefined;
   const next = index >= 0 && index < siblings.length - 1 ? siblings[index + 1] : undefined;
 
-  // Lấy link xem trực tiếp (công khai: link R2; riêng tư: presigned 5 phút không ép tải về)
+  // Lấy link xem trực tiếp
   useEffect(() => {
     setFileUrl(null);
     setText(null);
@@ -109,15 +131,7 @@ export function PreviewModal({
     setIsLoading(true);
     (async () => {
       try {
-        const url =
-          node.publicUrl ??
-          (
-            await unwrap(
-              api.GET("/files/{id}/download-url", {
-                params: { path: { id: node.id }, query: { inline: true } },
-              }),
-            )
-          ).url;
+        const url = await getUrlRef.current(node);
         if (cancelled) return;
         if (kind === "text" || kind === "docx" || kind === "sheet") {
           const res = await fetch(url);
@@ -171,15 +185,7 @@ export function PreviewModal({
   // Mở bằng Microsoft Office Online: xin link 5 phút rồi nhúng trình xem của Microsoft
   const openInOffice = async () => {
     try {
-      const url =
-        node.publicUrl ??
-        (
-          await unwrap(
-            api.GET("/files/{id}/download-url", {
-              params: { path: { id: node.id }, query: { inline: true } },
-            }),
-          )
-        ).url;
+      const url = await getUrlRef.current(node);
       setOfficeUrl(officeOnlineUrl(url));
     } catch (err) {
       setErrorMsg(

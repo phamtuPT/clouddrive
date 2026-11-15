@@ -1,9 +1,112 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { Icon } from "@web/components/Icon";
+import { initials, signOutEverywhere, useAccount, type PortalAccount } from "../account";
 import { CONSOLE_URL, config } from "../config";
 import { useI18n } from "../lib/i18n";
 import { useTheme } from "../lib/theme";
+
+function Avatar({ account, size }: { account: PortalAccount; size: number }) {
+  const [failed, setFailed] = useState(false);
+  return (
+    <span
+      className="flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-ink text-inverse"
+      style={{ width: size, height: size }}
+    >
+      {account.avatarUrl && !failed ? (
+        <img
+          src={account.avatarUrl}
+          alt=""
+          onError={() => setFailed(true)}
+          className="h-full w-full object-cover"
+        />
+      ) : (
+        <span className="text-[10px] font-semibold tracking-wider">
+          {initials(account.displayName)}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/** Đã đăng nhập: avatar + tên ở góc phải như web, bấm mở menu (Console, mở CloudDrive, đăng xuất) */
+function AccountMenu({ account }: { account: PortalAccount }) {
+  const { lang } = useI18n();
+  const vi = lang === "vi";
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLDivElement>(null);
+  const location = useLocation();
+  useEffect(() => setOpen(false), [location.pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onDown = (e: MouseEvent) => {
+      if (ref.current && !ref.current.contains(e.target as Node)) setOpen(false);
+    };
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [open]);
+
+  const item =
+    "flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-muted hover:text-ink";
+  return (
+    <div className="relative" ref={ref}>
+      <button
+        type="button"
+        onClick={() => setOpen((v) => !v)}
+        className={`flex h-8 cursor-pointer items-center gap-2 border py-1 pr-2 pl-1 transition select-none ${
+          open ? "border-ink bg-muted" : "border-line-strong bg-surface hover:border-ink"
+        }`}
+        aria-label={vi ? "Tài khoản" : "Account"}
+        aria-expanded={open}
+      >
+        <Avatar account={account} size={24} />
+        <span className="hidden max-w-32 truncate text-sm font-medium text-ink sm:block">
+          {account.displayName}
+        </span>
+        <Icon
+          name="chevronRight"
+          size={13}
+          className={`text-ink-3 transition-transform ${open ? "-rotate-90" : "rotate-90"}`}
+        />
+      </button>
+      {open && (
+        <div className="absolute top-full right-0 z-50 mt-2 w-64 border border-line bg-surface shadow-xl">
+          <div className="flex items-center gap-3 border-b border-line p-3">
+            <Avatar account={account} size={40} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-semibold text-ink">{account.displayName}</p>
+              <p className="truncate text-xs text-ink-3">{account.email ?? ""}</p>
+            </div>
+          </div>
+          <div className="p-1">
+            <Link to={CONSOLE_URL} className={item}>
+              <Icon name="key" size={14} /> Developer Console
+            </Link>
+            <a href={config.appUrl} target="_blank" rel="noopener" className={item}>
+              <Icon name="cloud" size={14} /> {vi ? "Mở CloudDrive" : "Open CloudDrive"}
+              <Icon name="externalLink" size={12} className="ml-auto text-ink-3" />
+            </a>
+            <button
+              type="button"
+              onClick={() => {
+                setOpen(false);
+                void signOutEverywhere();
+              }}
+              className="flex w-full cursor-pointer items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-ink hover:text-inverse"
+            >
+              <Icon name="logout" size={14} /> {vi ? "Đăng xuất" : "Sign out"}
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** Logo đơn sắc như web, kèm nhãn Developers */
 export function Logo() {
@@ -27,6 +130,7 @@ export function Logo() {
 function Header() {
   const { lang, toggleLang } = useI18n();
   const { theme, toggleTheme } = useTheme();
+  const account = useAccount();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
@@ -93,16 +197,20 @@ function Header() {
             {themeButton}
             {langButton}
           </span>
-          <Link
-            to={CONSOLE_URL}
-            className="btn btn-primary btn-sm"
-            aria-label={lang === "vi" ? "Lấy API key" : "Get API key"}
-          >
-            <Icon name="key" size={14} />
-            <span className="hidden sm:inline">
-              {lang === "vi" ? "Lấy API key" : "Get API key"}
-            </span>
-          </Link>
+          {account ? (
+            <AccountMenu account={account} />
+          ) : (
+            <Link
+              to={CONSOLE_URL}
+              className="btn btn-primary btn-sm"
+              aria-label={lang === "vi" ? "Lấy API key" : "Get API key"}
+            >
+              <Icon name="key" size={14} />
+              <span className="hidden sm:inline">
+                {lang === "vi" ? "Lấy API key" : "Get API key"}
+              </span>
+            </Link>
+          )}
           <button
             className="icon-btn md:hidden"
             onClick={() => setOpen((v) => !v)}

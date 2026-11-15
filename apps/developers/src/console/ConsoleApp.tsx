@@ -8,7 +8,7 @@ import { I18nProvider } from "@web/lib/i18n";
 import { configureAuth } from "../auth";
 import { ProjectPage } from "./ProjectPage";
 import { ProjectsPage } from "./ProjectsPage";
-import { AccountBar, RequireSignIn, SyncLanguage } from "./session";
+import { AccountSync, RequireSignIn, SyncLanguage } from "./session";
 
 // Cognito chỉ cần cho console; cấu hình ngay khi module được tải để Amplify bắt ?code=… khi quay về từ
 // Hosted UI
@@ -38,7 +38,7 @@ export function ConsoleApp() {
           <RequireSignIn>
             {(email) => (
               <>
-                <AccountBar email={email} />
+                <AccountSync email={email} />
                 <Routes>
                   <Route index element={<ProjectsPage onToast={toast.show} />} />
                   <Route path=":projectId" element={<ProjectPage onToast={toast.show} />} />

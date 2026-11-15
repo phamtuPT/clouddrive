@@ -8,6 +8,7 @@ import { uploadFile, type UploadTransport, type UploadVisibility } from "clouddr
 import { FileTypeArt } from "@web/components/FileTypeArt";
 import { Icon } from "@web/components/Icon";
 import { StatusLine, useDialog } from "@web/components/ui";
+import { PreviewModal } from "@web/features/files/PreviewModal";
 import { formatBytes, formatDate } from "@web/lib/format";
 import { useI18n } from "@web/lib/i18n";
 import { projectApi, unwrap } from "../api";
@@ -66,6 +67,7 @@ export function MediaLibrary({
   const [view, setView] = useState<"files" | "trash">("files");
   const [visibility, setVisibility] = useState<UploadVisibility>("public");
   const [uploads, setUploads] = useState<UploadRow[]>([]);
+  const [preview, setPreview] = useState<Node | null>(null);
   const parentId = path[path.length - 1]!.id;
 
   const refresh = () => {
@@ -223,6 +225,17 @@ export function MediaLibrary({
     onToast(vi ? "Đã sao chép link" : "Link copied");
   };
 
+  /** Link xem trực tiếp trong kho dự án: công khai dùng link R2, riêng tư xin URL 5 phút không ép tải về */
+  const viewUrl = async (node: Node) =>
+    node.publicUrl ??
+    (
+      await unwrap(
+        api.GET("/files/{id}/download-url", {
+          params: { path: { id: node.id }, query: { inline: true } },
+        }),
+      )
+    ).url;
+
   const download = async (node: Node) => {
     try {
       const { url } = await unwrap(
@@ -254,6 +267,14 @@ export function MediaLibrary({
   return (
     <section className="card">
       {dialog.element}
+      <PreviewModal
+        node={preview}
+        siblings={nodes.filter((n) => n.type === "file")}
+        onNavigate={setPreview}
+        onDownload={(n) => void download(n)}
+        onClose={() => setPreview(null)}
+        getUrl={viewUrl}
+      />
       {/* Thanh công cụ */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
         <div className="flex items-center gap-1 text-sm">
@@ -390,10 +411,21 @@ export function MediaLibrary({
                 <div key={node.id} className="group flex flex-col border border-line bg-surface">
                   <button
                     type="button"
-                    disabled={node.type !== "folder"}
-                    onClick={() => setPath([...path, { id: node.id, name: node.name }])}
-                    className="flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-line bg-muted/60 text-ink-3 disabled:cursor-default"
-                    title={node.type === "folder" ? (vi ? "Mở thư mục" : "Open folder") : node.name}
+                    onClick={() =>
+                      node.type === "folder"
+                        ? setPath([...path, { id: node.id, name: node.name }])
+                        : setPreview(node)
+                    }
+                    className="flex aspect-[4/3] cursor-pointer items-center justify-center overflow-hidden border-b border-line bg-muted/60 text-ink-3"
+                    title={
+                      node.type === "folder"
+                        ? vi
+                          ? "Mở thư mục"
+                          : "Open folder"
+                        : vi
+                          ? `Xem trước ${node.name}`
+                          : `Preview ${node.name}`
+                    }
                   >
                     <Thumb node={node} />
                   </button>

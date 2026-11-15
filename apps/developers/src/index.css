@@ -1,6 +1,7 @@
-/* Cùng hệ giao diện đơn sắc với web; quét thêm thư mục components của web vì portal dùng lại Icon, CodeWindow */
+/* Cùng hệ giao diện đơn sắc với web; quét thêm thư mục của web mà portal dùng lại (Icon, CodeWindow, trình xem tệp) */
 @import "../../web/src/index.css";
 @source "../../web/src/components";
+@source "../../web/src/features/files";
 
 @layer components {
   /* Quầng sáng trắng rất mờ ở nền phần mở đầu (vẫn đơn sắc) */

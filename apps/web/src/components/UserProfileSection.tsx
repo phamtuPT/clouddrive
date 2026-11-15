@@ -231,13 +231,16 @@ export function UserProfileSection({ onSignOut }: { onSignOut: () => void }) {
               >
                 <Icon name="pencil" size={14} /> {t("nav.editProfile")}
               </button>
-              {/* Cổng developer: tài liệu, tra cứu API, SDK và quản lý API key (/console) */}
+              {/* Cổng developer (tài liệu, SDK, Developer Console) mở ở tab mới để không rời Drive */}
               <a
                 href={config.developersUrl}
+                target="_blank"
+                rel="noopener"
                 onClick={() => setMenuOpen(false)}
                 className="flex w-full items-center gap-2.5 px-3 py-2 text-left text-sm text-ink-2 hover:bg-muted hover:text-ink"
               >
                 <Icon name="code" size={14} /> {t("nav.developer")}
+                <Icon name="externalLink" size={12} className="ml-auto text-ink-3" />
               </a>
               <button
                 type="button"
