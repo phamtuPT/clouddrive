@@ -288,7 +288,8 @@ export function Shell() {
       <main className="flex-1">
         <Outlet />
       </main>
-      <Footer />
+      {/* Trong Console bỏ chân trang để tập trung vào dự án */}
+      {!pathname.startsWith(CONSOLE_URL) && <Footer />}
     </div>
   );
 }
