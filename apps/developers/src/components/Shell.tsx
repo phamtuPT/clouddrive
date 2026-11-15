@@ -4,7 +4,7 @@ import { Icon } from "@web/components/Icon";
 import { initials, signOutEverywhere, useAccount, type PortalAccount } from "../account";
 import { CONSOLE_URL, config } from "../config";
 import { useI18n } from "../lib/i18n";
-import { useTheme } from "../lib/theme";
+import { SettingsMenu } from "./SettingsMenu";
 
 function Avatar({ account, size }: { account: PortalAccount; size: number }) {
   const [failed, setFailed] = useState(false);
@@ -128,12 +128,13 @@ export function Logo() {
 }
 
 function Header() {
-  const { lang, toggleLang } = useI18n();
-  const { theme, toggleTheme } = useTheme();
+  const { lang } = useI18n();
   const account = useAccount();
   const location = useLocation();
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [location.pathname]);
+  // Trong Console đã có khoá API ngay trên trang nên không cần nút "Lấy API key"
+  const inConsole = location.pathname.startsWith(CONSOLE_URL);
 
   const navItems = [
     { to: "/docs", label: lang === "vi" ? "Tài liệu" : "Docs" },
@@ -145,44 +146,9 @@ function Header() {
   const link = ({ isActive }: { isActive: boolean }) =>
     `px-3 py-2 text-sm font-medium transition ${isActive ? "text-ink" : "text-ink-2 hover:text-ink"}`;
 
-  const themeLabel =
-    theme === "dark" ? (lang === "vi" ? "Sáng" : "Light") : lang === "vi" ? "Tối" : "Dark";
-  const themeButton = (
-    <button
-      type="button"
-      onClick={toggleTheme}
-      className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
-      title={
-        theme === "dark"
-          ? lang === "vi"
-            ? "Chuyển sang nền sáng"
-            : "Switch to light theme"
-          : lang === "vi"
-            ? "Chuyển sang nền tối"
-            : "Switch to dark theme"
-      }
-      aria-label="Toggle theme"
-    >
-      <Icon name={theme === "dark" ? "sun" : "moon"} size={13} />
-      <span>{themeLabel}</span>
-    </button>
-  );
-  const langButton = (
-    <button
-      type="button"
-      onClick={toggleLang}
-      className="btn btn-secondary btn-sm flex items-center gap-1.5 font-mono text-xs"
-      title={lang === "vi" ? "Chuyển sang English" : "Chuyển sang Tiếng Việt"}
-      aria-label="Toggle language"
-    >
-      <Icon name="globe" size={13} />
-      <span>{lang === "vi" ? "EN" : "VI"}</span>
-    </button>
-  );
-
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-canvas/90 backdrop-blur">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-4">
+      <div className="flex h-14 w-full items-center gap-4 px-4 sm:px-6">
         <Logo />
         <nav className="ml-4 hidden items-center md:flex">
           {navItems.map((n) => (
@@ -192,14 +158,8 @@ function Header() {
           ))}
         </nav>
         <div className="ml-auto flex items-center gap-2">
-          {/* Điện thoại: đổi giao diện, ngôn ngữ nằm trong menu ☰ để header không tràn ngang */}
-          <span className="hidden items-center gap-2 sm:flex">
-            {themeButton}
-            {langButton}
-          </span>
-          {account ? (
-            <AccountMenu account={account} />
-          ) : (
+          <SettingsMenu />
+          {!inConsole && (
             <Link
               to={CONSOLE_URL}
               className="btn btn-primary btn-sm"
@@ -211,6 +171,7 @@ function Header() {
               </span>
             </Link>
           )}
+          {account && <AccountMenu account={account} />}
           <button
             className="icon-btn md:hidden"
             onClick={() => setOpen((v) => !v)}
@@ -231,10 +192,6 @@ function Header() {
           <NavLink to={CONSOLE_URL} className={link}>
             Developer Console
           </NavLink>
-          <span className="flex gap-2 px-3 pt-2 pb-1 sm:hidden">
-            {themeButton}
-            {langButton}
-          </span>
         </nav>
       )}
     </header>
