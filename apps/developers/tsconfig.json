@@ -5,7 +5,9 @@
     "jsx": "react-jsx",
     "types": ["vite/client"],
     "paths": {
-      "@web/*": ["../web/src/*"]
+      "@web/*": ["../web/src/*"],
+      "clouddrive-sdk/upload": ["../../packages/sdk/src/upload/index.ts"],
+      "clouddrive-sdk": ["../../packages/sdk/src/index.ts"]
     }
   },
   "include": ["src", "vite.config.ts", "extApiSpec.ts"]
